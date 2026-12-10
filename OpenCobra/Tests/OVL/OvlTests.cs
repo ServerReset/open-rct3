@@ -126,6 +126,24 @@ public class OvlTests {
   }
 
   [Test]
+  public void Load_WithoutUniqueCounterpart_StillExtractsEntries() {
+    var assembly = Assembly.GetExecutingAssembly();
+    var commonResourceName = CommonOvlResourceNames().First();
+    var tempDir = Directory.CreateTempSubdirectory().FullName;
+    try {
+      var commonPath = Path.Combine(tempDir, "fixture.common.ovl");
+      CopyResourceTo(assembly, commonResourceName, commonPath);
+
+      using var ovl = Ovl.Load(commonPath);
+
+      Assert.That(ovl.Count, Is.GreaterThan(0));
+      Assert.That(ovl.Keys.All(k => k.Path == commonPath), Is.True);
+    } finally {
+      Directory.Delete(tempDir, recursive: true);
+    }
+  }
+
+  [Test]
   public void ReadResource_Twice_ReturnsIdenticalBytes() {
     var commonResourceName = CommonOvlResourceNames().First();
     var tempDir = Directory.CreateTempSubdirectory().FullName;
