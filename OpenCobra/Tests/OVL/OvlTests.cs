@@ -110,6 +110,20 @@ public class OvlTests {
     }
   }
 
+  [Test]
+  public void ReadResource_ForUnknownFile_ReturnsNull() {
+    var commonResourceName = CommonOvlResourceNames().First();
+    var tempDir = Directory.CreateTempSubdirectory().FullName;
+    try {
+      using var ovl = LoadFixture(commonResourceName, tempDir);
+
+      var unknown = new OvlFile("does-not-exist", FileType.Texture, Path.Combine(tempDir, "missing.ovl"));
+      Assert.That(ovl.ReadResource(unknown), Is.Null);
+    } finally {
+      Directory.Delete(tempDir, recursive: true);
+    }
+  }
+
   private static Ovl LoadFixture(string commonResourceName, string tempDir) {
     var assembly = Assembly.GetExecutingAssembly();
     var uniqueResourceName = commonResourceName[..^".common.ovl".Length] + ".unique.ovl";
