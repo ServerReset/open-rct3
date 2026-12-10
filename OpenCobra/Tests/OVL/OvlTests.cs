@@ -111,6 +111,20 @@ public class OvlTests {
   }
 
   [Test]
+  public void ReadResource_Twice_ReturnsIdenticalBytes() {
+    var commonResourceName = CommonOvlResourceNames().First();
+    var tempDir = Directory.CreateTempSubdirectory().FullName;
+    try {
+      using var ovl = LoadFixture(commonResourceName, tempDir);
+      var file = ovl.Keys.First();
+
+      Assert.That(ovl.ReadResource(file), Is.EqualTo(ovl.ReadResource(file)));
+    } finally {
+      Directory.Delete(tempDir, recursive: true);
+    }
+  }
+
+  [Test]
   public void ReadResource_ForUnknownFile_ReturnsNull() {
     var commonResourceName = CommonOvlResourceNames().First();
     var tempDir = Directory.CreateTempSubdirectory().FullName;
