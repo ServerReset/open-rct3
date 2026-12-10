@@ -111,6 +111,21 @@ public class OvlTests {
   }
 
   [Test]
+  public void Find_WithNoMatchingType_ReturnsNull() {
+    var commonResourceName = CommonOvlResourceNames().First();
+    var tempDir = Directory.CreateTempSubdirectory().FullName;
+    try {
+      using var ovl = LoadFixture(commonResourceName, tempDir);
+      var missingType = Enum.GetValues<FileType>()
+        .First(t => t != FileType.Unknown && ovl.Keys.All(k => k.Type != t));
+
+      Assert.That(ovl.Find(null, missingType), Is.Null);
+    } finally {
+      Directory.Delete(tempDir, recursive: true);
+    }
+  }
+
+  [Test]
   public void ReadResource_Twice_ReturnsIdenticalBytes() {
     var commonResourceName = CommonOvlResourceNames().First();
     var tempDir = Directory.CreateTempSubdirectory().FullName;
