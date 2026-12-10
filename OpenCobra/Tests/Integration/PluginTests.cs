@@ -38,12 +38,12 @@ public static class PluginTests {
       var options = new PluginIntializationOptions { WithWasi = true };
       using var abort = CreateAbortFunction();
       using var compiled = new CompiledPlugin(manifest, [abort], options);
-      Assert.That(compiled != null, "Plugin loaded and instantiated successfully");
-      using var instance = compiled.Instantiate();
-      if (instance == null) {
+      var instantiated = compiled.Instantiate();
+      if (instantiated == null) {
         Assert.AddError("Plugin must be instantiable");
         return;
       }
+      using var instance = instantiated;
       Assert.That(instance.FunctionExists("name"), "Plugin must export name() function");
       Assert.That(instance.FunctionExists("version"), "Plugin must export version() function");
       Assert.That(instance.FunctionExists("file_types"), "Plugin must export file_types() function");
