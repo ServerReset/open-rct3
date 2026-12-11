@@ -9,6 +9,7 @@ using Android.Views;
 using Android.Widget;
 using OpenCobra.OVL;
 using OpenCobra.OVL.Files;
+using Silk.NET.OpenGL;
 
 namespace OpenRCT3.Android;
 
@@ -21,7 +22,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   protected override void OnCreate(Bundle? savedInstanceState) {
     base.OnCreate(savedInstanceState);
 
-    overlay = new TextView(this) { TextSize = 14, TextColor = Color.White };
+    overlay = new TextView(this) { TextSize = 14 };
+    overlay.SetTextColor(Color.White);
     view = new SurfaceView(this);
     view.Holder!.AddCallback(this);
 
@@ -38,7 +40,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   // Runs the OVL + texture decode pipeline on the packaged fixture.
   private string DescribeOvl() {
     try {
-      var target = Path.Combine(CacheDir!.AbsolutePath, "SkyBeam.common.ovl");
+      var target = System.IO.Path.Combine(CacheDir!.AbsolutePath, "SkyBeam.common.ovl");
       using (var input = Assets!.Open("SkyBeam.common.ovl"))
       using (var output = File.Create(target))
         input.CopyTo(output);

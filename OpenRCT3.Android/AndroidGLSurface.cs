@@ -7,7 +7,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
-using Android.Runtime;
+using Java.Interop;
 using global::Android.Views;
 using Silk.NET.OpenGL;
 
@@ -96,7 +96,7 @@ public sealed class AndroidGLSurface : IDisposable {
 
   /// <summary>Resolves a GL function through GLESv2, falling back to EGL's proc lookup.</summary>
   private static nint Resolve(string name) {
-    var lib = NativeLibrary.Open(GLES);
+    var lib = NativeLibrary.Load(GLES);
     if (NativeLibrary.TryGetExport(lib, name, out var addr)) return addr;
     return eglGetProcAddress(name);
   }
