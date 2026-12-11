@@ -34,7 +34,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       FrameLayout.LayoutParams.WrapContent, FrameLayout.LayoutParams.WrapContent));
     SetContentView(root);
 
-    overlay.Text = DescribeOvl();
+    var summary = DescribeOvl();
+    overlay.Text = summary;
+    global::Android.Util.Log.Info("OpenRCT3", summary.Replace('\n', ' '));
   }
 
   // Runs the OVL + texture decode pipeline on the packaged fixture.
@@ -63,9 +65,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       glApi.ClearColor(0.10f, 0.16f, 0.24f, 1f);
       glApi.Clear(ClearBufferMask.ColorBufferBit);
       gl.SwapBuffers();
-      overlay!.Text += $"\nGLES surface {gl.Width}x{gl.Height} ({gl.AspectRatio:F2}:1)";
+      var info = $"GLES surface {gl.Width}x{gl.Height} ({gl.AspectRatio:F2}:1)";
+      overlay!.Text += "\n" + info;
+      global::Android.Util.Log.Info("OpenRCT3", info);
     } catch (Exception e) {
       overlay!.Text += $"\nGL failed: {e.Message}";
+      global::Android.Util.Log.Error("OpenRCT3", "GL failed: " + e);
     }
   }
 
