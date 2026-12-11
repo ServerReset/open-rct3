@@ -6,7 +6,7 @@
 // Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
 using System.Numerics;
 using NUnit.Framework;
-using OpenRCT3.OpenGL;
+using OpenCobra.GDK.Numerics;
 
 namespace OpenRCT3.Tests.OpenGL;
 

@@ -12,6 +12,7 @@ using Silk.NET.OpenGL;
 using CoreAnimation;
 using CoreVideo;
 using OpenCobra.GDK.Platform;
+using OpenCobra.GDK.Rendering;
 using OpenCobra.GDK.GUI;
 using Silk.NET.Core.Contexts;
 using Silk.NET.Input;
@@ -130,10 +131,14 @@ public class OpenGLLayer : CAOpenGLLayer, IGraphicsSurface {
     // Provide a minimal input context and GUI controller used by the renderer
     var input = new MacInputContext(context.Handle.Handle);
     Game.IoC.RegisterInstance<IInputContext>(input);
-    Game.IoC.RegisterInstance(new Controller(input));
+    var gui = new Controller(input);
+    Game.IoC.RegisterInstance(gui);
 
     // Create and initialize the scene renderer
-    renderer = new Renderer { FramebufferSize = new((int)Frame.Width, (int)Frame.Height) };
+    gl.HookupDebugCallback();
+    renderer = new Renderer(gl, glContext, gui, isRunning: () => Game.IsRunning, vsync: () => Game.Instance!.VSync) {
+      FramebufferSize = new((int)Frame.Width, (int)Frame.Height)
+    };
     renderer.Initialize();
     Game.IoC.RegisterInstance<IRenderer>(renderer);
 

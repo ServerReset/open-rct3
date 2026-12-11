@@ -11,6 +11,7 @@ using OpenCobra.GDK;
 using OpenCobra.GDK.GUI;
 using OpenCobra.GDK.Numerics;
 using OpenCobra.GDK.Platform;
+using OpenCobra.GDK.Rendering;
 using OpenRCT3.OpenGL;
 using Silk.NET.Core.Contexts;
 using Silk.NET.Input;
@@ -100,10 +101,14 @@ public class GLSurface : Control, IGraphicsSurface, IGLContextSource {
 
     // Initialize the GUI controller first, renderer implementations depend on it
     var mainWindow = Parent as GameWindow ?? throw new InvalidOperationException();
-    Game.IoC.RegisterInstance(new Controller(mainWindow.CreateInput()), IfAlreadyRegistered.Throw);
+    var gui = new Controller(mainWindow.CreateInput());
+    Game.IoC.RegisterInstance(gui, IfAlreadyRegistered.Throw);
 
     // Initialize the scene renderer
-    renderer = new Renderer { FramebufferSize = new(ClientSize.Width, ClientSize.Height) };
+    gl.HookupDebugCallback();
+    renderer = new Renderer(gl, Context, gui, isRunning: () => Game.IsRunning, vsync: () => Game.Instance!.VSync) {
+      FramebufferSize = new(ClientSize.Width, ClientSize.Height)
+    };
     renderer.Initialize();
     Game.IoC.RegisterInstance<IRenderer>(renderer);
 

@@ -6,11 +6,11 @@
 // Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
 
 using CommunityToolkit.HighPerformance;
-using DryIoc;
-using NLog;
-using OpenCobra.GDK;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using OpenCobra.GDK.GUI;
 using OpenCobra.GDK.Materials;
+using OpenCobra.GDK.Numerics;
 using OpenCobra.GDK.Platform;
 using OpenCobra.GDK.Shaders;
 using OpenCobra.GDK.Threading;
@@ -18,20 +18,41 @@ using Silk.NET.Core.Contexts;
 using Silk.NET.OpenGL;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
 using GUI = OpenCobra.GDK.GUI;
 using Materials = OpenCobra.GDK.Materials;
 
-namespace OpenRCT3.OpenGL;
+namespace OpenCobra.GDK.Rendering;
 
+/// <summary>
+/// Platform-neutral scene renderer. The host supplies the GL entry points and, where the
+/// platform owns a swap chain, the GL context; Android passes only <c>GL</c> because the
+/// activity owns the EGL surface.
+/// </summary>
 public class Renderer : ThreadAffine, IRenderer {
-  private readonly static Logger logger = LogManager.GetCurrentClassLogger();
-  private readonly IGLContext context = Game.IoC.Resolve<IGLContext>();
-  private readonly GL gl = Game.IoC.Resolve<GL>();
+  private readonly ILogger<Renderer> logger;
+  private readonly IGLContext? context;
+  private readonly GL gl;
   private readonly ConcurrentDictionary<Material, ShaderProgram> shaders = new();
-  private readonly Controller gui = Game.IoC.Resolve<Controller>();
+  private readonly Controller? gui;
+  private readonly Func<bool> isRunning;
+  private readonly Func<bool> vsync;
   private bool? appliedVSync;
+
+  public Renderer(
+    GL gl,
+    IGLContext? context = null,
+    Controller? gui = null,
+    ILogger<Renderer>? logger = null,
+    Func<bool>? isRunning = null,
+    Func<bool>? vsync = null) {
+    this.gl = gl;
+    this.context = context;
+    this.gui = gui;
+    this.logger = logger ?? NullLogger<Renderer>.Instance;
+    this.isRunning = isRunning ?? (() => true);
+    this.vsync = vsync ?? (() => false);
+  }
 
   public State State { get; private set; } = State.Uninitialized;
   public Color ClearColor { get; set; } = Color.FromArgb(45, 45, 48);
@@ -39,9 +60,7 @@ public class Renderer : ThreadAffine, IRenderer {
   public int MsaaSamples { get; } = 0;
 
   public void Initialize() => Invoke(() => {
-    gl.HookupDebugCallback();
-
-    var clearColor = ClearColor.ToGl();
+    var clearColor = ClearColor.ToFloat4();
     gl.ClearColor(clearColor.X, clearColor.Y, clearColor.Z, clearColor.W);
     gl.Enable(EnableCap.DepthTest);
 
@@ -57,9 +76,9 @@ public class Renderer : ThreadAffine, IRenderer {
   });
 
   public void Render(Scene scene) => Invoke(() => {
-    if (!Game.IsRunning) return;
-    context.MakeCurrent();
-    Debug.Assert(context.IsCurrent);
+    if (!isRunning()) return;
+    context?.MakeCurrent();
+    Debug.Assert(context?.IsCurrent ?? true);
 
     // Cannot render scene without a camera
     var viewProj = scene.Camera.Value;
@@ -114,15 +133,16 @@ public class Renderer : ThreadAffine, IRenderer {
 
     RenderGui(scene.Windows);
 
-    var vsync = Game.Instance!.VSync;
-    if (appliedVSync != vsync) {
-      context.SwapInterval(vsync ? 1 : 0);
-      appliedVSync = vsync;
+    var vsyncNow = vsync();
+    if (appliedVSync != vsyncNow) {
+      context?.SwapInterval(vsyncNow ? 1 : 0);
+      appliedVSync = vsyncNow;
     }
-    context.SwapBuffers();
+    context?.SwapBuffers();
   });
 
   private void RenderGui(List<GUI.IWindow> windows) {
+    if (gui == null) return;
     using var _ = GLState.Push();
     gl.CheckError("Before GUI render");
 
@@ -198,18 +218,18 @@ public class Renderer : ThreadAffine, IRenderer {
     gl.DeleteShader(fragmentShader);
   }
 
-  private static void CheckShaderError(GL gl, uint shader) {
+  private void CheckShaderError(GL gl, uint shader) {
     string infoLog = gl.GetShaderInfoLog(shader);
     if (!string.IsNullOrEmpty(infoLog)) {
-      logger.Error($"Shader Error: {infoLog}");
+      logger.LogError("Shader Error: {InfoLog}", infoLog);
       throw new ShaderError(infoLog);
     }
   }
 
-  private static void CheckProgramError(GL gl, uint program) {
+  private void CheckProgramError(GL gl, uint program) {
     string infoLog = gl.GetProgramInfoLog(program);
     if (!string.IsNullOrEmpty(infoLog)) {
-      logger.Error($"Shader Program Error: {infoLog}");
+      logger.LogError("Shader Program Error: {InfoLog}", infoLog);
       throw new ShaderError(infoLog);
     }
   }

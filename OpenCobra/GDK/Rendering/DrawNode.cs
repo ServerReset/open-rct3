@@ -6,7 +6,7 @@
 // Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
 using System.Numerics;
 
-namespace OpenRCT3.OpenGL;
+namespace OpenCobra.GDK.Rendering;
 
 /// <summary>
 /// A single, GPU-ready draw command.

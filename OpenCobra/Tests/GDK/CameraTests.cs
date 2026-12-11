@@ -97,7 +97,7 @@ public class CameraTests {
   public void Update_TargetProjectsNearScreenCenter_UnderColumnVectorConvention() {
     // Regression test for the class of bug found in .agents/bugs/terrain-render-black-and-misoriented.md:
     // Camera.Value is a row-vector matrix (v' = v * M, per System.Numerics.Matrix4x4), but the GPU
-    // consumes it as a column-vector matrix (v' = Mgl * v) via OpenRCT3.OpenGL.MatrixExtensions.ToGl(),
+    // consumes it as a column-vector matrix (v' = Mgl * v) via OpenCobra.GDK.Numerics.MatrixExtensions.ToGl(),
     // which the GDK project cannot reference directly. This test proves Camera's own math is at least
     // internally reconcilable with column-vector semantics by manually transposing camera.Value (the
     // conversion ToGl() must perform) and re-deriving the same NDC result the row-vector test above

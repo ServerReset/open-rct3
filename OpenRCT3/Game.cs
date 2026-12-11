@@ -12,6 +12,7 @@ using OpenCobra.GDK.Game;
 using OpenCobra.GDK.Materials;
 using OpenCobra.GDK.Meshes;
 using OpenCobra.GDK.Platform;
+using OpenCobra.GDK.Rendering;
 using OpenRCT3.OpenGL;
 using OpenRCT3.Platforms;
 using OpenRCT3.Scenario;
