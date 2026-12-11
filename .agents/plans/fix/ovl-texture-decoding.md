@@ -85,6 +85,15 @@ two-hop relocation chase end-to-end for a real, non-BTBL-backed case.
 
 ## Still broken: `Main.common.ovl` remains 0/84
 
+Fixed: `DecodeBitmapTable` iterated the geometric mip maximum (`ComputeMipCount`) instead of each
+`FlicHeader.MipCount` field, which the reference (`btbl.rs::BitmapTable::decode_entry`) uses
+directly. `Main.common.ovl`'s tables store fewer mips than `log2(w)+1`, so the pixel cursor
+overran and every entry failed. `BinaryReaderExtensions.Read<T>` was also pinning short arrays
+(`ReadBytes` silently truncates), fixed to validate the size first. Result against the retail
+install: `84 Texture entries, 86 decoded`, full integration suite 14,613 passed / 0 failed.
+
+The prior analysis below is kept for context.
+
 The `FlicPtr` chase itself is confirmed working for this file too (`flicAddr` resolves and is
 present in the loader-order flic list). The blocker is entirely inside
 `ReadBitmapTableAt`/`DecodeBitmapTable`'s chunk parsing: **all 10** of `Main.common.ovl`'s
