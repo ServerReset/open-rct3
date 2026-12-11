@@ -18,16 +18,14 @@ public sealed class AndroidTextured : Material {
 attribute vec2 a_TexCoord;
 attribute vec4 a_Color;
 
-uniform mat4 u_Model;
-uniform mat4 u_ViewProj;
-
 varying vec2 v_TexCoord;
 varying vec4 v_Color;
 
 void main() {
-    gl_Position = u_ViewProj * u_Model * vec4(a_Position, 1.0);
     v_TexCoord = a_TexCoord;
     v_Color = a_Color;
+    // Bypass camera uniforms while bisecting the draw path.
+    gl_Position = vec4(a_Position.xy * 0.1, 0.0, 1.0);
 }";
     var fragmentSource = @"precision mediump float;
 uniform sampler2D u_Texture;
@@ -35,8 +33,8 @@ varying vec2 v_TexCoord;
 varying vec4 v_Color;
 
 void main() {
-    vec4 color = texture2D(u_Texture, v_TexCoord) * v_Color;
-    // Outline the quad so its screen extent is unambiguous in a screenshot.
+    // Bisection: UV colors instead of the texture.
+    vec4 color = vec4(v_TexCoord, 0.5, 1.0) * v_Color;
     if (v_TexCoord.x < 0.02 || v_TexCoord.y < 0.02 ||
         v_TexCoord.x > 0.98 || v_TexCoord.y > 0.98)
         color = vec4(1.0, 0.0, 0.0, 1.0);
