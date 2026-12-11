@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenCobra/OVL/OVL.csproj" />
+    <ProjectReference Include="../OpenCobra/GDK/GDK.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Silk.NET.OpenGL" Version="2.23.0" />
