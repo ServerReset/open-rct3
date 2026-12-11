@@ -22,7 +22,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace OpenRCT3.Android;
 
-[Activity(Label = "OpenRCT3", MainLauncher = true, Theme = "@android:style/Theme.Material.NoActionBar")]
+[Activity(Label = "OpenRCT3", MainLauncher = true, LaunchMode = LaunchMode.SingleTop, Theme = "@android:style/Theme.Material.NoActionBar")]
 public class MainActivity : Activity, ISurfaceHolderCallback {
   private SurfaceView? view;
   private TextView? overlay;
@@ -77,6 +77,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   }
 
   public void SurfaceCreated(ISurfaceHolder holder) {
+    // A re-created surface gets a fresh EGL context: stop the previous loop so it
+    // cannot draw stale GL objects into the new context.
+    loop?.RemoveCallbacksAndMessages(null);
+    loop = null;
     try {
       gl = new AndroidGLSurface(holder.Surface!);
       var glApi = gl.GL;
@@ -115,6 +119,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private void StartGdkRenderer() {
     var glApi = gl!.GL;
     IGame.IoC.RegisterInstance(glApi, IfAlreadyRegistered.Replace);
+
+    // Dispose any renderer left over from a previous surface in this process.
+    renderer?.Dispose();
+    renderer = null;
+    scene?.Dispose();
+    scene = null;
 
     var cache = CacheDir!.AbsolutePath;
     // Ovl.Load derives the archive base name from the first dot-separated segment, so the
