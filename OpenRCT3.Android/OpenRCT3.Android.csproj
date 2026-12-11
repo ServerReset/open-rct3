@@ -20,5 +20,8 @@
   <ItemGroup>
     <!-- A small v1 OVL fixture so the app has real archive data to parse on-device. -->
     <AndroidAsset Include="../OpenCobra/Tests/Fixtures/OVL/CFRs/SkyBeam/SkyBeam.common.ovl" Link="Assets/SkyBeam.common.ovl" />
+    <!-- A fixture whose texture entries decode, so the GDK renderer has a real OVL texture to draw. -->
+    <AndroidAsset Include="../OpenCobra/Tests/Fixtures/OVL/CustomScenery/Water World Set 1/style.common.ovl" Link="Assets/WaterWorld.style.common.ovl" />
+    <AndroidAsset Include="../OpenCobra/Tests/Fixtures/OVL/CustomScenery/Water World Set 1/style.unique.ovl" Link="Assets/WaterWorld.style.unique.ovl" />
   </ItemGroup>
 </Project>

@@ -24,6 +24,7 @@ public sealed class AndroidGLSurface : IDisposable {
 
   private const int EGL_SURFACE_TYPE = 0x3033, EGL_WINDOW_BIT = 0x0004;
   private const int EGL_RENDERABLE_TYPE = 0x3040, EGL_OPENGL_ES2_BIT = 0x0004;
+  private const int EGL_OPENGL_ES3_BIT = 0x0040;
   private const int EGL_RED_SIZE = 0x3024, EGL_GREEN_SIZE = 0x3023;
   private const int EGL_BLUE_SIZE = 0x3022, EGL_ALPHA_SIZE = 0x3021;
   private const int EGL_DEPTH_SIZE = 0x3025, EGL_STENCIL_SIZE = 0x3026;
@@ -52,6 +53,7 @@ public sealed class AndroidGLSurface : IDisposable {
   public GL GL { get; }
 
   public bool IsValid => context != nint.Zero;
+  public int ClientVersion { get; private set; }
   public int Width { get; private set; }
   public int Height { get; private set; }
   public float AspectRatio => Height == 0 ? 1f : (float)Width / Height;
@@ -65,23 +67,29 @@ public sealed class AndroidGLSurface : IDisposable {
     if (display == nint.Zero || !eglInitialize(display, out _, out _))
       throw new InvalidOperationException("Could not initialize EGL display.");
 
+    // Prefer an OpenGL ES 3 config: the GDK mesh path uses vertex array objects and
+    // 32-bit indices, both core in ES 3. Fall back to ES 2 for older devices.
+    var clientVersion = 3;
     int[] attribs = [
-      EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+      EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
       EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
       EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
       EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8,
       EGL_NONE
     ];
-    if (!eglChooseConfig(display, attribs, new nint[1], 1, out var numConfig) || numConfig == 0)
-      throw new InvalidOperationException("Could not choose an EGL config.");
-
     var configs = new nint[1];
-    eglChooseConfig(display, attribs, configs, 1, out _);
+    if (!eglChooseConfig(display, attribs, configs, 1, out var numConfig) || numConfig == 0) {
+      clientVersion = 2;
+      attribs[1] = EGL_OPENGL_ES2_BIT;
+      if (!eglChooseConfig(display, attribs, configs, 1, out numConfig) || numConfig == 0)
+        throw new InvalidOperationException("Could not choose an EGL config.");
+    }
+    ClientVersion = clientVersion;
 
     surface = eglCreateWindowSurface(display, configs[0], window, nint.Zero);
     if (surface == nint.Zero) throw new InvalidOperationException("Could not create EGL window surface.");
 
-    context = eglCreateContext(display, configs[0], nint.Zero, [EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE]);
+    context = eglCreateContext(display, configs[0], nint.Zero, [EGL_CONTEXT_CLIENT_VERSION, clientVersion, EGL_NONE]);
     if (context == nint.Zero) throw new InvalidOperationException("Could not create EGL context.");
     if (!eglMakeCurrent(display, surface, surface, context))
       throw new InvalidOperationException("Could not make the EGL context current.");

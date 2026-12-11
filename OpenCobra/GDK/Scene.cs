@@ -12,8 +12,17 @@ using OpenCobra.GDK.GUI;
 namespace OpenCobra.GDK;
 
 public class Scene : IResource, IDisposable {
-  private readonly Platform.IGraphicsSurface surface = IGame.IoC.Resolve<Platform.IGraphicsSurface>();
-  private readonly Controller gui = IGame.IoC.Resolve<Controller>();
+  private readonly Platform.IGraphicsSurface surface;
+  private readonly Controller? gui;
+
+  public Scene() : this(
+    IGame.IoC.Resolve<Platform.IGraphicsSurface>(),
+    IGame.IoC.Resolve<Controller>()) {}
+
+  public Scene(Platform.IGraphicsSurface surface, Controller? gui = null) {
+    this.surface = surface;
+    this.gui = gui;
+  }
 
   public State State { get; private set; } = State.Uninitialized;
 
@@ -33,7 +42,7 @@ public class Scene : IResource, IDisposable {
   ///
   public void Update(TimeSpan delta) {
     Camera.Update(surface.AspectRatio);
-    gui.Update(delta.TotalSeconds);
+    gui?.Update(delta.TotalSeconds);
   }
 
   public void Dispose() {

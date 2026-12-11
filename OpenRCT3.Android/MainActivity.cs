@@ -2,14 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using Android.App;
 using Android.Graphics;
 using Android.OS;
 using Android.Views;
 using Android.Widget;
+using DryIoc;
+using OpenCobra.GDK;
+using OpenCobra.GDK.Game;
+using OpenCobra.GDK.Meshes;
+using OpenCobra.GDK.Rendering;
 using OpenCobra.OVL;
 using OpenCobra.OVL.Files;
 using Silk.NET.OpenGL;
+using GdkTexture = OpenCobra.GDK.Materials.Texture;
+using Mesh = OpenCobra.GDK.Meshes.Mesh;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace OpenRCT3.Android;
 
@@ -19,6 +28,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private TextView? overlay;
   private AndroidGLSurface? gl;
   private AndroidGraphicsSurface? gdkSurface;
+  private Renderer? renderer;
+  private Scene? scene;
+  private Stopwatch? clock;
+  private long lastMs;
   private int frames;
   private Handler? loop;
   private float touchX, touchY;
@@ -69,20 +82,72 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       glApi.ClearColor(0.10f, 0.16f, 0.24f, 1f);
       glApi.Clear(ClearBufferMask.ColorBufferBit);
       gl.SwapBuffers();
-      var info = $"GLES surface {gl.Width}x{gl.Height} ({gl.AspectRatio:F2}:1)";
+      var info = $"GLES{gl.ClientVersion} surface {gl.Width}x{gl.Height} ({gl.AspectRatio:F2}:1)";
       overlay!.Text += "\n" + info;
       global::Android.Util.Log.Info("OpenRCT3", info);
       gdkSurface = new AndroidGraphicsSurface(gl);
-      gl.InitQuad();
-      StartFrameLoop();
       global::Android.Util.Log.Info("OpenRCT3",
         $"GDK surface: valid={gdkSurface.IsValid} " +
         $"{gdkSurface.FrameBufferSize.Width}x{gdkSurface.FrameBufferSize.Height} " +
         $"aspect={gdkSurface.AspectRatio:F2} api={gdkSurface.Settings.API}");
+      StartGdkRenderer();
+      StartFrameLoop();
     } catch (Exception e) {
       overlay!.Text += $"\nGL failed: {e.Message}";
       global::Android.Util.Log.Error("OpenRCT3", "GL failed: " + e);
     }
+  }
+
+  // Builds a GDK scene holding one textured quad whose albedo comes from a decoded
+  // OVL texture, then renders it through the GDK renderer on this EGL surface.
+  private void StartGdkRenderer() {
+    var glApi = gl!.GL;
+    IGame.IoC.RegisterInstance(glApi, IfAlreadyRegistered.Replace);
+
+    var cache = CacheDir!.AbsolutePath;
+    var common = System.IO.Path.Combine(cache, "WaterWorld.style.common.ovl");
+    CopyAsset("WaterWorld.style.common.ovl", common);
+    CopyAsset("WaterWorld.style.unique.ovl", System.IO.Path.Combine(cache, "WaterWorld.style.unique.ovl"));
+
+    using var ovl = Ovl.Load(common);
+    var textures = Textures.Extract(ovl);
+    if (textures.Count == 0) throw new InvalidOperationException("No textures decoded from OVL");
+    var source = textures[0];
+    var material = new AndroidTextured {
+      AlbedoTexture = new GdkTexture(
+        source.Name,
+        Convert.ToInt32(source.Width),
+        Convert.ToInt32(source.Height),
+        source.MipLevels[0].Clone())
+    };
+
+    // Quad in the XY plane, white so the albedo texture shows unmodified.
+    List<Vertex> vertices = [
+      new() { Position = new(-5, -5, 0), Normal = Vector3.UnitZ, TexCoord = new(0, 0), Color = Vector4.One },
+      new() { Position = new(5, -5, 0), Normal = Vector3.UnitZ, TexCoord = new(1, 0), Color = Vector4.One },
+      new() { Position = new(5, 5, 0), Normal = Vector3.UnitZ, TexCoord = new(1, 1), Color = Vector4.One },
+      new() { Position = new(-5, 5, 0), Normal = Vector3.UnitZ, TexCoord = new(0, 1), Color = Vector4.One }
+    ];
+    List<uint> indices = [0, 1, 2, 0, 2, 3];
+    var mesh = new Mesh(vertices, indices) { Name = "Quad" };
+    var model = new Model(mesh) { Material = material };
+
+    scene = new Scene(gdkSurface!);
+    scene.Models.Add(model);
+
+    renderer = new Renderer(glApi) { FramebufferSize = new(gl.Width, gl.Height) };
+    renderer.Initialize();
+
+    clock = Stopwatch.StartNew();
+    lastMs = 0;
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"GDK renderer ready: texture {source.Name} {source.Width}x{source.Height}, ES{gl.ClientVersion}");
+  }
+
+  private void CopyAsset(string asset, string target) {
+    using var input = Assets!.Open(asset);
+    using var output = File.Create(target);
+    input.CopyTo(output);
   }
 
   // The EGL context is current on the UI thread, so the frame loop must also run there.
@@ -90,11 +155,25 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     loop = new Handler(Looper.MainLooper!);
     void Tick() {
       if (gl == null) return;
-      // Touch position tints the clear color (red follows x, green follows y) so the
-      // input mapping is visible on screen as well as in logcat.
-      gl.GL.ClearColor(0.10f, 0.16f, 0.24f, 1f);
-      gl.GL.Clear(ClearBufferMask.ColorBufferBit);
-      gl.RenderQuad();
+      try {
+        if (renderer != null && scene != null) {
+          var now = clock!.ElapsedMilliseconds;
+          scene.Update(TimeSpan.FromMilliseconds(now - lastMs));
+          lastMs = now;
+          renderer.Render(scene);
+        } else {
+          // Fallback while the GDK renderer is unavailable, e.g. on an ES 2 config without VAOs.
+          gl.GL.ClearColor(0.10f, 0.16f, 0.24f, 1f);
+          gl.GL.Clear(ClearBufferMask.ColorBufferBit);
+          gl.RenderQuad();
+        }
+      } catch (Exception e) {
+        global::Android.Util.Log.Error("OpenRCT3", "GDK render failed, falling back to gradient: " + e);
+        renderer = null;
+        scene = null;
+        gl.GL.BindVertexArray(0);
+        gl.InitQuad();
+      }
       gl.SwapBuffers();
       frames++;
       if (frames % 120 == 0)
@@ -122,5 +201,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   }
 
   public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) { }
-  public void SurfaceDestroyed(ISurfaceHolder holder) { loop?.RemoveCallbacksAndMessages(null); loop = null; gdkSurface?.Dispose(); gdkSurface = null; gl = null; }
+  public void SurfaceDestroyed(ISurfaceHolder holder) {
+    loop?.RemoveCallbacksAndMessages(null);
+    loop = null;
+    renderer?.Dispose();
+    renderer = null;
+    scene?.Dispose();
+    scene = null;
+    gdkSurface?.Dispose();
+    gdkSurface = null;
+    gl = null;
+  }
 }
