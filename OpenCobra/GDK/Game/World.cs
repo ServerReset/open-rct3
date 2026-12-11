@@ -33,6 +33,17 @@ public abstract class World : IWorld {
 
   public abstract void Load();
 
+  /// <summary>
+  /// Registers <paramref name="system"/> so it is scheduled on every world update.
+  /// </summary>
+  public void AddSystem(ISystem system) => systems.Add(system);
+
+  /// <summary>
+  /// Unregisters a previously added system.
+  /// </summary>
+  /// <returns>Whether the system was registered.</returns>
+  public bool RemoveSystem(ISystem system) => systems.Remove(system);
+
   protected virtual void Dispose(bool disposing) {
     if (disposed) return;
     if (disposing) {

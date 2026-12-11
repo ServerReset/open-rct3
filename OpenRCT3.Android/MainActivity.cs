@@ -37,6 +37,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private AndroidWindow? gdkWindow;
   private Renderer? renderer;
   private Controller? gui;
+  private OpenRCT3.Simulation.World? world;
+  private OpenRCT3.Simulation.ParkClock? parkClock;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -213,9 +215,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     global::Android.Util.Log.Info("OpenRCT3", $"loading world from {install}");
     Task.Run(() => {
       try {
-        var world = new OpenRCT3.Simulation.World();
-        world.Load();
-        RunOnUiThread(() => AttachWorld(world));
+        var loaded = new OpenRCT3.Simulation.World();
+        loaded.Load();
+        RunOnUiThread(() => AttachWorld(loaded));
       } catch (Exception e) {
         global::Android.Util.Log.Error("OpenRCT3", "world load failed: " + e);
       }
@@ -223,11 +225,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   }
 
   // Replaces the test quad with the loaded terrain and frames the camera on it.
-  private void AttachWorld(OpenRCT3.Simulation.World world) {
-    if (gl == null || scene == null || world.Terrain == null) return;
-    var terrain = world.Terrain;
+  private void AttachWorld(OpenRCT3.Simulation.World loaded) {
+    if (gl == null || scene == null || loaded.Terrain == null) return;
+    world = loaded;
+    parkClock = new OpenRCT3.Simulation.ParkClock();
+    loaded.AddSystem(parkClock);
+    parkClock.Start();
+    var terrain = loaded.Terrain;
     global::Android.Util.Log.Info("OpenRCT3",
-      $"world loaded: terrain {terrain.Width}x{terrain.Height} park={world.Park != null}");
+      $"world loaded: terrain {terrain.Width}x{terrain.Height} park={loaded.Park != null}");
 
     var mesh = OpenRCT3.Simulation.TerrainMeshBuilder.Build(
       terrain, new Vector4(79 / 255f, 129 / 255f, 14 / 255f, 1f), "Terrain");
@@ -256,12 +262,16 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           var elapsedMs = now - lastMs;
           lastMs = now;
           scene.Update(TimeSpan.FromMilliseconds(elapsedMs));
+          // Drive the simulation systems with the same frame delta.
+          if (world != null)
+            OpenCobra.GDK.Game.Scheduler.Execute(world.Systems, TimeSpan.FromMilliseconds(elapsedMs));
           renderer.Render(scene);
           if (gui != null) {
             gui.Update(elapsedMs / 1000.0);
             gui.StartFrame();
             ImGui.Begin("OpenRCT3");
             ImGui.Text($"Android GDK {gl.Width}x{gl.Height}");
+            if (parkClock != null) ImGui.Text($"Park {parkClock.Now:MMM d HH:mm}");
             ImGui.End();
             gui.Render();
             if (frames == 2) {
@@ -295,7 +305,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           $"gl version={gl.GL.GetStringS(StringName.Version)} error={gl.GL.GetError()}");
       }
       if (frames % 120 == 0)
-        global::Android.Util.Log.Info("OpenRCT3", $"frame {frames} swapped");
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"frame {frames} swapped" +
+          (parkClock != null ? $", park {parkClock.Now:MMM d HH:mm}, ticks {parkClock.Ticks}" : ""));
       loop!.PostDelayed(Tick, 16);
     }
     loop.PostDelayed(Tick, 16);
