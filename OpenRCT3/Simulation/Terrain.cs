@@ -66,9 +66,10 @@ public class Terrain {
   /// <param name="initialHeight">
   /// The starting corner height in <see cref="HeightStep"/> units applied to every corner.
   /// </param>
-  public Terrain(int width = Park.DefaultMapSize, int height = Park.DefaultMapSize, ushort initialHeight = 0) {
-    Width = width + (Park.OutOfBoundsBorder * 2);
-    Height = height + (Park.OutOfBoundsBorder * 2);
+  public Terrain(int width = Park.DefaultMapSize, int height = Park.DefaultMapSize,
+    ushort initialHeight = 0, bool includeOutOfBoundsBorder = true) {
+    Width = width + (includeOutOfBoundsBorder ? Park.OutOfBoundsBorder * 2 : 0);
+    Height = height + (includeOutOfBoundsBorder ? Park.OutOfBoundsBorder * 2 : 0);
     _corners = new TerrainCorner[Width * Height * CornersPerTile];
     for (var i = 0; i < _corners.Length; i++)
       _corners[i] = new TerrainCorner { Height = initialHeight };
@@ -87,6 +88,40 @@ public class Terrain {
     var terrainOvl = Path.Combine(config.InstallPath, "terrain", "RCT3", "Terrain_RCT3.common.ovl");
     using var ovl = Ovl.Load(terrainOvl);
 
+    return terrain;
+  }
+
+  /// <summary>
+  /// Loads terrain from a park/scenario archive's <c>RCT3Terrain.EngineTerrain</c> blob.
+  /// </summary>
+  /// <remarks>
+  /// Blob layout: <c>u8 cols, u8 rows, f32 origin x, z, f32 tile size x, z</c>, then 24 bytes per
+  /// tile, row by row: four <c>f32</c> corner heights in metres (SW, SE, NW, NE), <c>u8</c> ground
+  /// texture, <c>u8</c> cliff style, and 6 more bytes (sloped flag, ownership, reserved).
+  /// </remarks>
+  public static Terrain FromDat(OpenCobra.OVL.Files.DatArchive dat) {
+    var terrainObject = dat.OfType("RCT3Terrain").FirstOrDefault()
+      ?? throw new InvalidDataException("Park has no RCT3Terrain object");
+    if (terrainObject.Values.GetValueOrDefault("EngineTerrain") is not byte[] blob || blob.Length < 18)
+      throw new InvalidDataException("Park terrain has no EngineTerrain data");
+
+    int columns = blob[0], rows = blob[1];
+    const int headerSize = 18, tileSize = 24;
+    if (blob.Length < headerSize + (columns * rows * tileSize))
+      throw new InvalidDataException("Park terrain data is truncated");
+
+    var terrain = new Terrain(columns, rows, includeOutOfBoundsBorder: false);
+    for (var row = 0; row < rows; row++) {
+      for (var column = 0; column < columns; column++) {
+        var tile = headerSize + (((row * columns) + column) * tileSize);
+        for (var slot = 0; slot < CornersPerTile; slot++) {
+          var metres = BitConverter.ToSingle(blob, tile + (slot * sizeof(float)));
+          var height = (ushort)Math.Clamp(MathF.Round(metres / HeightStep), 0, ushort.MaxValue);
+          terrain.SetCorner(column, row, (TerrainCornerSlot)slot,
+            new TerrainCorner(height, blob[tile + 16], blob[tile + 17]));
+        }
+      }
+    }
     return terrain;
   }
 

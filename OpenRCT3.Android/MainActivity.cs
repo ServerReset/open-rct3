@@ -216,7 +216,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     Task.Run(() => {
       try {
         var loaded = new OpenRCT3.Simulation.World();
-        loaded.Load();
+        // Prefer a staged scenario/park file over the procedural default.
+        var parkFile = Directory.GetFiles(install, "*.dat", SearchOption.AllDirectories).FirstOrDefault();
+        if (parkFile != null) {
+          global::Android.Util.Log.Info("OpenRCT3", $"loading park file {parkFile}");
+          loaded.LoadPark(parkFile);
+        } else {
+          loaded.Load();
+        }
         RunOnUiThread(() => AttachWorld(loaded));
       } catch (Exception e) {
         global::Android.Util.Log.Error("OpenRCT3", "world load failed: " + e);

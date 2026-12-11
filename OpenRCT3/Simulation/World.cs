@@ -31,6 +31,15 @@ public class World : GDK.Game.World {
     measurement.Task.Wait();
   }
 
+  /// <summary>
+  /// Loads a park from an RCT3 scenario/save <c>.dat</c> file instead of the procedural default.
+  /// </summary>
+  public void LoadPark(string path) {
+    using var dat = OpenCobra.OVL.Files.DatArchive.Load(path);
+    Park = new Park();
+    Terrain = Terrain.FromDat(dat);
+  }
+
   protected virtual void Dispose(bool disposing) {
     if (disposing) {
       Terrain?.GrassTexture?.Dispose();
