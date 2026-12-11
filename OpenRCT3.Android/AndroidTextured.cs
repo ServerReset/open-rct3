@@ -24,8 +24,9 @@ varying vec4 v_Color;
 void main() {
     v_TexCoord = a_TexCoord;
     v_Color = a_Color;
-    // Bypass camera uniforms while bisecting the draw path.
-    gl_Position = vec4(a_Position.xy * 0.1, 0.0, 1.0);
+    // Bypass camera uniforms while bisecting the draw path; shift left of the
+    // system overlay covering the display center.
+    gl_Position = vec4(a_Position.xy * 0.1 + vec2(-0.55, 0.0), 0.0, 1.0);
 }";
     var fragmentSource = @"precision mediump float;
 uniform sampler2D u_Texture;
