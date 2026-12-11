@@ -90,7 +90,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"GDK surface: valid={gdkSurface.IsValid} " +
         $"{gdkSurface.FrameBufferSize.Width}x{gdkSurface.FrameBufferSize.Height} " +
         $"aspect={gdkSurface.AspectRatio:F2} api={gdkSurface.Settings.API}");
-      StartGdkRenderer();
+      try {
+        StartGdkRenderer();
+      } catch (Exception e) {
+        global::Android.Util.Log.Error("OpenRCT3", "GDK renderer setup failed, using gradient: " + e);
+        gl.InitQuad();
+      }
       StartFrameLoop();
     } catch (Exception e) {
       overlay!.Text += $"\nGL failed: {e.Message}";
@@ -105,9 +110,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     IGame.IoC.RegisterInstance(glApi, IfAlreadyRegistered.Replace);
 
     var cache = CacheDir!.AbsolutePath;
-    var common = System.IO.Path.Combine(cache, "WaterWorld.style.common.ovl");
+    // Ovl.Load derives the archive base name from the first dot-separated segment, so the
+    // paired common/unique files must share a single-dot base name to be found together.
+    var common = System.IO.Path.Combine(cache, "WaterWorld.common.ovl");
     CopyAsset("WaterWorld.style.common.ovl", common);
-    CopyAsset("WaterWorld.style.unique.ovl", System.IO.Path.Combine(cache, "WaterWorld.style.unique.ovl"));
+    CopyAsset("WaterWorld.style.unique.ovl", System.IO.Path.Combine(cache, "WaterWorld.unique.ovl"));
 
     using var ovl = Ovl.Load(common);
     var textures = Textures.Extract(ovl);
@@ -141,7 +148,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     clock = Stopwatch.StartNew();
     lastMs = 0;
     global::Android.Util.Log.Info("OpenRCT3",
-      $"GDK renderer ready: texture {source.Name} {source.Width}x{source.Height}, ES{gl.ClientVersion}");
+      $"GDK renderer ready: {textures.Count} textures, using {source.Name} {source.Width}x{source.Height}, ES{gl.ClientVersion}");
   }
 
   private void CopyAsset(string asset, string target) {
