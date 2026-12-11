@@ -254,8 +254,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     return true;
   }
 
-  public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) =>
+  public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) {
+    gl?.UpdateSize();
     gdkWindow?.NotifyResize(width, height);
+    if (renderer != null) renderer.FramebufferSize = new(width, height);
+  }
 
   public void SurfaceDestroyed(ISurfaceHolder holder) {
     loop?.RemoveCallbacksAndMessages(null);

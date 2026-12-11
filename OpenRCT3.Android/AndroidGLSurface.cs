@@ -178,6 +178,15 @@ void main() { gl_FragColor = vec4(uv.x, uv.y, 0.5, 1.0); }
     GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
   }
 
+  /// <summary>Re-reads the EGL surface dimensions after a resize.</summary>
+  public void UpdateSize() {
+    if (surface == nint.Zero) return;
+    eglQuerySurface(display, surface, EGL_WIDTH, out var w);
+    eglQuerySurface(display, surface, EGL_HEIGHT, out var h);
+    Width = w;
+    Height = h;
+  }
+
   public void SwapBuffers() => eglSwapBuffers(display, surface);
 
   public void Dispose() {
