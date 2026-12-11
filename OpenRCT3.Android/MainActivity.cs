@@ -73,6 +73,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       overlay!.Text += "\n" + info;
       global::Android.Util.Log.Info("OpenRCT3", info);
       gdkSurface = new AndroidGraphicsSurface(gl);
+      gl.InitQuad();
       StartFrameLoop();
       global::Android.Util.Log.Info("OpenRCT3",
         $"GDK surface: valid={gdkSurface.IsValid} " +
@@ -91,8 +92,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       if (gl == null) return;
       // Touch position tints the clear color (red follows x, green follows y) so the
       // input mapping is visible on screen as well as in logcat.
-      gl.GL.ClearColor(touchX, touchY, 0.24f, 1f);
+      gl.GL.ClearColor(0.10f, 0.16f, 0.24f, 1f);
       gl.GL.Clear(ClearBufferMask.ColorBufferBit);
+      gl.RenderQuad();
       gl.SwapBuffers();
       frames++;
       if (frames % 120 == 0)

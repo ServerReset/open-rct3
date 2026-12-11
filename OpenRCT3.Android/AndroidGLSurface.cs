@@ -101,6 +101,67 @@ public sealed class AndroidGLSurface : IDisposable {
     return eglGetProcAddress(name);
   }
 
+  private uint program;
+  private uint vbo;
+
+  /// <summary>
+  /// Compiles a minimal GLES2 program that draws a fullscreen UV-gradient triangle.
+  /// This is the seed of the GDK render pipeline on Android: once it works, the
+  /// fragment stage is swapped for GDK's texture/material shaders.
+  /// </summary>
+  public void InitQuad() {
+    const string vertex = """
+attribute vec2 pos;
+varying vec2 uv;
+void main() { uv = pos * 0.5 + 0.5; gl_Position = vec4(pos, 0.0, 1.0); }
+""";
+    const string fragment = """
+precision mediump float;
+varying vec2 uv;
+void main() { gl_FragColor = vec4(uv.x, uv.y, 0.5, 1.0); }
+""";
+
+    uint Compile(ShaderType type, string source) {
+      var shader = GL.CreateShader(type);
+      GL.ShaderSource(shader, source);
+      GL.CompileShader(shader);
+      GL.GetShader(shader, ShaderParameterName.CompileStatus, out var status);
+      if (status == 0)
+        throw new InvalidOperationException($"Shader compile failed: {GL.GetShaderInfoLog(shader)}");
+      return shader;
+    }
+
+    var vs = Compile(ShaderType.VertexShader, vertex);
+    var fs = Compile(ShaderType.FragmentShader, fragment);
+    program = GL.CreateProgram();
+    GL.AttachShader(program, vs);
+    GL.AttachShader(program, fs);
+    GL.LinkProgram(program);
+    GL.GetProgram(program, ProgramPropertyARB.LinkStatus, out var linked);
+    if (linked == 0)
+      throw new InvalidOperationException($"Program link failed: {GL.GetProgramInfoLog(program)}");
+    GL.DeleteShader(vs);
+    GL.DeleteShader(fs);
+
+    // Fullscreen triangle in clip space.
+    float[] verts = [-1f, -1f, 3f, -1f, -1f, 3f];
+    vbo = GL.GenBuffer();
+    GL.BindBuffer(BufferTargetARB.ArrayBuffer, vbo);
+    unsafe {
+      fixed (float* data = verts)
+        GL.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(verts.Length * sizeof(float)), data, BufferUsageARB.StaticDraw);
+    }
+  }
+
+  public unsafe void RenderQuad() {
+    GL.UseProgram(program);
+    GL.BindBuffer(BufferTargetARB.ArrayBuffer, vbo);
+    var loc = GL.GetAttribLocation(program, "pos");
+    GL.EnableVertexAttribArray((uint)loc);
+    GL.VertexAttribPointer((uint)loc, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), (void*)0);
+    GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
+  }
+
   public void SwapBuffers() => eglSwapBuffers(display, surface);
 
   public void Dispose() {
