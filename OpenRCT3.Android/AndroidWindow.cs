@@ -32,7 +32,7 @@ public sealed class AndroidWindow : IWindow, IDisposable {
     size = new(gl.Width, gl.Height);
     glContext = new(gl);
     native = new(gl);
-    input = new(gl.ContextHandle);
+    input = new(gl.ContextHandle, new AndroidMouse());
   }
 
   // --- IView -----------------------------------------------------------------
@@ -137,6 +137,9 @@ public sealed class AndroidWindow : IWindow, IDisposable {
 
   public bool IsApplicable(IView view) => view is AndroidWindow;
   public IInputContext CreateInput(IView view) => input;
+
+  /// <summary>The touch-backed mouse fed by the activity.</summary>
+  public AndroidMouse Mouse => input.Mouse;
 
   // --- GDK -------------------------------------------------------------------
 

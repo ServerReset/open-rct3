@@ -60,8 +60,11 @@ public class Controller : ThreadAffine, IDisposable {
 
     // Initialize GUI renderer
     ImGuiImplOpenGL3.SetCurrentContext(context);
-    // TODO: Extract this magic number to the Materials namespace
-    var glslVersion = "#version 150";
+    // TODO: Extract these magic numbers to the Materials namespace
+    // GLSL ES contexts reject desktop GLSL, so the Android/GLES head gets an ES header.
+    var glslVersion = window.API.API == Silk.NET.Windowing.ContextAPI.OpenGLES
+      ? "#version 300 es"
+      : "#version 150";
     if (!ImGuiImplOpenGL3.Init(glslVersion)) {
       var message = string.Format("Failed to initialize ImGui OpenGL implementation with GLSL v{0}", glslVersion.Split(' ')[1]);
       logger.Fatal(message);

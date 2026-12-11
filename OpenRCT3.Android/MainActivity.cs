@@ -12,6 +12,8 @@ using Android.Widget;
 using DryIoc;
 using OpenCobra.GDK;
 using OpenCobra.GDK.Game;
+using OpenCobra.GDK.GUI;
+using Hexa.NET.ImGui;
 using OpenCobra.GDK.Meshes;
 using OpenCobra.GDK.Rendering;
 using OpenCobra.OVL;
@@ -33,6 +35,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private AndroidGraphicsSurface? gdkSurface;
   private AndroidWindow? gdkWindow;
   private Renderer? renderer;
+  private Controller? gui;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -122,6 +125,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private void StartGdkRenderer() {
     var glApi = gl!.GL;
     IGame.IoC.RegisterInstance(glApi, IfAlreadyRegistered.Replace);
+    IGame.IoC.RegisterInstance<OpenCobra.GDK.Platform.IWindow>(gdkWindow!, IfAlreadyRegistered.Replace);
 
     // Dispose any renderer left over from a previous surface in this process.
     renderer?.Dispose();
@@ -168,6 +172,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     renderer = new Renderer(glApi) { FramebufferSize = new(gl.Width, gl.Height) };
     renderer.Initialize();
 
+    // The GUI controller needs the registered window and an input context.
+    gui = new Controller(gdkWindow!.CreateInput(gdkWindow));
+    IGame.IoC.RegisterInstance(gui, IfAlreadyRegistered.Replace);
+
     clock = Stopwatch.StartNew();
     lastMs = 0;
     global::Android.Util.Log.Info("OpenRCT3",
@@ -191,6 +199,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           scene.Update(TimeSpan.FromMilliseconds(now - lastMs));
           lastMs = now;
           renderer.Render(scene);
+          if (gui != null) {
+            var delta = (now - lastMs) / 1000.0;
+            gui.Update(delta);
+            gui.StartFrame();
+            ImGui.Begin("OpenRCT3");
+            ImGui.Text($"Android GDK {gl.Width}x{gl.Height}");
+            ImGui.End();
+            gui.Render();
+          }
         } else {
           // Fallback while the GDK renderer is unavailable, e.g. on an ES 2 config without VAOs.
           gl.GL.ClearColor(0.10f, 0.16f, 0.24f, 1f);
@@ -233,8 +250,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         dragging = true;
         lastTouchX = e.GetX();
         lastTouchY = e.GetY();
+        gdkWindow?.Mouse.Touch(down: true, e.GetX(), e.GetY());
         break;
       case MotionEventActions.Move when dragging:
+        gdkWindow?.Mouse.Touch(down: true, e.GetX(), e.GetY());
         scene?.Camera.Orbit(
           -(e.GetX() - lastTouchX) * OrbitRadiansPerPixel,
           (e.GetY() - lastTouchY) * OrbitRadiansPerPixel);
@@ -243,6 +262,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         break;
       case MotionEventActions.Up:
         dragging = false;
+        gdkWindow?.Mouse.Touch(down: false, e.GetX(), e.GetY());
         break;
     }
 
@@ -270,6 +290,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     loop = null;
     renderer?.Dispose();
     renderer = null;
+    gui?.Dispose();
+    gui = null;
     scene?.Dispose();
     scene = null;
     gdkWindow?.Dispose();
