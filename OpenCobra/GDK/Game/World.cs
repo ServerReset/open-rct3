@@ -66,11 +66,17 @@ public abstract class World : IWorld {
   private void SystemsChanged(object? sender, NotifyCollectionChangedEventArgs e) {
     switch (e.Action) {
       case NotifyCollectionChangedAction.Add:
+        foreach (var system in e.NewItems!.Cast<ISystem>()) system.Attach(WeakReference);
+        break;
       case NotifyCollectionChangedAction.Remove:
+        foreach (var system in e.OldItems!.Cast<ISystem>()) system.Stop();
+        break;
       case NotifyCollectionChangedAction.Replace:
-      case NotifyCollectionChangedAction.Reset:
         foreach (var system in e.NewItems!.Cast<ISystem>()) system.Attach(WeakReference);
         foreach (var system in e.OldItems!.Cast<ISystem>()) system.Stop();
+        break;
+      // A reset carries no items to attach or stop; the collection is already cleared.
+      case NotifyCollectionChangedAction.Reset:
         break;
       default: return;
     }
