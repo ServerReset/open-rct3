@@ -23,7 +23,9 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace OpenRCT3.Android;
 
-[Activity(Label = "OpenRCT3", MainLauncher = true, LaunchMode = LaunchMode.SingleTop, Theme = "@android:style/Theme.Material.NoActionBar")]
+[Activity(Label = "OpenRCT3", MainLauncher = true, LaunchMode = LaunchMode.SingleTop,
+  ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize,
+  Theme = "@android:style/Theme.Material.NoActionBar")]
 public class MainActivity : Activity, ISurfaceHolderCallback {
   private SurfaceView? view;
   private TextView? overlay;
@@ -258,6 +260,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     gl?.UpdateSize();
     gdkWindow?.NotifyResize(width, height);
     if (renderer != null) renderer.FramebufferSize = new(width, height);
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"surface resized {width}x{height} aspect={(height == 0 ? 1f : (float)width / height):F2} " +
+      $"renderer={renderer != null}");
   }
 
   public void SurfaceDestroyed(ISurfaceHolder holder) {
