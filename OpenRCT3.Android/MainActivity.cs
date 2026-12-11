@@ -196,12 +196,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       try {
         if (renderer != null && scene != null) {
           var now = clock!.ElapsedMilliseconds;
-          scene.Update(TimeSpan.FromMilliseconds(now - lastMs));
+          var elapsedMs = now - lastMs;
           lastMs = now;
+          scene.Update(TimeSpan.FromMilliseconds(elapsedMs));
           renderer.Render(scene);
           if (gui != null) {
-            var delta = (now - lastMs) / 1000.0;
-            gui.Update(delta);
+            gui.Update(elapsedMs / 1000.0);
             gui.StartFrame();
             ImGui.Begin("OpenRCT3");
             ImGui.Text($"Android GDK {gl.Width}x{gl.Height}");
