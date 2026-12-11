@@ -148,6 +148,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
     scene = new Scene(gdkSurface!);
     scene.Models.Add(model);
+    // Aim left of the origin: the tablet's center is often covered by a system
+    // overlay window, and the quad at the origin would hide underneath it.
+    scene.Camera.Frame(new Vector3(20, 0, 0), 57f);
 
     renderer = new Renderer(glApi) { FramebufferSize = new(gl.Width, gl.Height) };
     renderer.Initialize();
