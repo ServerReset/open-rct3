@@ -97,7 +97,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       overlay!.Text += "\n" + info;
       global::Android.Util.Log.Info("OpenRCT3", info);
       gdkSurface = new AndroidGraphicsSurface(gl);
-      gdkWindow = new AndroidWindow(gl);
+      gdkWindow = new AndroidWindow(gl, Resources!.DisplayMetrics!.Density);
       gdkWindow.Start();
       global::Android.Util.Log.Info("OpenRCT3",
         $"GDK window: initialized={gdkWindow.IsInitialized} " +

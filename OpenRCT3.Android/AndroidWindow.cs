@@ -21,14 +21,16 @@ namespace OpenRCT3.Android;
 /// </summary>
 public sealed class AndroidWindow : IWindow, IDisposable {
   private readonly AndroidGLSurface gl;
+  private readonly float density;
   private readonly AndroidGLContext glContext;
   private readonly AndroidNativeWindow native;
   private readonly AndroidInputContext input;
   private readonly long startTicks = Environment.TickCount64;
   private Vector2D<int> size;
 
-  public AndroidWindow(AndroidGLSurface gl) {
+  public AndroidWindow(AndroidGLSurface gl, float density = 1f) {
     this.gl = gl;
+    this.density = density;
     size = new(gl.Width, gl.Height);
     glContext = new(gl);
     native = new(gl);
@@ -143,7 +145,8 @@ public sealed class AndroidWindow : IWindow, IDisposable {
 
   // --- GDK -------------------------------------------------------------------
 
-  public Dpi Dpi => new(160, 160);
+  // GDK's Controller treats Dpi.X as a UI scale factor (mdpi = 1), not raw DPI.
+  public Dpi Dpi => new(density, density);
 
   public void Start() => Initialize();
 
