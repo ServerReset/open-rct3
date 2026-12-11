@@ -81,6 +81,41 @@ public class CameraTests {
   }
 
   [Test]
+  public void Orbit_KeepsTargetAndDistance() {
+    var camera = new Camera();
+    var target = new Vector3(10, 20, 0);
+    camera.Frame(target, distance: 100f);
+
+    camera.Orbit(deltaAzimuth: MathF.PI / 4f, deltaElevation: MathF.PI / 8f);
+
+    Assert.That(camera.Target, Is.EqualTo(target));
+    Assert.That(Vector3.Distance(camera.Eye, camera.Target), Is.EqualTo(100f).Within(Epsilon));
+  }
+
+  [Test]
+  public void Orbit_ChangesViewingDirection() {
+    var camera = new Camera();
+    var before = Vector3.Normalize(camera.Eye - camera.Target);
+
+    camera.Orbit(deltaAzimuth: MathF.PI / 2f, deltaElevation: 0f);
+    var after = Vector3.Normalize(camera.Eye - camera.Target);
+
+    Assert.That(Vector3.Distance(before, after), Is.GreaterThan(0.1f));
+  }
+
+  [Test]
+  public void Orbit_ClampsElevationBelowThePole() {
+    var camera = new Camera();
+    var distance = Vector3.Distance(camera.Eye, camera.Target);
+
+    camera.Orbit(deltaAzimuth: 0f, deltaElevation: 10f);
+
+    var direction = Vector3.Normalize(camera.Eye - camera.Target);
+    Assert.That(direction.Z, Is.LessThan(1f));
+    Assert.That(Vector3.Distance(camera.Eye, camera.Target), Is.EqualTo(distance).Within(Epsilon));
+  }
+
+  [Test]
   public void Update_TargetProjectsNearScreenCenter() {
     var camera = new Camera();
     camera.Frame(new Vector3(1000, -1000, 0), distance: 500f);

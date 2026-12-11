@@ -47,6 +47,15 @@ public class Camera : Uniform<Matrix4x4> {
   /// <summary>The camera's world-space eye position.</summary>
   public Vector3 Eye { get; private set; }
 
+  /// <summary>Maximum elevation, kept just short of the pole to avoid a degenerate view vector.</summary>
+  private static readonly float MaxElevation = (MathF.PI / 2f) - 0.01f;
+  /// <summary>Azimuth of the eye direction, in radians.</summary>
+  private float azimuth = MathF.Atan2(DefaultViewDirection.Y, DefaultViewDirection.X);
+  /// <summary>Elevation of the eye direction above the horizon, in radians.</summary>
+  private float elevation = MathF.Asin(DefaultViewDirection.Z);
+  /// <summary>Eye-to-target distance, in world-space meters.</summary>
+  private float distance = DefaultDistance;
+
   public Camera() {
     Value = Matrix4x4.Identity;
     Eye = Target + (DefaultViewDirection * DefaultDistance);
@@ -58,7 +67,26 @@ public class Camera : Uniform<Matrix4x4> {
   /// </summary>
   public void Frame(Vector3 target, float distance) {
     Target = target;
+    this.distance = distance;
+    azimuth = MathF.Atan2(DefaultViewDirection.Y, DefaultViewDirection.X);
+    elevation = MathF.Asin(DefaultViewDirection.Z);
     Eye = target + (DefaultViewDirection * distance);
+  }
+
+  /// <summary>
+  /// Orbits the eye around <see cref="Target"/> by the given angular deltas, keeping the target and
+  /// the eye-to-target distance fixed.
+  /// </summary>
+  /// <param name="deltaAzimuth">Horizontal rotation, in radians.</param>
+  /// <param name="deltaElevation">Vertical rotation, in radians, clamped just short of the poles.</param>
+  public void Orbit(float deltaAzimuth, float deltaElevation) {
+    azimuth += deltaAzimuth;
+    elevation = Math.Clamp(elevation + deltaElevation, -MaxElevation, MaxElevation);
+    var direction = new Vector3(
+      MathF.Cos(elevation) * MathF.Cos(azimuth),
+      MathF.Cos(elevation) * MathF.Sin(azimuth),
+      MathF.Sin(elevation));
+    Eye = Target + (direction * distance);
   }
 
   /// <summary>

@@ -190,25 +190,42 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     loop.PostDelayed(Tick, 16);
   }
 
+  // Drags orbit the camera around its target.
+  private const float OrbitRadiansPerPixel = 0.005f;
+  private bool dragging;
+  private float lastTouchX, lastTouchY;
+
   public override bool OnTouchEvent(MotionEvent? e) {
     if (e == null) return base.OnTouchEvent(e);
     switch (e.ActionMasked) {
       case MotionEventActions.Down:
-      case MotionEventActions.Move:
-      case MotionEventActions.Up:
-        if (gl is { Width: > 0, Height: > 0 }) {
-          touchX = e.GetX() / gl.Width;
-          touchY = e.GetY() / gl.Height;
-          global::Android.Util.Log.Info("OpenRCT3",
-            $"touch {e.ActionMasked} at {e.GetX():F0},{e.GetY():F0} -> {touchX:F3},{touchY:F3}");
-        }
+        dragging = true;
+        lastTouchX = e.GetX();
+        lastTouchY = e.GetY();
         break;
+      case MotionEventActions.Move when dragging:
+        scene?.Camera.Orbit(
+          -(e.GetX() - lastTouchX) * OrbitRadiansPerPixel,
+          (e.GetY() - lastTouchY) * OrbitRadiansPerPixel);
+        lastTouchX = e.GetX();
+        lastTouchY = e.GetY();
+        break;
+      case MotionEventActions.Up:
+        dragging = false;
+        break;
+    }
+
+    if (e.ActionMasked is MotionEventActions.Down or MotionEventActions.Move or MotionEventActions.Up
+        && gl is { Width: > 0, Height: > 0 }) {
+      touchX = e.GetX() / gl.Width;
+      touchY = e.GetY() / gl.Height;
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"touch {e.ActionMasked} at {e.GetX():F0},{e.GetY():F0} -> {touchX:F3},{touchY:F3}");
     }
     return true;
   }
 
-  public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) { }
-  public void SurfaceDestroyed(ISurfaceHolder holder) {
+  public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) { }  public void SurfaceDestroyed(ISurfaceHolder holder) {
     loop?.RemoveCallbacksAndMessages(null);
     loop = null;
     renderer?.Dispose();
