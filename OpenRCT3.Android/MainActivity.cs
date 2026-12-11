@@ -217,6 +217,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             ImGui.Text($"Android GDK {gl.Width}x{gl.Height}");
             ImGui.End();
             gui.Render();
+            if (frames == 2) {
+              var dd = ImGui.GetDrawData();
+              global::Android.Util.Log.Info("OpenRCT3",
+                $"imgui draw: valid={dd.Valid} lists={dd.CmdListsCount} " +
+                $"vtx={dd.TotalVtxCount} idx={dd.TotalIdxCount}");
+            }
           }
         } else {
           // Fallback while the GDK renderer is unavailable, e.g. on an ES 2 config without VAOs.
