@@ -35,6 +35,8 @@ __dummy.html
 
 # .NET
 obj/
+# Android head build output (bin/ is tracked elsewhere in this repo)
+OpenRCT3.Android/bin/
 **/bin/Debug/**/*.app
 **/bin/Debug/**/*.msCoverage*
 **/bin/Debug/**/Coverlet*

@@ -1,0 +1,31 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "android/**"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Android workload
+        run: dotnet workload install android
+
+      - name: Build APK
+        run: >
+          dotnet build OpenRCT3.Android/OpenRCT3.Android.csproj
+          -f net10.0-android -c Debug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenRCT3-android-apk
+          path: OpenRCT3.Android/bin/Debug/net10.0-android/*.apk
+          if-no-files-found: error

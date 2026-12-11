@@ -1,0 +1,68 @@
+using Android.App;
+using Android.Graphics;
+using Android.OS;
+using Android.Views;
+using Android.Widget;
+using OpenCobra.OVL;
+using OpenCobra.OVL.Files;
+
+namespace OpenRCT3.Android;
+
+[Activity(Label = "OpenRCT3", MainLauncher = true, Theme = "@android:style/Theme.Material.NoActionBar")]
+public class MainActivity : Activity, ISurfaceHolderCallback {
+  private SurfaceView? view;
+  private TextView? overlay;
+  private AndroidGLSurface? gl;
+
+  protected override void OnCreate(Bundle? savedInstanceState) {
+    base.OnCreate(savedInstanceState);
+
+    overlay = new TextView(this) { TextSize = 14, TextColor = Color.White };
+    view = new SurfaceView(this);
+    view.Holder!.AddCallback(this);
+
+    var root = new FrameLayout(this);
+    root.AddView(view, new FrameLayout.LayoutParams(
+      FrameLayout.LayoutParams.MatchParent, FrameLayout.LayoutParams.MatchParent));
+    root.AddView(overlay, new FrameLayout.LayoutParams(
+      FrameLayout.LayoutParams.WrapContent, FrameLayout.LayoutParams.WrapContent));
+    SetContentView(root);
+
+    overlay.Text = DescribeOvl();
+  }
+
+  // Runs the OVL + texture decode pipeline on the packaged fixture.
+  private string DescribeOvl() {
+    try {
+      var target = Path.Combine(CacheDir!.AbsolutePath, "SkyBeam.common.ovl");
+      using (var input = Assets!.Open("SkyBeam.common.ovl"))
+      using (var output = File.Create(target))
+        input.CopyTo(output);
+
+      using var ovl = Ovl.Load(target);
+      var textures = Textures.Extract(ovl);
+      foreach (var tex in textures) tex.Dispose();
+
+      return $"OpenCobra on Android\n{ovl.Count} resources parsed\n" +
+             $"{textures.Count} textures decoded";
+    } catch (Exception e) {
+      return $"OVL parse failed:\n{e.Message}";
+    }
+  }
+
+  public void SurfaceCreated(ISurfaceHolder holder) {
+    try {
+      gl = new AndroidGLSurface(holder.Surface!);
+      var glApi = gl.GL;
+      glApi.ClearColor(0.10f, 0.16f, 0.24f, 1f);
+      glApi.Clear(ClearBufferMask.ColorBufferBit);
+      gl.SwapBuffers();
+      overlay!.Text += $"\nGLES surface {gl.Width}x{gl.Height} ({gl.AspectRatio:F2}:1)";
+    } catch (Exception e) {
+      overlay!.Text += $"\nGL failed: {e.Message}";
+    }
+  }
+
+  public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) { }
+  public void SurfaceDestroyed(ISurfaceHolder holder) { gl?.Dispose(); gl = null; }
+}
