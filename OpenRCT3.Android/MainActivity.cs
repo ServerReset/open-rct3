@@ -21,6 +21,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private AndroidGraphicsSurface? gdkSurface;
   private int frames;
   private Handler? loop;
+  private float touchX, touchY;
 
   protected override void OnCreate(Bundle? savedInstanceState) {
     base.OnCreate(savedInstanceState);
@@ -88,7 +89,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     loop = new Handler(Looper.MainLooper!);
     void Tick() {
       if (gl == null) return;
-      gl.GL.ClearColor(0.10f, 0.16f, 0.24f, 1f);
+      // Touch position tints the clear color (red follows x, green follows y) so the
+      // input mapping is visible on screen as well as in logcat.
+      gl.GL.ClearColor(touchX, touchY, 0.24f, 1f);
       gl.GL.Clear(ClearBufferMask.ColorBufferBit);
       gl.SwapBuffers();
       frames++;
@@ -97,6 +100,23 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       loop!.PostDelayed(Tick, 16);
     }
     loop.PostDelayed(Tick, 16);
+  }
+
+  public override bool OnTouchEvent(MotionEvent? e) {
+    if (e == null) return base.OnTouchEvent(e);
+    switch (e.ActionMasked) {
+      case MotionEventActions.Down:
+      case MotionEventActions.Move:
+      case MotionEventActions.Up:
+        if (gl is { Width: > 0, Height: > 0 }) {
+          touchX = e.GetX() / gl.Width;
+          touchY = e.GetY() / gl.Height;
+          global::Android.Util.Log.Info("OpenRCT3",
+            $"touch {e.ActionMasked} at {e.GetX():F0},{e.GetY():F0} -> {touchX:F3},{touchY:F3}");
+        }
+        break;
+    }
+    return true;
   }
 
   public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) { }
