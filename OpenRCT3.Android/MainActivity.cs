@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using Android.App;
+using Activity = Android.App.Activity;
 using Android.Content.PM;
 using Android.Graphics;
 using Android.OS;
@@ -186,10 +187,56 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       gui = null;
     }
 
+    LoadWorldIfAvailable();
+
     clock = Stopwatch.StartNew();
     lastMs = 0;
     global::Android.Util.Log.Info("OpenRCT3",
       $"GDK renderer ready: {textures.Count} textures, using {source.Name} {source.Width}x{source.Height}, ES{gl.ClientVersion}");
+  }
+
+  // Loads the game world from RCT3 data staged on the device (internal files
+  // dir preferred, app-specific external storage as fallback).
+  private void LoadWorldIfAvailable() {
+    var internalRoot = System.IO.Path.Combine(FilesDir!.AbsolutePath, "rct3");
+    var externalRoot = System.IO.Path.Combine(
+      GetExternalFilesDir(null)?.AbsolutePath ?? internalRoot, "rct3");
+    var install = Directory.Exists(System.IO.Path.Combine(internalRoot, "terrain"))
+      ? internalRoot
+      : externalRoot;
+    if (!Directory.Exists(System.IO.Path.Combine(install, "terrain"))) {
+      global::Android.Util.Log.Info("OpenRCT3", $"no RCT3 data staged at {install}");
+      return;
+    }
+
+    OpenRCT3.Platforms.AppConfig.Initialize(new() { InstallPath = install });
+    global::Android.Util.Log.Info("OpenRCT3", $"loading world from {install}");
+    Task.Run(() => {
+      try {
+        var world = new OpenRCT3.Simulation.World();
+        world.Load();
+        RunOnUiThread(() => AttachWorld(world));
+      } catch (Exception e) {
+        global::Android.Util.Log.Error("OpenRCT3", "world load failed: " + e);
+      }
+    });
+  }
+
+  // Replaces the test quad with the loaded terrain and frames the camera on it.
+  private void AttachWorld(OpenRCT3.Simulation.World world) {
+    if (gl == null || scene == null || world.Terrain == null) return;
+    var terrain = world.Terrain;
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"world loaded: terrain {terrain.Width}x{terrain.Height} park={world.Park != null}");
+
+    var mesh = OpenRCT3.Simulation.TerrainMeshBuilder.Build(
+      terrain, new Vector4(79 / 255f, 129 / 255f, 14 / 255f, 1f), "Terrain");
+    var model = new Model(mesh) { Material = new AndroidFlat() };
+    foreach (var old in scene.Models) old.Dispose();
+    scene.Models.Clear();
+    scene.Models.Add(model);
+
+    scene.Camera.Frame(new Vector3(terrain.Width * 2f, terrain.Height * 2f, 0), 900f);
   }
 
   private void CopyAsset(string asset, string target) {

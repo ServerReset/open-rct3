@@ -57,6 +57,11 @@ public record AppConfig {
     }
   }
 
+  /// <summary>
+  /// Initializes the configuration directly, for platforms without a config file.
+  /// </summary>
+  public static void Initialize(AppConfig config) => instance = config;
+
   public void Save() {
     var directory = Path.GetDirectoryName(ConfigPath);
     if (directory != null) Directory.CreateDirectory(directory);
