@@ -4,9 +4,11 @@
 // OpenRCT3/OpenGL/GLContext.windows.cs: owns the native GL context lifecycle, exposes
 // the current surface size and lets GDK load GL entry points through a custom resolver.
 
+using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using Android.Runtime;
-using Android.Views;
+using global::Android.Views;
 using Silk.NET.OpenGL;
 
 namespace OpenRCT3.Android;
@@ -54,7 +56,7 @@ public sealed class AndroidGLSurface : IDisposable {
   public int Height { get; private set; }
   public float AspectRatio => Height == 0 ? 1f : (float)Width / Height;
 
-  public AndroidGLSurface(Android.Views.Surface androidSurface) {
+  public AndroidGLSurface(global::Android.Views.Surface androidSurface) {
     var env = JniEnvironment.EnvironmentPointer;
     window = ANativeWindow_fromSurface(env, androidSurface.Handle);
     if (window == nint.Zero) throw new InvalidOperationException("Could not get ANativeWindow from Surface.");
