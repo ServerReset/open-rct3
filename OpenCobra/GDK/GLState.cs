@@ -6,9 +6,6 @@
 // Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
 
 using System.Collections.Concurrent;
-using DryIoc;
-using OpenCobra.GDK.Game;
-using OpenCobra.GDK.Platform;
 using Silk.NET.OpenGL;
 
 namespace OpenCobra.GDK;
@@ -23,7 +20,7 @@ namespace OpenCobra.GDK;
 /// </summary>
 /// <remarks class="usage">
 /// <para>
-/// <c>using var guard = GLState.Push();</c> for
+/// <c>using var guard = GLState.Push(gl);</c> for
 /// <abbr title="Resource acquisition is initialization">RAII</abbr>-style automatic
 /// restoration. When <c>guard</c> is disposed, <see cref="Pop"/> is automatically called.
 /// </para>
@@ -45,6 +42,7 @@ namespace OpenCobra.GDK;
 public readonly struct GLState : IDisposable {
   private readonly static ConcurrentStack<GLState> stack = new();
 
+  private readonly GL gl;
   private readonly Version version;
   private readonly ContextFlagMask contextFlags;
   private readonly int activeTexture;
@@ -75,6 +73,7 @@ public readonly struct GLState : IDisposable {
     version.Major >= 3;
 
   private GLState(GL gl) {
+    this.gl = gl;
     if (Version.TryParse(gl.GetStringS(StringName.Version), out var version))
       this.version = version;
     else this.version = new();
@@ -118,8 +117,7 @@ public readonly struct GLState : IDisposable {
   /// A <see cref="GLState"/> that will restore the captured state when
   /// disposed.
   /// </returns>
-  public static GLState Push() {
-    var gl = IGame.IoC.Resolve<GL>();
+  public static GLState Push(GL gl) {
     var state = new GLState(gl);
     stack.Push(state);
     return state;
@@ -137,7 +135,6 @@ public readonly struct GLState : IDisposable {
   /// Restores every captured GL field to its pre-Push value.
   /// </summary>
   private void Restore() {
-    var gl = IGame.IoC.Resolve<GL>();
 
     SetEnabled(gl, EnableCap.Blend, blendEnabled);
     gl.CheckError("GLState restore Blend");

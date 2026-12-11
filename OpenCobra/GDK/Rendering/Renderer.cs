@@ -143,7 +143,7 @@ public class Renderer : ThreadAffine, IRenderer {
 
   private void RenderGui(List<GUI.IWindow> windows) {
     if (gui == null) return;
-    using var _ = GLState.Push();
+    using var _ = GLState.Push(gl);
     gl.CheckError("Before GUI render");
 
     gui.StartFrame();
