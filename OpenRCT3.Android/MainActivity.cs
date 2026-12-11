@@ -111,6 +111,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         StartGdkRenderer();
       } catch (Exception e) {
         global::Android.Util.Log.Error("OpenRCT3", "GDK renderer setup failed, using gradient: " + e);
+        renderer?.Dispose();
+        renderer = null;
+        scene?.Dispose();
+        scene = null;
         gl.InitQuad();
       }
       StartFrameLoop();
@@ -172,9 +176,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     renderer = new Renderer(glApi) { FramebufferSize = new(gl.Width, gl.Height) };
     renderer.Initialize();
 
-    // The GUI controller needs the registered window and an input context.
-    gui = new Controller(gdkWindow!.CreateInput(gdkWindow));
-    IGame.IoC.RegisterInstance(gui, IfAlreadyRegistered.Replace);
+    // The GUI controller needs the registered window and an input context. A GUI
+    // failure (e.g. an unloadable ImGui native library) must not stop 3D rendering.
+    try {
+      gui = new Controller(gdkWindow!.CreateInput(gdkWindow));
+      IGame.IoC.RegisterInstance(gui, IfAlreadyRegistered.Replace);
+    } catch (Exception e) {
+      global::Android.Util.Log.Error("OpenRCT3", "ImGui controller unavailable: " + e.Message);
+      gui = null;
+    }
 
     clock = Stopwatch.StartNew();
     lastMs = 0;
