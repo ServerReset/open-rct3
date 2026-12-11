@@ -183,6 +183,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       }
       gl.SwapBuffers();
       frames++;
+      if (frames == 2) {
+        var vp = scene?.Camera.Value;
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"camera eye={scene?.Camera.Eye} target={scene?.Camera.Target}");
+        global::Android.Util.Log.Info("OpenRCT3", $"camera VP={vp}");
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"gl version={gl.GL.GetStringS(StringName.Version)} error={gl.GL.GetError()}");
+      }
       if (frames % 120 == 0)
         global::Android.Util.Log.Info("OpenRCT3", $"frame {frames} swapped");
       loop!.PostDelayed(Tick, 16);
