@@ -19,6 +19,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private TextView? overlay;
   private AndroidGLSurface? gl;
   private AndroidGraphicsSurface? gdkSurface;
+  private int frames;
+  private Handler? loop;
 
   protected override void OnCreate(Bundle? savedInstanceState) {
     base.OnCreate(savedInstanceState);
@@ -70,6 +72,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       overlay!.Text += "\n" + info;
       global::Android.Util.Log.Info("OpenRCT3", info);
       gdkSurface = new AndroidGraphicsSurface(gl);
+      StartFrameLoop();
       global::Android.Util.Log.Info("OpenRCT3",
         $"GDK surface: valid={gdkSurface.IsValid} " +
         $"{gdkSurface.FrameBufferSize.Width}x{gdkSurface.FrameBufferSize.Height} " +
@@ -80,6 +83,22 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     }
   }
 
+  // The EGL context is current on the UI thread, so the frame loop must also run there.
+  private void StartFrameLoop() {
+    loop = new Handler(Looper.MainLooper!);
+    void Tick() {
+      if (gl == null) return;
+      gl.GL.ClearColor(0.10f, 0.16f, 0.24f, 1f);
+      gl.GL.Clear(ClearBufferMask.ColorBufferBit);
+      gl.SwapBuffers();
+      frames++;
+      if (frames % 120 == 0)
+        global::Android.Util.Log.Info("OpenRCT3", $"frame {frames} swapped");
+      loop!.PostDelayed(Tick, 16);
+    }
+    loop.PostDelayed(Tick, 16);
+  }
+
   public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) { }
-  public void SurfaceDestroyed(ISurfaceHolder holder) { gdkSurface?.Dispose(); gdkSurface = null; gl = null; }
+  public void SurfaceDestroyed(ISurfaceHolder holder) { loop?.RemoveCallbacksAndMessages(null); loop = null; gdkSurface?.Dispose(); gdkSurface = null; gl = null; }
 }
