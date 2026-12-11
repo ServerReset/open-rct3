@@ -19,6 +19,18 @@ jobs:
       - name: Install Android workload
         run: dotnet workload install android
 
+      - name: Bundle the C++ runtime for ImGui
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          LIBCXX=$(find "$SDK" -path "*aarch64-linux-android/libc++_shared.so" | head -1)
+          if [ -z "$LIBCXX" ]; then
+            LIBCXX=$(find / -name libc++_shared.so -path "*aarch64*" 2>/dev/null | head -1)
+          fi
+          echo "using: $LIBCXX"
+          test -n "$LIBCXX"
+          mkdir -p OpenRCT3.Android/lib/arm64-v8a
+          cp "$LIBCXX" OpenRCT3.Android/lib/arm64-v8a/
+
       - name: Build APK
         run: >
           dotnet publish OpenRCT3.Android/OpenRCT3.Android.csproj

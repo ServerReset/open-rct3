@@ -18,6 +18,11 @@
     <PackageReference Include="Silk.NET.OpenGL" Version="2.23.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The ImGui native depends on the C++ runtime; the workflow copies it from the NDK. -->
+    <AndroidNativeLibrary Include="lib/arm64-v8a/libc++_shared.so"
+      Condition="Exists('lib/arm64-v8a/libc++_shared.so')" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- A small v1 OVL fixture so the app has real archive data to parse on-device. -->
     <AndroidAsset Include="../OpenCobra/Tests/Fixtures/OVL/CFRs/SkyBeam/SkyBeam.common.ovl" Link="Assets/SkyBeam.common.ovl" />
     <!-- A fixture whose texture entries decode, so the GDK renderer has a real OVL texture to draw. -->
