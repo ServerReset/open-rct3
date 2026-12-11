@@ -58,6 +58,15 @@ public sealed class AndroidGLSurface : IDisposable {
   public int Height { get; private set; }
   public float AspectRatio => Height == 0 ? 1f : (float)Width / Height;
 
+  /// <summary>The EGL display handle.</summary>
+  public nint DisplayHandle => display;
+  /// <summary>The EGL context handle.</summary>
+  public nint ContextHandle => context;
+  /// <summary>The EGL window surface handle.</summary>
+  public nint SurfaceHandle => surface;
+  /// <summary>Resolves a GL entry point through GLESv2, falling back to EGL.</summary>
+  public nint GetProcAddress(string name) => Resolve(name);
+
   public AndroidGLSurface(global::Android.Views.Surface androidSurface) {
     var env = JniEnvironment.EnvironmentPointer;
     window = ANativeWindow_fromSurface(env, androidSurface.Handle);
@@ -103,8 +112,7 @@ public sealed class AndroidGLSurface : IDisposable {
   }
 
   /// <summary>Resolves a GL function through GLESv2, falling back to EGL's proc lookup.</summary>
-  private static nint Resolve(string name) {
-    var lib = NativeLibrary.Load(GLES);
+  private static nint Resolve(string name) {    var lib = NativeLibrary.Load(GLES);
     if (NativeLibrary.TryGetExport(lib, name, out var addr)) return addr;
     return eglGetProcAddress(name);
   }

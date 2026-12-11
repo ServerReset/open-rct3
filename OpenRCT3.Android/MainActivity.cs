@@ -28,6 +28,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private TextView? overlay;
   private AndroidGLSurface? gl;
   private AndroidGraphicsSurface? gdkSurface;
+  private AndroidWindow? gdkWindow;
   private Renderer? renderer;
   private Scene? scene;
   private Stopwatch? clock;
@@ -86,6 +87,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       overlay!.Text += "\n" + info;
       global::Android.Util.Log.Info("OpenRCT3", info);
       gdkSurface = new AndroidGraphicsSurface(gl);
+      gdkWindow = new AndroidWindow(gl);
+      gdkWindow.Start();
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"GDK window: initialized={gdkWindow.IsInitialized} " +
+        $"size={gdkWindow.Size.X}x{gdkWindow.Size.Y} api={gdkWindow.API} " +
+        $"contextCurrent={gdkWindow.GLContext.IsCurrent}");
       global::Android.Util.Log.Info("OpenRCT3",
         $"GDK surface: valid={gdkSurface.IsValid} " +
         $"{gdkSurface.FrameBufferSize.Width}x{gdkSurface.FrameBufferSize.Height} " +
@@ -233,13 +240,18 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     return true;
   }
 
-  public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) { }  public void SurfaceDestroyed(ISurfaceHolder holder) {
+  public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) =>
+    gdkWindow?.NotifyResize(width, height);
+
+  public void SurfaceDestroyed(ISurfaceHolder holder) {
     loop?.RemoveCallbacksAndMessages(null);
     loop = null;
     renderer?.Dispose();
     renderer = null;
     scene?.Dispose();
     scene = null;
+    gdkWindow?.Dispose();
+    gdkWindow = null;
     gdkSurface?.Dispose();
     gdkSurface = null;
     gl = null;
