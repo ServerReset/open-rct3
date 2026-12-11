@@ -18,6 +18,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private SurfaceView? view;
   private TextView? overlay;
   private AndroidGLSurface? gl;
+  private AndroidGraphicsSurface? gdkSurface;
 
   protected override void OnCreate(Bundle? savedInstanceState) {
     base.OnCreate(savedInstanceState);
@@ -68,6 +69,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       var info = $"GLES surface {gl.Width}x{gl.Height} ({gl.AspectRatio:F2}:1)";
       overlay!.Text += "\n" + info;
       global::Android.Util.Log.Info("OpenRCT3", info);
+      gdkSurface = new AndroidGraphicsSurface(gl);
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"GDK surface: valid={gdkSurface.IsValid} " +
+        $"{gdkSurface.FrameBufferSize.Width}x{gdkSurface.FrameBufferSize.Height} " +
+        $"aspect={gdkSurface.AspectRatio:F2} api={gdkSurface.Settings.API}");
     } catch (Exception e) {
       overlay!.Text += $"\nGL failed: {e.Message}";
       global::Android.Util.Log.Error("OpenRCT3", "GL failed: " + e);
@@ -75,5 +81,5 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   }
 
   public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) { }
-  public void SurfaceDestroyed(ISurfaceHolder holder) { gl?.Dispose(); gl = null; }
+  public void SurfaceDestroyed(ISurfaceHolder holder) { gdkSurface?.Dispose(); gdkSurface = null; gl = null; }
 }
