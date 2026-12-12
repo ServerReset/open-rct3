@@ -576,6 +576,16 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                   ImGui.Text($"Rating {parkRating?.Rating ?? 0:F0}/1000   " +
                     $"Guests {parkGuests?.Count ?? parkInfo.Guests}   Months {parkEconomy?.MonthsProcessed ?? 0}");
                   ImGui.Checkbox("Path tool (tap the park to place)", ref pathTool);
+                  ImGui.Checkbox("Scenery tool", ref sceneryTool);
+                  if (sceneryTool) {
+                    var symbols = parkInfo.Scenery.Select(sc => sc.Symbol)
+                      .Where(sym => sym.Length > 0).Distinct().Take(6).ToList();
+                    if (symbols.Count > 0 && !symbols.Contains(sceneryToolSymbol))
+                      sceneryToolSymbol = symbols[0];
+                    foreach (var symbol in symbols)
+                      if (ImGui.Selectable(symbol, sceneryToolSymbol == symbol))
+                        sceneryToolSymbol = symbol;
+                  }
                   ImGui.Separator();
                   ImGui.BeginChild("##rides", new Vector2(340, 0));
                   for (var i = 0; i < parkInfo.Rides.Count; i++) {
@@ -753,31 +763,74 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     loop.PostDelayed(Tick, 16);
   }
 
-  // Unprojects a screen point, marches the ray into the terrain grid and places a path tile.
-  private void PlacePathAt(float screenX, float screenY) {
-    if (scene == null || world?.Park == null || world.Terrain == null || gl == null) return;
+  // Unprojects a screen point and marches the ray into the terrain grid.
+  private bool TryPickTile(float screenX, float screenY, out int column, out int row, out float surface) {
+    column = row = -1;
+    surface = 0;
+    if (scene == null || world?.Terrain == null || gl == null) return false;
     var ndc = new Vector2((screenX / gl.Width) * 2f - 1f, 1f - (screenY / gl.Height) * 2f);
     var (origin, direction) = scene.Camera.RayThrough(ndc);
     var terrain = world.Terrain;
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"pick: ndc {ndc} origin {origin} dir {direction} terrain {terrain.Width}x{terrain.Height}");
+    var logged = false;
 
     for (var distance = 0f; distance < 4000f; distance += 0.5f) {
       var point = origin + direction * distance;
-      var column = (int)MathF.Floor(point.X / OpenRCT3.Simulation.Park.TileSize);
-      var row = (int)MathF.Floor(point.Y / OpenRCT3.Simulation.Park.TileSize);
-      if (column < 0 || row < 0 || column >= terrain.Width || row >= terrain.Height) continue;
+      var c = (int)MathF.Floor(point.X / OpenRCT3.Simulation.Park.TileSize);
+      var r = (int)MathF.Floor(point.Y / OpenRCT3.Simulation.Park.TileSize);
+      if (c < 0 || r < 0 || c >= terrain.Width || r >= terrain.Height) continue;
       var highest = 0;
       foreach (var slot in Enum.GetValues<OpenRCT3.Simulation.TerrainCornerSlot>())
-        highest = Math.Max(highest, terrain.GetCorner(column, row, slot).Height);
-      var surface = highest / 100f;
-      if (point.Z > surface + 0.5f) continue;
+        highest = Math.Max(highest, terrain.GetCorner(c, r, slot).Height);
+      var h = highest / 100f;
+      if (!logged) {
+        logged = true;
+        global::Android.Util.Log.Info("OpenRCT3", $"pick: first tile {c},{r} at z {point.Z:F1} surface {h:F1} d {distance:F0}");
+      }
+      if (point.Z > h + 0.5f) continue;
+      column = c;
+      row = r;
+      surface = h;
+      return true;
+    }
+    return false;
+  }
 
-      var placed = world.Park.TryPlacePath(column, row, terrain, new OpenRCT3.Simulation.PathTile());
-      global::Android.Util.Log.Info("OpenRCT3",
-        $"place path at {column},{row}: {(placed ? "ok" : "rejected")} (paths {world.Park.Paths.Count})");
-      if (placed) AddPathMarker(column, row, surface);
+  private void PlacePathAt(float screenX, float screenY) {
+    if (!TryPickTile(screenX, screenY, out var column, out var row, out var surface) || world?.Park == null) {
+      global::Android.Util.Log.Info("OpenRCT3", "place path: no terrain hit");
       return;
     }
-    global::Android.Util.Log.Info("OpenRCT3", "place path: no terrain hit");
+    var placed = world.Park.TryPlacePath(column, row, world.Terrain!, new OpenRCT3.Simulation.PathTile());
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"place path at {column},{row}: {(placed ? "ok" : "rejected")} (paths {world.Park.Paths.Count})");
+    if (placed) AddPathMarker(column, row, surface);
+  }
+
+  private void PlaceSceneryAt(float screenX, float screenY) {
+    if (!TryPickTile(screenX, screenY, out var column, out var row, out var surface) ||
+        world?.Park == null || assetIndex == null || sceneryToolSymbol.Length == 0 || scene == null) {
+      global::Android.Util.Log.Info("OpenRCT3", "place scenery: no terrain hit or no symbol");
+      return;
+    }
+    var shape = assetIndex.LoadShape(sceneryToolSymbol);
+    if (shape == null || shape.Meshes.Count == 0) {
+      global::Android.Util.Log.Info("OpenRCT3", $"place scenery: no shape for {sceneryToolSymbol}");
+      return;
+    }
+    var placement = Matrix4x4.CreateRotationX(MathF.PI / 2) *
+      Matrix4x4.CreateTranslation(column * OpenRCT3.Simulation.Park.TileSize,
+        row * OpenRCT3.Simulation.Park.TileSize, surface);
+    foreach (var sub in shape.Meshes.Take(8)) {
+      scene.Models.Add(new Model(BuildMesh(sub)) {
+        Material = MaterialFor(sub.Texture),
+        Transform = new Transform { Matrix = placement }
+      });
+    }
+    world.Park.Scenery.Add(new OpenRCT3.Simulation.ParkScenery(sceneryToolSymbol, column, row, surface, 0));
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"place scenery {sceneryToolSymbol} at {column},{row} (scenery {world.Park.Scenery.Count})");
   }
 
   private void AddPathMarker(int column, int row, float height) {
@@ -800,6 +853,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private const float TapSlopPixels = 20f;
   private bool dragging;
   private bool pathTool;
+  private bool sceneryTool;
+  private string sceneryToolSymbol = "";
   private bool moved;
   private float downX, downY;
   private float lastTouchX, lastTouchY;
@@ -829,9 +884,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       case MotionEventActions.Up:
         dragging = false;
         gdkWindow?.Mouse.Touch(down: false, e.GetX(), e.GetY());
-        // A tap (not a drag) outside the HUD places a path tile when the tool is active.
-        if (pathTool && !moved && (gui == null || !ImGui.GetIO().WantCaptureMouse))
-          PlacePathAt(e.GetX(), e.GetY());
+        // A tap (not a drag) outside the HUD places with the active tool.
+        if (!moved && (gui == null || !ImGui.GetIO().WantCaptureMouse)) {
+          if (pathTool) PlacePathAt(e.GetX(), e.GetY());
+          else if (sceneryTool) PlaceSceneryAt(e.GetX(), e.GetY());
+        }
         break;
     }
 
