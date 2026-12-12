@@ -476,6 +476,19 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     return material;
   }
 
+  // Money-valued goal conditions are stored in the same hundredths-of-a-dollar units.
+  private static bool IsMoneyGoal(string type) =>
+    type.Contains("Value") || type.Contains("Income") || type.Contains("Profit") ||
+    type.Contains("Loan") || type.Contains("Cash") || type.Contains("Prize");
+
+  private string? GoalCurrent(string type) => type switch {
+    "ParkGuestsCondition" => parkGuests?.Count.ToString(),
+    "ParkRatingCondition" => parkRating?.Rating.ToString("F0"),
+    "RideIncomeCondition" => parkRides != null ? $"{(parkRides.Income / 100.0):C0}" : null,
+    "ParkValueCondition" => parkEconomy != null ? $"{(parkEconomy.Cash / 100.0):C0}" : null,
+    _ => null
+  };
+
   private static string GoalDifficulty(int difficulty) => difficulty switch {
     0 => "Apprentice",
     1 => "Entrepreneur",
@@ -629,9 +642,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                 if (world?.Park is { } goalsPark && goalsPark.Objectives.Count > 0) {
                   foreach (var goal in goalsPark.Objectives) {
                     ImGui.Text($"{GoalDifficulty(goal.Difficulty)}   prize {goal.Prize}");
-                    foreach (var condition in goal.Conditions)
-                      ImGui.Text($"   {condition.Type}  {condition.Value}" +
-                        (condition.HeldMonths > 0 ? $"  (held {condition.HeldMonths} months)" : ""));
+                    foreach (var condition in goal.Conditions) {
+                      var target = IsMoneyGoal(condition.Type)
+                        ? $"{(condition.Value / 100.0):C0}"
+                        : condition.Value.ToString();
+                      var current = GoalCurrent(condition.Type);
+                      ImGui.Text($"   {condition.Type}  {target}" +
+                        (current != null ? $"   now {current}" : "") +
+                        (condition.HeldMonths > 0 ? $"   (held {condition.HeldMonths} months)" : ""));
+                    }
                     ImGui.Separator();
                   }
                 } else {
