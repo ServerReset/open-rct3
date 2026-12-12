@@ -55,6 +55,8 @@ internal class FileTypeBlock {
 
 /// <summary>Represents an OVL archive, providing methods to load and extract resource entries.</summary>
 public sealed class Ovl(string name) : IDictionary<OvlFile, OvlEntry>, IDisposable {
+  // Symbol data address -> full symbol name ("Name:Tag"), filled while extracting resources.
+  private readonly Dictionary<uint, string> symbols = [];
   public const string UnnamedOvl = "Untitled OVL";
 
   public readonly string Name = name;
@@ -184,6 +186,19 @@ public sealed class Ovl(string name) : IDictionary<OvlFile, OvlEntry>, IDisposab
   /// <param name="address">Relative offset address of the field to look up</param>
   /// <param name="rawValue">The raw value stored at that address on disk, if listed</param>
   /// <returns>True if <paramref name="address"/> is listed in the relocation-fixup table.</returns>
+  /// <summary>
+  /// Resolves a location that references an import symbol to that symbol's full name
+  /// (e.g. <c>"RomPil_1H:svd"</c>).
+  /// </summary>
+  /// <param name="site">Relative offset address of the reference</param>
+  /// <param name="name">The referenced symbol's name, if any</param>
+  /// <returns>True when the location references a known symbol.</returns>
+  public bool TryGetSymbolName(uint site, [MaybeNullWhen(false)] out string name) {
+    name = null;
+    if (!relocations.TryGetValue(site, out var target)) return false;
+    return symbols.TryGetValue(target, out name);
+  }
+
   public bool TryGetRelocationSource(uint address, out uint rawValue) =>
     relocations.TryGetValue(address, out rawValue);
 
@@ -578,6 +593,8 @@ public sealed class Ovl(string name) : IDictionary<OvlFile, OvlEntry>, IDisposab
         }
         if (fileType == FileType.Unknown && loaderIdx < loaderHeaders.Length)
           fileType = loaderHeaders[loaderIdx].Tag.ToFileType();
+
+        symbols[dataPtr] = rawName;
 
         var resolvedBlock = allBlocks.FirstOrDefault(fb => dataPtr >= fb.RelativeOffset && dataPtr < fb.RelativeOffset + fb.Size);
         if (resolvedBlock != null) {
