@@ -39,6 +39,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private Controller? gui;
   private OpenRCT3.Simulation.World? world;
   private string? rct3Install;
+  private SceneryAssetIndex? assetIndex;
   private OpenRCT3.Simulation.ParkClock? parkClock;
   private Scene? scene;
   private Stopwatch? clock;
@@ -277,30 +278,50 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     }
   }
 
-  // Loads one real scenery model (SID -> SVD -> SHS) from a staged OVL and adds it to the scene.
+  // Draws the mapped scenery through the asset index: each distinct symbol resolves to its
+  // SID -> SVD -> SHS model, placed at the first tile it appears on.
   private void LoadSceneryModel() {
-    void Stage(string message) =>
-      global::Android.Util.Log.Info("OpenRCT3", "scenery model stage: " + message);
-    if (gl == null || scene == null || rct3Install == null) { Stage("no surface"); return; }
-    var objects = System.IO.Path.Combine(rct3Install, "Objects");
-    if (!Directory.Exists(objects)) { Stage("no objects dir"); return; }
-    var file = Directory.GetFiles(objects, "*.ovl", SearchOption.AllDirectories).FirstOrDefault();
-    if (file == null) { Stage("no ovl file"); return; }
+    if (gl == null || scene == null || rct3Install == null) return;
+    var paths = Directory.GetFiles(rct3Install, "*.ovl", SearchOption.AllDirectories);
+    assetIndex?.Dispose();
+    assetIndex = SceneryAssetIndex.Build(paths);
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"asset index: {assetIndex.Count} resources from {assetIndex.ArchiveCount} OVLs");
 
-    using var ovl = Ovl.Load(file);
-    Stage($"ovl {System.IO.Path.GetFileName(file)} keys={ovl.Count}");
-    var sidFile = ovl.Keys.FirstOrDefault(key => key.Type == FileType.SceneryItem);
-    if (sidFile == null) { Stage("no sid"); return; }
-    var sid = SceneryItem.Read(ovl, sidFile);
-    var svdFile = ovl.Find(sid.Name, FileType.SceneryItemVisual);
-    if (svdFile == null) { Stage($"no svd for {sid.Name}"); return; }
-    var svd = SceneryVisual.Read(ovl, svdFile);
-    var lod = svd.Lods.FirstOrDefault(l => l.Model.EndsWith(":shs"));
-    if (lod == null) { Stage($"no shs lod for {svd.Name}"); return; }
-    var shsFile = ovl.Find(lod.Model.Split(':')[0], FileType.StaticShape);
-    if (shsFile == null) { Stage($"no shs {lod.Model}"); return; }
-    var shape = Shape.Read(ovl, shsFile);
+    if (world?.Park == null) return;
+    var placed = new Dictionary<string, OpenRCT3.Simulation.ParkScenery>();
+    foreach (var item in world.Park.Scenery)
+      if (item.Symbol.Length > 0) placed.TryAdd(item.Symbol, item);
 
+    var symbols = placed.Keys.Take(MaxSceneryModels).ToList();
+    var resolved = 0;
+    foreach (var symbol in symbols) {
+      Shape? shape;
+      try {
+        shape = assetIndex.LoadShape(symbol);
+      } catch (Exception e) {
+        global::Android.Util.Log.Error("OpenRCT3", $"shape {symbol} failed: {e.Message}");
+        continue;
+      }
+      if (shape == null || shape.Meshes.Count == 0) continue;
+      var location = placed[symbol];
+      scene.Models.Add(new Model(BuildMesh(shape)) {
+        Material = new AndroidFlat(),
+        Transform = new Transform {
+          Matrix = Matrix4x4.CreateTranslation(
+            location.Column * OpenRCT3.Simulation.Park.TileSize,
+            location.Row * OpenRCT3.Simulation.Park.TileSize,
+            location.Height)
+        }
+      });
+      resolved++;
+    }
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"scenery models: {resolved} resolved of {symbols.Count} symbols");
+  }
+
+  // Merges a shape's sub-meshes into one GDK mesh (vertex colours, no textures yet).
+  private static Mesh BuildMesh(Shape shape) {
     List<Vertex> vertices = [];
     List<uint> indices = [];
     foreach (var sub in shape.Meshes) {
@@ -316,20 +337,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       }
       foreach (var index in sub.Indices) indices.Add(baseIndex + index);
     }
-
-    var mesh = new Mesh(vertices, indices) { Name = shape.Name };
-    scene.Models.Add(new Model(mesh) {
-      Material = new AndroidFlat(),
-      Transform = new Transform {
-        Matrix = Matrix4x4.CreateScale(20f) * Matrix4x4.CreateTranslation(
-          world!.Terrain!.Width * 2f, world.Terrain.Height * 2f, 60f)
-      }
-    });
-    global::Android.Util.Log.Info("OpenRCT3",
-      $"scenery model {sid.Name} ({file}): {shape.Meshes.Count} submeshes, {vertices.Count} verts, {indices.Count} indices");
+    return new Mesh(vertices, indices) { Name = shape.Name };
   }
 
   private const int MaxMarkers = 300;
+  private const int MaxSceneryModels = 150;
 
   // A one-metre vertical quad, white so the flat material colours it.
   private static Mesh BuildMarkerMesh() {
@@ -474,6 +486,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     gui = null;
     scene?.Dispose();
     scene = null;
+    assetIndex?.Dispose();
+    assetIndex = null;
     gdkWindow?.Dispose();
     gdkWindow = null;
     gdkSurface?.Dispose();

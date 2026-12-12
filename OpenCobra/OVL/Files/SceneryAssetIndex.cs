@@ -1,0 +1,88 @@
+// Scenery Asset Index
+//
+// Authors:
+//   - Chance Snow <git@chancesnow.me>
+//
+// Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
+
+namespace OpenCobra.OVL.Files;
+
+/// <summary>
+/// An in-memory index of the resources across a set of OVL archives, and the scenery-model
+/// lookups built on it (SID → SVD → SHS).
+/// </summary>
+/// <remarks>
+/// The game references scenery by symbol name only, so drawing it needs a global name index
+/// over every archive that may hold the resource. Archives are opened once and kept open;
+/// dispose the index to close them.
+/// </remarks>
+public sealed class SceneryAssetIndex : IDisposable {
+  private readonly List<Ovl> archives = [];
+  private readonly Dictionary<string, (Ovl Ovl, OvlFile File)> byName = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>Number of indexed resources.</summary>
+  public int Count => byName.Count;
+  /// <summary>Number of archives opened.</summary>
+  public int ArchiveCount => archives.Count;
+
+  /// <summary>
+  /// Opens every archive in <paramref name="ovlPaths"/> and indexes its resources by name.
+  /// </summary>
+  /// <remarks>Archives that fail to load are skipped.</remarks>
+  public static SceneryAssetIndex Build(IEnumerable<string> ovlPaths) {
+    var index = new SceneryAssetIndex();
+    foreach (var path in ovlPaths) {
+      Ovl ovl;
+      try {
+        ovl = Ovl.Load(path);
+      } catch {
+        continue;
+      }
+      index.archives.Add(ovl);
+      foreach (var key in ovl.Keys) index.byName.TryAdd(key.Name, (ovl, key));
+    }
+    return index;
+  }
+
+  /// <summary>
+  /// Finds a resource by name and type.
+  /// </summary>
+  public bool TryResolve(string symbol, FileType type, out Ovl ovl, out OvlFile file) {
+    if (byName.TryGetValue(symbol, out var entry) && entry.File.Type == type) {
+      ovl = entry.Ovl;
+      file = entry.File;
+      return true;
+    }
+    ovl = null!;
+    file = null!;
+    return false;
+  }
+
+  /// <summary>
+  /// Loads a scenery item's first static model shape, following SID → SVD → SHS.
+  /// </summary>
+  /// <param name="scenerySymbol">The scenery symbol, with or without a <c>:sid</c> tag.</param>
+  /// <returns>The parsed shape, or null if any step is missing.</returns>
+  public Shape? LoadShape(string scenerySymbol) {
+    var name = scenerySymbol.Split(':')[0];
+    if (!TryResolve(name, FileType.SceneryItem, out var sidOvl, out var sidFile)) return null;
+    var item = SceneryItem.Read(sidOvl, sidFile);
+
+    // Visuals are listed by the item; retail archives also name the visual after the item.
+    var visualName = item.Visuals.Count > 0 ? item.Visuals[0].Split(':')[0] : name;
+    if (!TryResolve(visualName, FileType.SceneryItemVisual, out var svdOvl, out var svdFile)) return null;
+    var visual = SceneryVisual.Read(svdOvl, svdFile);
+
+    var lod = visual.Lods.FirstOrDefault(l => l.Model.EndsWith(":shs"));
+    if (lod == null) return null;
+    var modelName = lod.Model.Split(':')[0];
+    if (!TryResolve(modelName, FileType.StaticShape, out var shsOvl, out var shsFile)) return null;
+    return Shape.Read(shsOvl, shsFile);
+  }
+
+  public void Dispose() {
+    foreach (var archive in archives) archive.Dispose();
+    archives.Clear();
+    byName.Clear();
+  }
+}
