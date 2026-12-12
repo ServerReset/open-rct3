@@ -27,6 +27,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   private readonly Queue<double> stays = [];
   private double gameMinutes;
   private double arrivalCredit;
+  private TimeSpan lastGameTime;
 
   /// <summary>Guests currently in the park.</summary>
   public int Count { get; private set; } = park.Guests;
@@ -38,7 +39,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public long EntranceIncome { get; private set; }
 
   public override void Update(TimeSpan delta) {
-    var minutes = delta.TotalSeconds / ParkClock.SecondsPerGameMinute;
+    // Follow the park clock, so the clock's speed (and pausing) applies to the guests too.
+    var minutes = (clock.GameTime - lastGameTime).TotalMinutes;
+    lastGameTime = clock.GameTime;
     if (minutes <= 0) return;
     gameMinutes += minutes;
 
