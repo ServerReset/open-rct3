@@ -242,6 +242,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // RCT3 saves minutes since midnight; the month/year mapping is not decoded yet.
     var start = new DateTime(2004, 3, 1).AddMinutes(loaded.Park?.StartTimeMinutes ?? 0);
     parkClock = new OpenRCT3.Simulation.ParkClock(start);
+    // A staged clock_speed.txt fast-forwards the test head; normal speed is 1.
+    var speedFile = System.IO.Path.Combine(rct3Install, "clock_speed.txt");
+    if (File.Exists(speedFile) && double.TryParse(File.ReadAllText(speedFile).Trim(), out var clockSpeed))
+      parkClock.Speed = clockSpeed;
     loaded.AddSystem(parkClock);
     parkClock.Start();
     if (loaded.Park != null) {
