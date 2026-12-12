@@ -852,7 +852,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private const float OrbitRadiansPerPixel = 0.005f;
   private const float TapSlopPixels = 20f;
   private bool dragging;
-  private bool pathTool = true;  // FIXME: temporary for on-device verification
+  private bool pathTool;
   private bool sceneryTool;
   private string sceneryToolSymbol = "";
   private bool moved;
