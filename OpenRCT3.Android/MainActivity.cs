@@ -38,6 +38,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private Renderer? renderer;
   private Controller? gui;
   private OpenRCT3.Simulation.World? world;
+  private string? rct3Install;
   private OpenRCT3.Simulation.ParkClock? parkClock;
   private Scene? scene;
   private Stopwatch? clock;
@@ -211,6 +212,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       return;
     }
 
+    rct3Install = install;
     OpenRCT3.Platforms.AppConfig.Initialize(new() { InstallPath = install });
     global::Android.Util.Log.Info("OpenRCT3", $"loading world from {install}");
     // Loaded synchronously: concurrent assembly loading on a worker thread races
@@ -257,6 +259,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
     scene.Camera.Frame(new Vector3(terrain.Width * 2f, terrain.Height * 2f, 0), 900f);
 
+    LoadSceneryModel();
+
     // Markers for the mapped park objects: a vertical quad at each scenery position.
     var markerMesh = BuildMarkerMesh();
     var markerMaterial = new AndroidFlat();
@@ -271,6 +275,55 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         }
       });
     }
+  }
+
+  // Loads one real scenery model (SID -> SVD -> SHS) from a staged OVL and adds it to the scene.
+  private void LoadSceneryModel() {
+    if (gl == null || scene == null || rct3Install == null) return;
+    var objects = System.IO.Path.Combine(rct3Install, "Objects");
+    if (!Directory.Exists(objects)) return;
+    var file = Directory.GetFiles(objects, "*.ovl", SearchOption.AllDirectories).FirstOrDefault();
+    if (file == null) return;
+
+    using var ovl = Ovl.Load(file);
+    var sidFile = ovl.Keys.FirstOrDefault(key => key.Type == FileType.SceneryItem);
+    if (sidFile == null) return;
+    var sid = SceneryItem.Read(ovl, sidFile);
+    var svdFile = ovl.Find(sid.Name, FileType.SceneryItemVisual);
+    if (svdFile == null) return;
+    var svd = SceneryVisual.Read(ovl, svdFile);
+    var lod = svd.Lods.FirstOrDefault(l => l.Model.EndsWith(":shs"));
+    if (lod == null) return;
+    var shsFile = ovl.Find(lod.Model.Split(':')[0], FileType.StaticShape);
+    if (shsFile == null) return;
+    var shape = Shape.Read(ovl, shsFile);
+
+    List<Vertex> vertices = [];
+    List<uint> indices = [];
+    foreach (var sub in shape.Meshes) {
+      var baseIndex = (uint)vertices.Count;
+      for (var i = 0; i < sub.Positions.Length; i++) {
+        var c = sub.Colors;
+        vertices.Add(new Vertex {
+          Position = sub.Positions[i],
+          Normal = sub.Normals[i],
+          TexCoord = sub.TexCoords[i],
+          Color = new Vector4(c[i * 4] / 255f, c[(i * 4) + 1] / 255f, c[(i * 4) + 2] / 255f, c[(i * 4) + 3] / 255f)
+        });
+      }
+      foreach (var index in sub.Indices) indices.Add(baseIndex + index);
+    }
+
+    var mesh = new Mesh(vertices, indices) { Name = shape.Name };
+    scene.Models.Add(new Model(mesh) {
+      Material = new AndroidFlat(),
+      Transform = new Transform {
+        Matrix = Matrix4x4.CreateScale(20f) * Matrix4x4.CreateTranslation(
+          world!.Terrain!.Width * 2f, world.Terrain.Height * 2f, 60f)
+      }
+    });
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"scenery model {sid.Name} ({file}): {shape.Meshes.Count} submeshes, {vertices.Count} verts, {indices.Count} indices");
   }
 
   private const int MaxMarkers = 300;
