@@ -407,6 +407,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     var resolved = 0;
     var drawnModels = 0;
     var texturedSubMeshes = 0;
+    var resolvedSymbols = new HashSet<string>();
     foreach (var symbol in symbols) {
       Shape? shape;
       try {
@@ -433,8 +434,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         drawnModels++;
         if (sub.Texture.Length > 0) texturedSubMeshes++;
       }
+      resolvedSymbols.Add(symbol);
       resolved++;
     }
+    var unresolved = symbols.Where(sym => !resolvedSymbols.Contains(sym)).Take(12);
+    global::Android.Util.Log.Info("OpenRCT3", $"unresolved: {string.Join(", ", unresolved)}");
     global::Android.Util.Log.Info("OpenRCT3",
       $"scenery models: {resolved} resolved of {symbols.Count} symbols, " +
       $"{drawnModels} sub-meshes ({texturedSubMeshes} with texture symbols), " +
