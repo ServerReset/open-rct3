@@ -535,56 +535,90 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             ImGui.End();
 
             ImGui.SetNextWindowPos(new Vector2(24, 96));
-            ImGui.SetNextWindowSize(new Vector2(520, 260));
+            ImGui.SetNextWindowSize(new Vector2(1008, 720));
             ImGui.Begin("Park");
-            if (world?.Park is { } parkInfo) {
-              ImGui.Text($"Rides: {parkInfo.Rides.Count}    Scenery: {parkInfo.Scenery.Count}");
-              ImGui.Text($"Paths: {parkInfo.Paths.Count}    Water: {parkInfo.WaterPools.Count}");
-            }
-            if (parkGuests != null)
-              ImGui.Text($"Guests {parkGuests.Count} (in {parkGuests.Arrivals}, out {parkGuests.Departures})");
-            if (parkEconomy != null)
-              ImGui.Text($"Economy: months {parkEconomy.MonthsProcessed}, " +
-                $"interest ${parkEconomy.LastInterest / 100.0:N0}, upkeep ${parkEconomy.LastUpkeep / 100.0:N0}");
-            ImGui.Text($"Android GDK {gl.Width}x{gl.Height}");
             var winPos = ImGui.GetWindowPos();
             var winSize = ImGui.GetWindowSize();
-            ImGui.End();
-
-            // Finances screen: the economy's own books.
-            ImGui.SetNextWindowPos(new Vector2(860, 576));
-            ImGui.SetNextWindowSize(new Vector2(420, 300));
-            ImGui.Begin("Finances");
-            if (world?.Park is { } finances && parkEconomy != null) {
-              ImGui.Text($"Cash      ${parkEconomy.Cash / 100.0:N0}");
-              ImGui.Text($"Loan      ${finances.Loan / 100.0:N0} of ${finances.MaxLoan / 100.0:N0}");
-              ImGui.Text($"Interest  {finances.InterestRate:F1}% / year");
-              ImGui.Text($"Entrance  ${finances.EntranceFee / 100.0:N2}");
-              ImGui.Separator();
-              ImGui.Text($"Months processed {parkEconomy.MonthsProcessed}");
-              ImGui.Text($"Last interest  ${parkEconomy.LastInterest / 100.0:N0}");
-              ImGui.Text($"Last upkeep    ${parkEconomy.LastUpkeep / 100.0:N0}");
-              if (parkGuests != null) {
-                ImGui.Text($"Guest spending  ${parkGuests.GuestSpending / 100.0:N0}");
-                ImGui.Text($"Entrance income ${parkGuests.EntranceIncome / 100.0:N0}");
+            if (ImGui.BeginTabBar("##tabs")) {
+              if (ImGui.BeginTabItem("Overview")) {
+                if (world?.Park is { } parkInfo) {
+                  ImGui.Text($"Rides {parkInfo.Rides.Count}   Scenery {parkInfo.Scenery.Count}   " +
+                    $"Paths {parkInfo.Paths.Count}   Water {parkInfo.WaterPools.Count}");
+                  ImGui.Text($"Rating {parkRating?.Rating ?? 0:F0}/1000   " +
+                    $"Guests {parkGuests?.Count ?? parkInfo.Guests}   Months {parkEconomy?.MonthsProcessed ?? 0}");
+                  ImGui.Separator();
+                  ImGui.BeginChild("##rides", new Vector2(340, 0));
+                  for (var i = 0; i < parkInfo.Rides.Count; i++) {
+                    var ride = parkInfo.Rides[i];
+                    if (ImGui.Selectable($"{RideLabel(ride.Name)}  [{ride.Kind}]", selectedRide == i))
+                      selectedRide = i;
+                  }
+                  ImGui.EndChild();
+                  ImGui.SameLine();
+                  ImGui.BeginChild("##details", new Vector2(0, 0));
+                  if (selectedRide >= 0 && selectedRide < parkInfo.Rides.Count) {
+                    var ride = parkInfo.Rides[selectedRide];
+                    ImGui.Text(RideLabel(ride.Name));
+                    ImGui.Text($"Kind: {ride.Kind}");
+                    ImGui.Text($"Type: {ride.Type}");
+                    ImGui.Text($"Ticket {(ride.TicketPrice / 100.0):C2}   Running cost {(ride.RunningCost / 100.0):C2}/mo");
+                    ImGui.Text(ride.Column >= 0 ? $"Tile {ride.Column},{ride.Row}  height {ride.Height:F1}" : "No placement");
+                    ImGui.Text($"Model: {(ride.ModelSymbol.Length > 0 ? ride.ModelSymbol : "none")}");
+                    if (parkRides != null) {
+                      var stats = parkRides.StatsFor(selectedRide);
+                      ImGui.Text($"Live: {stats.Riders} riders, ${stats.Income / 100.0:N0} ticket income");
+                    }
+                  } else {
+                    ImGui.Text("Select a ride");
+                  }
+                  ImGui.EndChild();
+                }
+                ImGui.EndTabItem();
               }
-              if (parkRides != null)
-                ImGui.Text($"Ticket income   ${parkRides.Income / 100.0:N0}");
-            }
-            ImGui.End();
-
-            // Rides screen: every ride with its live counters.
-            ImGui.SetNextWindowPos(new Vector2(24, 576));
-            ImGui.SetNextWindowSize(new Vector2(820, 300));
-            ImGui.Begin("Rides");
-            if (world?.Park is { } ridesPark && parkRides != null) {
-              ImGui.Text($"{"Ride",-26} {"Kind",-9} {"Riders",8} {"Income",10}");
-              ImGui.Separator();
-              for (var i = 0; i < ridesPark.Rides.Count; i++) {
-                var ride = ridesPark.Rides[i];
-                var stats = parkRides.StatsFor(i);
-                ImGui.Text($"{RideLabel(ride.Name),-26} {ride.Kind,-9} {stats.Riders,8} {(stats.Income / 100.0),10:N0}");
+              if (ImGui.BeginTabItem("Guests")) {
+                if (parkGuests != null) {
+                  ImGui.Text($"In park {parkGuests.Count}   avg stay {parkGuests.AverageStay:F0}m");
+                  ImGui.Text($"Arrived {parkGuests.Arrivals}   left {parkGuests.Departures}   " +
+                    $"spent ${parkGuests.GuestSpending / 100.0:N0}");
+                  ImGui.Text($"Avg spent per guest {(parkGuests.AverageSpent / 100.0):C2}");
+                  ImGui.Separator();
+                  foreach (var guest in parkGuests.Guests.OrderByDescending(g => g.Spent).Take(20))
+                    ImGui.Text($"#{guest.Id}  stay {guest.StayMinutes:F0}m  spent {(guest.Spent / 100.0):C2}");
+                }
+                ImGui.EndTabItem();
               }
+              if (ImGui.BeginTabItem("Rides")) {
+                if (world?.Park is { } ridesPark && parkRides != null) {
+                  ImGui.Text($"{"Ride",-26} {"Kind",-9} {"Riders",8} {"Income",10}");
+                  ImGui.Separator();
+                  for (var i = 0; i < ridesPark.Rides.Count; i++) {
+                    var ride = ridesPark.Rides[i];
+                    var stats = parkRides.StatsFor(i);
+                    ImGui.Text($"{RideLabel(ride.Name),-26} {ride.Kind,-9} {stats.Riders,8} {(stats.Income / 100.0),10:N0}");
+                  }
+                }
+                ImGui.EndTabItem();
+              }
+              if (ImGui.BeginTabItem("Finances")) {
+                if (world?.Park is { } finances && parkEconomy != null) {
+                  ImGui.Text($"Cash      {(parkEconomy.Cash / 100.0):C0}");
+                  ImGui.Text($"Loan      {(finances.Loan / 100.0):C0} of {(finances.MaxLoan / 100.0):C0}");
+                  ImGui.Text($"Interest  {finances.InterestRate:F1}% / year");
+                  ImGui.Text($"Entrance  {(finances.EntranceFee / 100.0):C2}");
+                  ImGui.Separator();
+                  ImGui.Text($"Months processed {parkEconomy.MonthsProcessed}");
+                  ImGui.Text($"Last interest  {(parkEconomy.LastInterest / 100.0):C0}");
+                  ImGui.Text($"Last upkeep    {(parkEconomy.LastUpkeep / 100.0):C0}");
+                  if (parkGuests != null) {
+                    ImGui.Text($"Guest spending  {(parkGuests.GuestSpending / 100.0):C0}");
+                    ImGui.Text($"Entrance income {(parkGuests.EntranceIncome / 100.0):C0}");
+                  }
+                  if (parkRides != null)
+                    ImGui.Text($"Ticket income   {(parkRides.Income / 100.0):C0}");
+                }
+                ImGui.EndTabItem();
+              }
+              ImGui.EndTabBar();
             }
             ImGui.End();
             gui.Render();
