@@ -1,28 +1,19 @@
 // AndroidInputContext
 //
-// Minimal Silk.NET input context for Android: touch events are delivered by the
-// activity into AndroidMouse, so this only needs to expose that one device.
+// Android input context built on the original OpenRCT3 InputContext base:
+// touch events arrive from the activity through AndroidMouse, which is
+// registered as the context's mouse device.
 
-using System;
-using System.Collections.Generic;
-using Silk.NET.Input;
+using OpenRCT3.Platforms.Input;
 
 namespace OpenRCT3.Android;
 
 /// <summary>Input context exposing the touch-backed mouse.</summary>
-public sealed class AndroidInputContext(nint handle, AndroidMouse mouse) : IInputContext {
-  public nint Handle { get; } = handle;
-  public AndroidMouse Mouse { get; } = mouse;
-  public IReadOnlyList<IGamepad> Gamepads { get; } = [];
-  public IReadOnlyList<IJoystick> Joysticks { get; } = [];
-  public IReadOnlyList<IKeyboard> Keyboards { get; } = [];
-  public IReadOnlyList<IMouse> Mice { get; } = [mouse];
-  public IReadOnlyList<IInputDevice> OtherDevices { get; } = [];
+public sealed class AndroidInputContext : InputContext {
+  public AndroidMouse Mouse { get; }
 
-  public event Action<IInputDevice, bool>? ConnectionChanged;
-
-  public void Dispose() {
-    ConnectionChanged = null;
-    Mouse.Dispose();
+  public AndroidInputContext(nint handle, AndroidMouse mouse) : base(handle) {
+    Mouse = mouse;
+    mice.Add(mouse);
   }
 }
