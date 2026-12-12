@@ -25,11 +25,18 @@ public class ParkRides(Park park, ParkClock clock, ParkGuests guests, ParkEconom
   private TimeSpan lastGameTime;
   private double riderCredit;
   private int nextRide;
+  // Per-ride counters, aligned with Park.Rides order.
+  private readonly long[] rideRiders = new long[park.Rides.Count];
+  private readonly long[] rideIncome = new long[park.Rides.Count];
 
   /// <summary>Ticket income collected since the park loaded.</summary>
   public long Income { get; private set; }
   /// <summary>Rides taken since the park loaded.</summary>
   public long Riders { get; private set; }
+
+  /// <summary>Riders served and ticket income for one ride, by index into Park.Rides.</summary>
+  public (long Riders, long Income) StatsFor(int rideIndex) =>
+    rideIndex >= 0 && rideIndex < rideRiders.Length ? (rideRiders[rideIndex], rideIncome[rideIndex]) : (0, 0);
 
   public override void Update(TimeSpan delta) {
     var minutes = (clock.GameTime - lastGameTime).TotalMinutes;
@@ -39,15 +46,18 @@ public class ParkRides(Park park, ParkClock clock, ParkGuests guests, ParkEconom
     riderCredit += minutes * guests.Count / MinutesPerGuestRide;
     while (riderCredit >= 1) {
       riderCredit -= 1;
-      var ride = park.Rides[nextRide % park.Rides.Count];
+      var rideIndex = nextRide % park.Rides.Count;
+      var ride = park.Rides[rideIndex];
       nextRide++;
       Riders++;
+      rideRiders[rideIndex]++;
       var income = (long)ride.TicketPrice;
       if (income <= 0) continue;
       // Only guests in the park can pay; the ride income is their spending.
       if (!guests.TrySpend(income, out _)) continue;
       economy.Collect(income);
       Income += income;
+      rideIncome[rideIndex] += income;
     }
   }
 }
