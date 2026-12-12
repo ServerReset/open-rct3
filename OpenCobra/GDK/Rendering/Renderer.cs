@@ -179,7 +179,8 @@ public class Renderer : ThreadAffine, IRenderer {
     foreach (var model in models) {
       Debug.Assert(model.Material != null);
       // TODO: Use KhrParallelShaderCompile
-      UploadMaterial(model.Material);
+      // Models may share a material; only the first needs to compile it.
+      if (!shaders.ContainsKey(model.Material)) UploadMaterial(model.Material);
 
       // Attach model and scene uniforms
       var shaderProgram = shaders[model.Material];
