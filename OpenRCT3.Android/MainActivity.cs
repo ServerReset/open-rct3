@@ -575,6 +575,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                     $"Paths {parkInfo.Paths.Count}   Water {parkInfo.WaterPools.Count}");
                   ImGui.Text($"Rating {parkRating?.Rating ?? 0:F0}/1000   " +
                     $"Guests {parkGuests?.Count ?? parkInfo.Guests}   Months {parkEconomy?.MonthsProcessed ?? 0}");
+                  ImGui.Checkbox("Path tool (tap the park to place)", ref pathTool);
                   ImGui.Separator();
                   ImGui.BeginChild("##rides", new Vector2(340, 0));
                   for (var i = 0; i < parkInfo.Rides.Count; i++) {
@@ -752,22 +753,73 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     loop.PostDelayed(Tick, 16);
   }
 
-  // Drags orbit the camera around its target.
+  // Unprojects a screen point, marches the ray into the terrain grid and places a path tile.
+  private void PlacePathAt(float screenX, float screenY) {
+    if (scene == null || world?.Park == null || world.Terrain == null || gl == null) return;
+    var ndc = new Vector2((screenX / gl.Width) * 2f - 1f, 1f - (screenY / gl.Height) * 2f);
+    var (origin, direction) = scene.Camera.RayThrough(ndc);
+    var terrain = world.Terrain;
+
+    for (var distance = 0f; distance < 4000f; distance += 0.5f) {
+      var point = origin + direction * distance;
+      var column = (int)MathF.Floor(point.X / OpenRCT3.Simulation.Park.TileSize);
+      var row = (int)MathF.Floor(point.Y / OpenRCT3.Simulation.Park.TileSize);
+      if (column < 0 || row < 0 || column >= terrain.Width || row >= terrain.Height) continue;
+      var highest = 0;
+      foreach (var slot in Enum.GetValues<OpenRCT3.Simulation.TerrainCornerSlot>())
+        highest = Math.Max(highest, terrain.GetCorner(column, row, slot).Height);
+      var surface = highest / 100f;
+      if (point.Z > surface + 0.5f) continue;
+
+      var placed = world.Park.TryPlacePath(column, row, terrain, new OpenRCT3.Simulation.PathTile());
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"place path at {column},{row}: {(placed ? "ok" : "rejected")} (paths {world.Park.Paths.Count})");
+      if (placed) AddPathMarker(column, row, surface);
+      return;
+    }
+    global::Android.Util.Log.Info("OpenRCT3", "place path: no terrain hit");
+  }
+
+  private void AddPathMarker(int column, int row, float height) {
+    if (scene == null) return;
+    pathMarkerMesh ??= BuildMarkerMesh(new Vector4(0.9f, 0.9f, 0.95f, 1f));
+    pathMarkerMaterial ??= new AndroidFlat();
+    scene.Models.Add(new Model(pathMarkerMesh) {
+      Material = pathMarkerMaterial,
+      Transform = new Transform {
+        Matrix = Matrix4x4.CreateTranslation(
+          column * OpenRCT3.Simulation.Park.TileSize,
+          row * OpenRCT3.Simulation.Park.TileSize,
+          height)
+      }
+    });
+  }
+
+  // Drags orbit the camera around its target; with the path tool active a tap places a path tile.
   private const float OrbitRadiansPerPixel = 0.005f;
+  private const float TapSlopPixels = 20f;
   private bool dragging;
+  private bool pathTool;
+  private bool moved;
+  private float downX, downY;
   private float lastTouchX, lastTouchY;
+  private Mesh? pathMarkerMesh;
+  private Material? pathMarkerMaterial;
 
   public override bool OnTouchEvent(MotionEvent? e) {
     if (e == null) return base.OnTouchEvent(e);
     switch (e.ActionMasked) {
       case MotionEventActions.Down:
         dragging = true;
-        lastTouchX = e.GetX();
-        lastTouchY = e.GetY();
+        moved = false;
+        downX = lastTouchX = e.GetX();
+        downY = lastTouchY = e.GetY();
         gdkWindow?.Mouse.Touch(down: true, e.GetX(), e.GetY());
         break;
       case MotionEventActions.Move when dragging:
         gdkWindow?.Mouse.Touch(down: true, e.GetX(), e.GetY());
+        if (MathF.Abs(e.GetX() - downX) > TapSlopPixels || MathF.Abs(e.GetY() - downY) > TapSlopPixels)
+          moved = true;
         scene?.Camera.Orbit(
           -(e.GetX() - lastTouchX) * OrbitRadiansPerPixel,
           (e.GetY() - lastTouchY) * OrbitRadiansPerPixel);
@@ -777,6 +829,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       case MotionEventActions.Up:
         dragging = false;
         gdkWindow?.Mouse.Touch(down: false, e.GetX(), e.GetY());
+        // A tap (not a drag) outside the HUD places a path tile when the tool is active.
+        if (pathTool && !moved && (gui == null || !ImGui.GetIO().WantCaptureMouse))
+          PlacePathAt(e.GetX(), e.GetY());
         break;
     }
 
