@@ -90,6 +90,24 @@ public class Camera : Uniform<Matrix4x4> {
   }
 
   /// <summary>
+  /// Returns the world-space ray through a normalized device point.
+  /// </summary>
+  /// <param name="ndc">Point in clip space, each axis -1 to 1 (0,0 is the screen centre).</param>
+  /// <returns>The ray's near-plane origin and its normalized direction.</returns>
+  public (Vector3 Origin, Vector3 Direction) RayThrough(Vector2 ndc) {
+    var fallback = (Eye, Vector3.Normalize(Target - Eye));
+    if (!Value.HasValue) return fallback;
+    if (!Matrix4x4.Invert(Value.Value, out var inverse)) return fallback;
+    // Value is row-vector (v' = v * VP), so world = clip * inverse.
+    var near = Vector4.Transform(new Vector4(ndc, -1, 1), inverse);
+    var far = Vector4.Transform(new Vector4(ndc, 1, 1), inverse);
+    if (near.W == 0 || far.W == 0) return fallback;
+    var nearWorld = new Vector3(near.X, near.Y, near.Z) / near.W;
+    var farWorld = new Vector3(far.X, far.Y, far.Z) / far.W;
+    return (nearWorld, Vector3.Normalize(farWorld - nearWorld));
+  }
+
+  /// <summary>
   /// Updates the camera view and projection matrices.
   /// </summary>
   /// <param name="aspectRatio">The aspect ratio of the viewport.</param>

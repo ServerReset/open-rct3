@@ -116,6 +116,29 @@ public class CameraTests {
   }
 
   [Test]
+  public void RayThrough_CenterPointsAtTarget() {
+    var camera = new Camera();
+    camera.Frame(new Vector3(100, 50, 0), distance: 200f);
+    camera.Update(aspectRatio: 1.6f);
+
+    var (origin, direction) = camera.RayThrough(Vector2.Zero);
+    var expected = Vector3.Normalize(camera.Target - camera.Eye);
+
+    Assert.That(Vector3.Distance(direction, expected), Is.LessThan(1e-2f));
+    Assert.That(Vector3.Distance(origin, camera.Eye), Is.LessThan(1f));
+  }
+
+  [Test]
+  public void RayThrough_CornerStaysInFrontOfTheCamera() {
+    var camera = new Camera();
+    camera.Update(aspectRatio: 1.6f);
+
+    var (_, direction) = camera.RayThrough(new Vector2(-1, 1));
+
+    Assert.That(Vector3.Dot(direction, Vector3.Normalize(camera.Target - camera.Eye)), Is.GreaterThan(0f));
+  }
+
+  [Test]
   public void Update_TargetProjectsNearScreenCenter() {
     var camera = new Camera();
     camera.Frame(new Vector3(1000, -1000, 0), distance: 500f);
