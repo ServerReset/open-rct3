@@ -23,6 +23,7 @@
     <Compile Include="../OpenRCT3/Platforms/SurfaceSettings.cs" Link="Platforms/SurfaceSettings.cs" />
     <Compile Include="../OpenRCT3/Platforms/Input/InputContext.cs" Link="Platforms/Input/InputContext.cs" />
     <Compile Include="../OpenRCT3/Platforms/Input/State.cs" Link="Platforms/Input/State.cs" />
+    <Compile Include="../OpenRCT3/Scenario/Editor.cs" Link="Scenario/Editor.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenCobra/OVL/OVL.csproj" />
