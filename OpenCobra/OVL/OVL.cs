@@ -203,6 +203,16 @@ public sealed class Ovl(string name) : IDictionary<OvlFile, OvlEntry>, IDisposab
     return symbols.TryGetValue(target, out name);
   }
 
+  /// <summary>
+  /// Lists the import symbol names referenced from locations in <c>[start, end)</c>, e.g. every
+  /// import inside one resource's record.
+  /// </summary>
+  public IEnumerable<string> ImportsInRange(uint start, uint end) {
+    foreach (var (site, namePtr) in symbolReferences)
+      if (site >= start && site < end && TryResolveString(namePtr, out var name))
+        yield return name;
+  }
+
   public bool TryGetRelocationSource(uint address, out uint rawValue) =>
     relocations.TryGetValue(address, out rawValue);
 

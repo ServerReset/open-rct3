@@ -73,6 +73,32 @@ public sealed class SceneryAssetIndex : IDisposable {
 
     // Visuals are listed by the item; retail archives also name the visual after the item.
     var visualName = item.Visuals.Count > 0 ? item.Visuals[0].Split(':')[0] : name;
+    return LoadVisualShape(visualName);
+  }
+
+  /// <summary>
+  /// Loads a flat ride's model, following ANR → SID → SVD → shape.
+  /// </summary>
+  /// <param name="rideSymbol">The animated ride symbol, with or without an <c>:anr</c> tag.</param>
+  public Shape? LoadRideShape(string rideSymbol) {
+    var name = rideSymbol.Split(':')[0];
+    if (!TryResolve(name, FileType.AnimatedRide, out var anrOvl, out var anrFile)) return null;
+    if (!anrOvl.TryGetDataPointer(anrFile, out var dataPtr)) return null;
+    var size = anrOvl[anrFile].Size;
+
+    // The ride record imports its scenery item; the item's visual holds the model.
+    var sceneryItem = anrOvl.ImportsInRange(dataPtr, dataPtr + size)
+      .FirstOrDefault(import => import.EndsWith(":sid", StringComparison.OrdinalIgnoreCase));
+    if (sceneryItem == null) return null;
+    var visualName = sceneryItem.Split(':')[0];
+    if (TryResolve(visualName, FileType.SceneryItem, out var sidOvl, out var sidFile)) {
+      var item = SceneryItem.Read(sidOvl, sidFile);
+      if (item.Visuals.Count > 0) visualName = item.Visuals[0].Split(':')[0];
+    }
+    return LoadVisualShape(visualName);
+  }
+
+  private Shape? LoadVisualShape(string visualName) {
     if (!TryResolve(visualName, FileType.SceneryItemVisual, out var svdOvl, out var svdFile)) return null;
     var visual = SceneryVisual.Read(svdOvl, svdFile);
 

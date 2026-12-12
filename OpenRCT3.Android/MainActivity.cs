@@ -291,23 +291,39 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       });
     }
 
-    // Ride markers in warm red at each ride's mapped placement.
+    // Rides: their real model when the ANR chain resolves, otherwise a warm-red marker.
     var rideMesh = BuildMarkerMesh(new Vector4(1f, 0.25f, 0.2f, 1f));
     var rideMaterial = new AndroidFlat();
     var placedRides = 0;
+    var rideModels = 0;
     foreach (var ride in loaded.Park?.Rides.Where(r => r.Column >= 0) ?? []) {
-      scene.Models.Add(new Model(rideMesh) {
-        Material = rideMaterial,
-        Transform = new Transform {
-          Matrix = Matrix4x4.CreateTranslation(
-            ride.Column * OpenRCT3.Simulation.Park.TileSize,
-            ride.Row * OpenRCT3.Simulation.Park.TileSize,
-            ride.Height)
+      var placement = Matrix4x4.CreateTranslation(
+        ride.Column * OpenRCT3.Simulation.Park.TileSize,
+        ride.Row * OpenRCT3.Simulation.Park.TileSize,
+        ride.Height);
+      Shape? rideShape = null;
+      if (assetIndex != null && ride.Kind != "stall" && ride.Type.Length > 0) {
+        try {
+          rideShape = assetIndex.LoadRideShape(ride.Type);
+        } catch (Exception e) {
+          global::Android.Util.Log.Error("OpenRCT3", $"ride {ride.Type} failed: {e.Message}");
         }
-      });
+      }
+      if (rideShape != null && rideShape.Meshes.Count > 0) {
+        scene.Models.Add(new Model(BuildMesh(rideShape)) {
+          Material = new AndroidFlat(),
+          Transform = new Transform { Matrix = placement }
+        });
+        rideModels++;
+      } else {
+        scene.Models.Add(new Model(rideMesh) {
+          Material = rideMaterial,
+          Transform = new Transform { Matrix = placement }
+        });
+      }
       placedRides++;
     }
-    global::Android.Util.Log.Info("OpenRCT3", $"ride markers: {placedRides}");
+    global::Android.Util.Log.Info("OpenRCT3", $"rides: {rideModels} models, {placedRides} placed");
   }
 
   // Draws the mapped scenery through the asset index: each distinct symbol resolves to its
