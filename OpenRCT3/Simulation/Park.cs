@@ -181,7 +181,9 @@ public class Park {
       } ?? string.Empty;
       var runningCost = Convert.ToInt32(obj.Values.GetValueOrDefault("AssessedRunningCost") ?? 0);
       var placement = placements.GetValueOrDefault(obj.Id, (-1, -1, 0f));
-      Rides.Add(new ParkRide(kind, name, type, runningCost, placement.Item1, placement.Item2, placement.Item3));
+      var ticketPrice = Convert.ToInt32(obj.Values.GetValueOrDefault("TicketPrice") ?? 0);
+      Rides.Add(new ParkRide(kind, name, type, runningCost,
+        placement.Item1, placement.Item2, placement.Item3, ticketPrice));
     }
   }
 

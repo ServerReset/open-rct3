@@ -16,5 +16,6 @@ namespace OpenRCT3.Simulation;
 /// <param name="Column">Tile column of the ride's placement, or -1 when unknown.</param>
 /// <param name="Row">Tile row of the ride's placement, or -1 when unknown.</param>
 /// <param name="Height">Placement height in metres.</param>
+/// <param name="TicketPrice">Price per rider, in the units the game stores.</param>
 public sealed record ParkRide(string Kind, string Name, string Type, int RunningCost = 0,
-  int Column = -1, int Row = -1, float Height = 0);
+  int Column = -1, int Row = -1, float Height = 0, int TicketPrice = 0);

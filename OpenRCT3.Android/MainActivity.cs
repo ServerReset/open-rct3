@@ -44,6 +44,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkClock? parkClock;
   private OpenRCT3.Simulation.ParkEconomy? parkEconomy;
   private OpenRCT3.Simulation.ParkGuests? parkGuests;
+  private OpenRCT3.Simulation.ParkRides? parkRides;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -257,6 +258,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkGuests = new OpenRCT3.Simulation.ParkGuests(loaded.Park, parkClock, parkEconomy);
       loaded.AddSystem(parkGuests);
       parkGuests.Start();
+      parkRides = new OpenRCT3.Simulation.ParkRides(loaded.Park, parkClock, parkGuests, parkEconomy);
+      loaded.AddSystem(parkRides);
+      parkRides.Start();
     }
     var terrain = loaded.Terrain;
     global::Android.Util.Log.Info("OpenRCT3",
