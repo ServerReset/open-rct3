@@ -43,20 +43,20 @@ public class DatArchiveTests {
     return [.. bytes];
   }
 
-  private static DatArchive Load(byte[] data) {
+  // Windows cannot delete a file while it is open, so the archive is disposed first.
+  private static void WithArchive(byte[] data, Action<DatArchive> check) {
     var path = Path.GetTempFileName();
+    File.WriteAllBytes(path, data);
     try {
-      File.WriteAllBytes(path, data);
-      return DatArchive.Load(path);
+      using var dat = DatArchive.Load(path);
+      check(dat);
     } finally {
       File.Delete(path);
     }
   }
 
   [Test]
-  public void Load_ReadsSchemaAndObjectValues() {
-    using var dat = Load(Fixture());
-
+  public void Load_ReadsSchemaAndObjectValues() => WithArchive(Fixture(), dat => {
     Assert.That(dat.Types, Has.Count.EqualTo(1));
     Assert.That(dat.Types[0].Name, Is.EqualTo("Test"));
     Assert.That(dat.Types[0].Fields.Select(f => f.Name), Is.EqualTo(new[] { "A", "B" }));
@@ -65,18 +65,22 @@ public class DatArchiveTests {
     Assert.That(dat.Objects[0].TypeName, Is.EqualTo("Test"));
     Assert.That(dat.Objects[0].Values["A"], Is.EqualTo(7));
     Assert.That(dat.Objects[0].Values["B"], Is.EqualTo("hi"));
-  }
+  });
 
   [Test]
-  public void Load_DecodesUtf16Strings() {
-    using var dat = Load(Fixture(utf16String: true));
-
+  public void Load_DecodesUtf16Strings() => WithArchive(Fixture(utf16String: true), dat => {
     Assert.That(dat.Objects[0].Values["B"], Is.EqualTo("hi"));
-  }
+  });
 
   [Test]
   public void Load_RejectsNonArchive() {
     var data = new byte[16];
-    Assert.Throws<InvalidDataException>(new Action(() => Load(data)));
+    var path = Path.GetTempFileName();
+    File.WriteAllBytes(path, data);
+    try {
+      Assert.Throws<InvalidDataException>(new Action(() => DatArchive.Load(path)));
+    } finally {
+      File.Delete(path);
+    }
   }
 }
