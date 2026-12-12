@@ -18,13 +18,14 @@ namespace OpenCobra.OVL.Files;
 /// </remarks>
 public sealed class SceneryAssetIndex : IDisposable {
   private readonly List<Ovl> archives = [];
-  private readonly Dictionary<string, (Ovl Ovl, OvlFile File)> byName = new(StringComparer.OrdinalIgnoreCase);
+  // A name can appear in several archives; keep every occurrence so a stub cannot shadow a real model.
+  private readonly Dictionary<string, List<(Ovl Ovl, OvlFile File)>> byName = new(StringComparer.OrdinalIgnoreCase);
 
   // The same name can be several resources (a scenery item and its visual), so the type is part of the key.
   private static string Key(string name, FileType type) => $"{name}:{type.ToTagString()}";
 
   /// <summary>Number of indexed resources.</summary>
-  public int Count => byName.Count;
+  public int Count => byName.Values.Sum(entries => entries.Count);
   /// <summary>Number of archives opened.</summary>
   public int ArchiveCount => archives.Count;
   /// <summary>Number of archives that could not be opened.</summary>
@@ -50,7 +51,11 @@ public sealed class SceneryAssetIndex : IDisposable {
         continue;
       }
       index.archives.Add(ovl);
-      foreach (var key in ovl.Keys) index.byName.TryAdd(Key(key.Name, key.Type), (ovl, key));
+      foreach (var key in ovl.Keys) {
+        var name = Key(key.Name, key.Type);
+        if (!index.byName.TryGetValue(name, out var entries)) index.byName[name] = entries = [];
+        entries.Add((ovl, key));
+      }
     }
     return index;
   }
@@ -59,7 +64,7 @@ public sealed class SceneryAssetIndex : IDisposable {
   /// Finds a resource by name and type.
   /// </summary>
   public bool TryResolve(string symbol, FileType type, out Ovl ovl, out OvlFile file) {
-    if (byName.TryGetValue(Key(symbol, type), out var entry)) {
+    foreach (var entry in ResolveAll(symbol, type)) {
       ovl = entry.Ovl;
       file = entry.File;
       return true;
@@ -70,18 +75,32 @@ public sealed class SceneryAssetIndex : IDisposable {
   }
 
   /// <summary>
+  /// Every resource with the given name and type, in archive order.
+  /// </summary>
+  public IEnumerable<(Ovl Ovl, OvlFile File)> ResolveAll(string symbol, FileType type) {
+    if (!byName.TryGetValue(Key(symbol, type), out var entries)) yield break;
+    foreach (var entry in entries) yield return entry;
+  }
+
+  /// <summary>
   /// Loads a scenery item's first static model shape, following SID → SVD → SHS.
   /// </summary>
   /// <param name="scenerySymbol">The scenery symbol, with or without a <c>:sid</c> tag.</param>
   /// <returns>The parsed shape, or null if any step is missing.</returns>
   public Shape? LoadShape(string scenerySymbol) {
     var name = scenerySymbol.Split(':')[0];
-    if (!TryResolve(name, FileType.SceneryItem, out var sidOvl, out var sidFile)) return null;
-    var item = SceneryItem.Read(sidOvl, sidFile);
-
-    // Visuals are listed by the item; retail archives also name the visual after the item.
-    var visualName = item.Visuals.Count > 0 ? item.Visuals[0].Split(':')[0] : name;
-    return LoadVisualShape(visualName);
+    foreach (var (sidOvl, sidFile) in ResolveAll(name, FileType.SceneryItem)) {
+      try {
+        var item = SceneryItem.Read(sidOvl, sidFile);
+        // Visuals are listed by the item; retail archives also name the visual after the item.
+        var visualName = item.Visuals.Count > 0 ? item.Visuals[0].Split(':')[0] : name;
+        var shape = LoadVisualShape(visualName);
+        if (shape != null) return shape;
+      } catch {
+        // Try the next archive holding this item.
+      }
+    }
+    return null;
   }
 
   /// <summary>
@@ -137,17 +156,23 @@ public sealed class SceneryAssetIndex : IDisposable {
   }
 
   private Shape? LoadVisualShape(string visualName) {
-    if (!TryResolve(visualName, FileType.SceneryItemVisual, out var svdOvl, out var svdFile)) return null;
-    var visual = SceneryVisual.Read(svdOvl, svdFile);
+    foreach (var (svdOvl, svdFile) in ResolveAll(visualName, FileType.SceneryItemVisual)) {
+      try {
+        var visual = SceneryVisual.Read(svdOvl, svdFile);
 
-    // Prefer a static model; animated items may only have bone shapes, drawn in bind pose.
-    var lod = visual.Lods.FirstOrDefault(l => l.Model.EndsWith(":shs"))
-      ?? visual.Lods.FirstOrDefault(l => l.Model.EndsWith(":bsh"));
-    if (lod == null) return null;
-    var modelName = lod.Model.Split(':')[0];
-    var type = lod.Model.EndsWith(":bsh") ? FileType.BoneShape : FileType.StaticShape;
-    if (!TryResolve(modelName, type, out var modelOvl, out var modelFile)) return null;
-    return Shape.Read(modelOvl, modelFile);
+        // Prefer a static model; animated items may only have bone shapes, drawn in bind pose.
+        var lod = visual.Lods.FirstOrDefault(l => l.Model.EndsWith(":shs"))
+          ?? visual.Lods.FirstOrDefault(l => l.Model.EndsWith(":bsh"));
+        if (lod == null) continue;
+        var modelName = lod.Model.Split(':')[0];
+        var type = lod.Model.EndsWith(":bsh") ? FileType.BoneShape : FileType.StaticShape;
+        foreach (var (modelOvl, modelFile) in ResolveAll(modelName, type))
+          return Shape.Read(modelOvl, modelFile);
+      } catch {
+        // Try the next archive holding this visual.
+      }
+    }
+    return null;
   }
 
   public void Dispose() {
