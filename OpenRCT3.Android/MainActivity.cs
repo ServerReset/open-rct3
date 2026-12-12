@@ -332,23 +332,45 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     }
     global::Android.Util.Log.Info("OpenRCT3", $"rides: {rideModels} models, {placedRides} placed");
 
-    // Track pieces outline the route of tracked rides.
+    // Track pieces draw their real track-section model when it resolves, else an outline marker.
     var trackMesh = BuildMarkerMesh(new Vector4(1f, 0.9f, 0.2f, 1f));
     var trackMaterial = new AndroidFlat();
     var trackPieces = 0;
+    var trackModels = 0;
     foreach (var piece in loaded.Park?.TrackPieces.Take(MaxTrackMarkers) ?? []) {
-      scene.Models.Add(new Model(trackMesh) {
-        Material = trackMaterial,
-        Transform = new Transform {
-          Matrix = Matrix4x4.CreateTranslation(
-            piece.Column * OpenRCT3.Simulation.Park.TileSize,
-            piece.Row * OpenRCT3.Simulation.Park.TileSize,
-            piece.Height)
+      var translation = Matrix4x4.CreateTranslation(
+        piece.Column * OpenRCT3.Simulation.Park.TileSize,
+        piece.Row * OpenRCT3.Simulation.Park.TileSize,
+        piece.Height);
+      Shape? pieceShape = null;
+      if (assetIndex != null && piece.Symbol.Length > 0) {
+        try {
+          pieceShape = assetIndex.LoadTrackSectionShape(piece.Symbol);
+        } catch (Exception e) {
+          global::Android.Util.Log.Error("OpenRCT3", $"track {piece.Symbol} failed: {e.Message}");
         }
-      });
+      }
+      if (pieceShape != null && pieceShape.Meshes.Count > 0) {
+        // Shapes are Y-up with quarter-turn headings; the park is Z-up.
+        var heading = Matrix4x4.CreateRotationZ(((piece.Direction + 2) % 4) * MathF.PI / 2);
+        var transform = heading * Matrix4x4.CreateRotationX(MathF.PI / 2) * translation;
+        foreach (var sub in pieceShape.Meshes.Take(4)) {
+          scene.Models.Add(new Model(BuildMesh(sub)) {
+            Material = MaterialFor(sub.Texture),
+            Transform = new Transform { Matrix = transform }
+          });
+        }
+        trackModels++;
+      } else {
+        scene.Models.Add(new Model(trackMesh) {
+          Material = trackMaterial,
+          Transform = new Transform { Matrix = translation }
+        });
+      }
       trackPieces++;
     }
-    global::Android.Util.Log.Info("OpenRCT3", $"track pieces: {trackPieces}");
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"track pieces: {trackPieces}, {trackModels} with models");
   }
 
   // Draws the mapped scenery through the asset index: each distinct symbol resolves to its

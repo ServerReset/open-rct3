@@ -99,6 +99,25 @@ public sealed class SceneryAssetIndex : IDisposable {
   }
 
   /// <summary>
+  /// Loads a track piece's model: a track section (tks) imports its scenery item, whose visual holds the shape.
+  /// </summary>
+  /// <param name="trackSectionSymbol">The piece symbol, e.g. <c>Medcurve</c> or <c>Medcurve:tks</c>.</param>
+  public Shape? LoadTrackSectionShape(string trackSectionSymbol) {
+    var name = trackSectionSymbol.Split(':')[0];
+    if (!TryResolve(name, FileType.TrackSection, out var ovl, out var file)) return null;
+    if (!ovl.TryGetDataPointer(file, out var dataPtr)) return null;
+    var sceneryItem = ovl.ImportsInRange(dataPtr, dataPtr + ovl[file].Size)
+      .FirstOrDefault(import => import.EndsWith(":sid", StringComparison.OrdinalIgnoreCase));
+    if (sceneryItem == null) return null;
+    var visualName = sceneryItem.Split(':')[0];
+    if (TryResolve(visualName, FileType.SceneryItem, out var sidOvl, out var sidFile)) {
+      var item = SceneryItem.Read(sidOvl, sidFile);
+      if (item.Visuals.Count > 0) visualName = item.Visuals[0].Split(':')[0];
+    }
+    return LoadVisualShape(visualName);
+  }
+
+  /// <summary>
   /// Loads a flexible texture (ftx) by symbol.
   /// </summary>
   public FlexiTextureList? LoadFlexiTexture(string symbol) {
