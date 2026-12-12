@@ -57,6 +57,8 @@ internal class FileTypeBlock {
 public sealed class Ovl(string name) : IDictionary<OvlFile, OvlEntry>, IDisposable {
   // Symbol data address -> full symbol name ("Name:Tag"), filled while extracting resources.
   private readonly Dictionary<uint, string> symbols = [];
+  // Import reference site -> symbol name address, from the archive's symbol-reference block.
+  private readonly Dictionary<uint, uint> symbolReferences = [];
   public const string UnnamedOvl = "Untitled OVL";
 
   public readonly string Name = name;
@@ -195,6 +197,8 @@ public sealed class Ovl(string name) : IDictionary<OvlFile, OvlEntry>, IDisposab
   /// <returns>True when the location references a known symbol.</returns>
   public bool TryGetSymbolName(uint site, [MaybeNullWhen(false)] out string name) {
     name = null;
+    if (symbolReferences.TryGetValue(site, out var namePtr) && TryResolveString(namePtr, out name))
+      return true;
     if (!relocations.TryGetValue(site, out var target)) return false;
     return symbols.TryGetValue(target, out name);
   }
@@ -611,6 +615,20 @@ public sealed class Ovl(string name) : IDictionary<OvlFile, OvlEntry>, IDisposab
         }
 
         if (loaderSymbolRemaining > 0) loaderSymbolRemaining--;
+      }
+
+      // The third sub-block lists the import references the loaders resolve:
+      // entries of {site, symbol name pointer} (12 bytes in v1, 16 from v4).
+      if (blocks[2].Blocks.Count > 2 && blocks[2].Blocks[2].Data != null) {
+        var refBlock = blocks[2].Blocks[2];
+        var refSize = version == Version.One ? 12 : 16;
+        if (refBlock.Size % refSize == 0) {
+          for (var i = 0; i < refBlock.Size / refSize; i++) {
+            var site = BitConverter.ToUInt32(refBlock.Data!, Convert.ToInt32(i * refSize));
+            var namePtr = BitConverter.ToUInt32(refBlock.Data!, Convert.ToInt32((i * refSize) + 4));
+            symbolReferences[site] = namePtr;
+          }
+        }
       }
     }
   }
