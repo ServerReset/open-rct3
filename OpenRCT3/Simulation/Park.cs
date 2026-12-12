@@ -152,6 +152,17 @@ public class Park {
 
   // Ride, stall and attraction instances, with their names and type symbols.
   private void LoadRides(OpenCobra.OVL.Files.DatArchive dat) {
+    // Ride pieces are placed through SceneryItemPlacementSingle objects owned by the ride.
+    var placements = new Dictionary<ulong, (int Column, int Row, float Height)>();
+    foreach (var obj in dat.OfType("SceneryItemPlacementSingle")) {
+      if (obj.Values.GetValueOrDefault("Owner") is not ulong owner) continue;
+      if (obj.Values.GetValueOrDefault("SceneryItemDataField") is not Dictionary<string, object?> field) continue;
+      placements.TryAdd(owner, (
+        Convert.ToInt32(field.GetValueOrDefault("POSX") ?? 0),
+        Convert.ToInt32(field.GetValueOrDefault("POSZ") ?? 0),
+        Convert.ToSingle(field.GetValueOrDefault("HEIGHT") ?? 0f)));
+    }
+
     foreach (var obj in dat.Objects) {
       var kind = obj.TypeName switch {
         "TrackedRideInstance" => "coaster",
@@ -169,7 +180,8 @@ public class Park {
         _ => ResolveSymbol(dat, obj.Values.GetValueOrDefault("AIDDatabaseEntry"))
       } ?? string.Empty;
       var runningCost = Convert.ToInt32(obj.Values.GetValueOrDefault("AssessedRunningCost") ?? 0);
-      Rides.Add(new ParkRide(kind, name, type, runningCost));
+      var placement = placements.GetValueOrDefault(obj.Id, (-1, -1, 0f));
+      Rides.Add(new ParkRide(kind, name, type, runningCost, placement.Item1, placement.Item2, placement.Item3));
     }
   }
 

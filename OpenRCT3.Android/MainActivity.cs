@@ -277,7 +277,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     LoadSceneryModel();
 
     // Markers for the mapped park objects: a vertical quad at each scenery position.
-    var markerMesh = BuildMarkerMesh();
+    var markerMesh = BuildMarkerMesh(Vector4.One);
     var markerMaterial = new AndroidFlat();
     foreach (var scenery in loaded.Park?.Scenery.Take(MaxMarkers) ?? []) {
       scene.Models.Add(new Model(markerMesh) {
@@ -290,6 +290,24 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         }
       });
     }
+
+    // Ride markers in warm red at each ride's mapped placement.
+    var rideMesh = BuildMarkerMesh(new Vector4(1f, 0.25f, 0.2f, 1f));
+    var rideMaterial = new AndroidFlat();
+    var placedRides = 0;
+    foreach (var ride in loaded.Park?.Rides.Where(r => r.Column >= 0) ?? []) {
+      scene.Models.Add(new Model(rideMesh) {
+        Material = rideMaterial,
+        Transform = new Transform {
+          Matrix = Matrix4x4.CreateTranslation(
+            ride.Column * OpenRCT3.Simulation.Park.TileSize,
+            ride.Row * OpenRCT3.Simulation.Park.TileSize,
+            ride.Height)
+        }
+      });
+      placedRides++;
+    }
+    global::Android.Util.Log.Info("OpenRCT3", $"ride markers: {placedRides}");
   }
 
   // Draws the mapped scenery through the asset index: each distinct symbol resolves to its
@@ -357,13 +375,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private const int MaxMarkers = 300;
   private const int MaxSceneryModels = 150;
 
-  // A one-metre vertical quad, white so the flat material colours it.
-  private static Mesh BuildMarkerMesh() {
+  // A one-metre vertical quad in the given colour.
+  private static Mesh BuildMarkerMesh(Vector4 color) {
     List<Vertex> vertices = [
-      new() { Position = new(-0.5f, 0, 0), Normal = Vector3.UnitY, TexCoord = new(0, 0), Color = Vector4.One },
-      new() { Position = new(0.5f, 0, 0), Normal = Vector3.UnitY, TexCoord = new(1, 0), Color = Vector4.One },
-      new() { Position = new(0.5f, 0, 1), Normal = Vector3.UnitY, TexCoord = new(1, 1), Color = Vector4.One },
-      new() { Position = new(-0.5f, 0, 1), Normal = Vector3.UnitY, TexCoord = new(0, 1), Color = Vector4.One }
+      new() { Position = new(-0.5f, 0, 0), Normal = Vector3.UnitY, TexCoord = new(0, 0), Color = color },
+      new() { Position = new(0.5f, 0, 0), Normal = Vector3.UnitY, TexCoord = new(1, 0), Color = color },
+      new() { Position = new(0.5f, 0, 1), Normal = Vector3.UnitY, TexCoord = new(1, 1), Color = color },
+      new() { Position = new(-0.5f, 0, 1), Normal = Vector3.UnitY, TexCoord = new(0, 1), Color = color }
     ];
     List<uint> indices = [0, 1, 2, 0, 2, 3];
     return new Mesh(vertices, indices) { Name = "Marker" };
