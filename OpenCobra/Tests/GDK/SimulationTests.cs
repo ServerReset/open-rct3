@@ -1,0 +1,103 @@
+// SimulationTests
+//
+// Authors:
+//   - Chance Snow <git@chancesnow.me>
+//
+// Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
+
+using NUnit.Framework;
+using OpenRCT3.Simulation;
+
+namespace OpenCobra.Tests.GDK;
+
+[TestFixture]
+public class SimulationTests {
+  private static Park NewPark(int rides = 0) {
+    var park = new Park();
+    for (var i = 0; i < rides; i++)
+      park.Rides.Add(new ParkRide("ride", $"Ride {i}", "test:anr", RunningCost: 80, TicketPrice: 100));
+    return park;
+  }
+
+  [Test]
+  public void Clock_AdvancesByRealTimeAtNormalSpeed() {
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    clock.Update(TimeSpan.FromSeconds(60));
+
+    Assert.That(clock.GameTime, Is.EqualTo(TimeSpan.FromMinutes(60)).Within(TimeSpan.FromSeconds(1)));
+    Assert.That(clock.Now, Is.EqualTo(OpenRCT3.Simulation.ParkClock.Epoch + TimeSpan.FromMinutes(60)));
+  }
+
+  [Test]
+  public void Clock_SpeedMultipliesTime() {
+    var clock = new OpenRCT3.Simulation.ParkClock { Speed = 10 };
+    clock.Update(TimeSpan.FromSeconds(60));
+
+    Assert.That(clock.GameTime, Is.EqualTo(TimeSpan.FromMinutes(600)).Within(TimeSpan.FromMinutes(1)));
+  }
+
+  [Test]
+  public void Guests_ArriveWithRides() {
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    // 600 game minutes = 600 real seconds at normal speed, with 4 rides and one arrival per 30 minutes.
+    clock.Update(TimeSpan.FromSeconds(600));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Arrivals, Is.EqualTo(80));
+    Assert.That(guests.Count, Is.EqualTo(80));
+  }
+
+  [Test]
+  public void Rides_OnlyEarnWhenGuestsCanPay() {
+    var park = NewPark(rides: 2);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    rides.Update(TimeSpan.Zero);
+    Assert.That(rides.Income, Is.Zero, "No guests, no ticket income");
+
+    clock.Update(TimeSpan.FromSeconds(600));
+    guests.Update(TimeSpan.Zero);
+    rides.Update(TimeSpan.Zero);
+    Assert.That(rides.Income, Is.GreaterThan(0));
+  }
+
+  [Test]
+  public void Economy_ChargesAtMonthBoundaries() {
+    var park = NewPark(rides: 2);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var before = economy.Cash;
+
+    // The first observation only records the month; the next crossing charges.
+    clock.Update(TimeSpan.FromDays(40));
+    economy.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromDays(40));
+    economy.Update(TimeSpan.Zero);
+
+    Assert.That(economy.MonthsProcessed, Is.GreaterThan(0));
+    Assert.That(economy.Cash, Is.LessThan(before));
+  }
+
+  [Test]
+  public void Rating_DriftsTowardItsTarget() {
+    var park = NewPark(rides: 6);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rating = new ParkRating(park, guests, clock);
+
+    clock.Update(TimeSpan.FromHours(2));
+    rating.Update(TimeSpan.Zero);
+
+    Assert.That(rating.Rating, Is.GreaterThan(500));
+    Assert.That(rating.Rating, Is.LessThanOrEqualTo(1000));
+  }
+}

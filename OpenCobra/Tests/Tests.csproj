@@ -61,6 +61,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The shared simulation sources are compiled into the Android head; test them here too. -->
+    <Compile Include="../../OpenRCT3/Simulation/*.cs" Link="Simulation/%(Filename)%(Extension)" />
+    <Compile Include="../../OpenRCT3/Platforms/AppConfig.cs" Link="Platforms/AppConfig.cs" />
+    <Using Include="System.Diagnostics" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\GDK\GDK.csproj" />
     <ProjectReference Include="..\OVL\OVL.csproj" />
   </ItemGroup>
