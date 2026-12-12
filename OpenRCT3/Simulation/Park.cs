@@ -66,6 +66,9 @@ public class Park {
   /// </summary>
   public Dictionary<(int X, int Y), PathTile> Paths { get; } = [];
 
+  /// <summary>Every ride, stall and attraction, in file order.</summary>
+  public List<ParkRide> Rides { get; } = [];
+
   /// <summary>The scenario's display name, when loaded from a park file.</summary>
   public string? ScenarioName { get; private set; }
   /// <summary>The park's cash balance, in the units the game stores.</summary>
@@ -101,6 +104,7 @@ public class Park {
 
     LoadPaths(dat, terrain);
     LoadWater(dat, terrain);
+    LoadRides(dat);
   }
 
   // Ground paths, queues and raised path pieces, one sparse tile each.
@@ -125,6 +129,33 @@ public class Park {
       TryPlacePath(column, row, terrain, tile);
     }
   }
+
+  // Ride, stall and attraction instances, with their names and type symbols.
+  private void LoadRides(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var obj in dat.Objects) {
+      var kind = obj.TypeName switch {
+        "TrackedRideInstance" => "coaster",
+        "AnimatedRideInstance" => "ride",
+        "SpecialAttractionInstance" => "attraction",
+        "StallInstance" => "stall",
+        _ => null
+      };
+      if (kind == null) continue;
+      var name = obj.Values.GetValueOrDefault("Name") as string ?? string.Empty;
+      var type = obj.TypeName switch {
+        "AnimatedRideInstance" => obj.Values.GetValueOrDefault("AnimatedRideSymbolName") as string,
+        "StallInstance" => obj.Values.GetValueOrDefault("StallSymbolName") as string,
+        "SpecialAttractionInstance" => obj.Values.GetValueOrDefault("SpecialAttractionSymbolName") as string,
+        _ => ResolveSymbol(dat, obj.Values.GetValueOrDefault("AIDDatabaseEntry"))
+      } ?? string.Empty;
+      Rides.Add(new ParkRide(kind, name, type));
+    }
+  }
+
+  private static string ResolveSymbol(OpenCobra.OVL.Files.DatArchive dat, object? reference) =>
+    reference is ulong id && dat.ObjectsById.TryGetValue(id, out var entry)
+      ? entry.Values.GetValueOrDefault("SYMBOLNAME") as string ?? string.Empty
+      : string.Empty;
 
   // Water bodies: a shared surface height plus the tiles each covers.
   private void LoadWater(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {

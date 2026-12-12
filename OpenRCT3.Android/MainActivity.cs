@@ -244,7 +244,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     global::Android.Util.Log.Info("OpenRCT3",
       $"world loaded: terrain {terrain.Width}x{terrain.Height} park={loaded.Park != null} " +
       $"scenario={loaded.Park?.ScenarioName} paths={loaded.Park?.Paths.Count} " +
-      $"water={loaded.Park?.WaterPools.Count} cash={loaded.Park?.Cash}");
+      $"water={loaded.Park?.WaterPools.Count} rides={loaded.Park?.Rides.Count} " +
+      $"cash={loaded.Park?.Cash}");
 
     var mesh = OpenRCT3.Simulation.TerrainMeshBuilder.Build(
       terrain, new Vector4(79 / 255f, 129 / 255f, 14 / 255f, 1f), "Terrain");

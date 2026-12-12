@@ -1,0 +1,15 @@
+// Park Ride
+//
+// Authors:
+//   - Chance Snow <git@chancesnow.me>
+//
+// Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
+namespace OpenRCT3.Simulation;
+
+/// <summary>
+/// A ride, stall or attraction placed in the park.
+/// </summary>
+/// <param name="Kind">One of <c>coaster</c>, <c>ride</c>, <c>attraction</c> or <c>stall</c>.</param>
+/// <param name="Name">The ride's display name.</param>
+/// <param name="Type">The ride type symbol, e.g. <c>Tumbler:trr</c>.</param>
+public sealed record ParkRide(string Kind, string Name, string Type);
