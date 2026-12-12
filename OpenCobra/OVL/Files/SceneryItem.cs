@@ -32,6 +32,8 @@ public sealed class SceneryItem {
   public string Supports { get; init; } = string.Empty;
   /// <summary>The visual (SVD) symbols this item can draw with.</summary>
   public List<string> Visuals { get; } = [];
+  /// <summary>Behaviour parameters (type and value symbols, e.g. bench seat settings).</summary>
+  public List<(string Type, string Value)> Parameters { get; } = [];
 
   /// <summary>
   /// Reads a scenery item resource from <paramref name="ovl"/>.
@@ -60,6 +62,16 @@ public sealed class SceneryItem {
       Refund = Signed(16),
       Supports = OvlRead.String(ovl, dataPtr + 76)
     };
+
+    var parameterCount = Math.Min(words[26], 64u);
+    var parametersPtr = OvlRead.Pointer(ovl, dataPtr + 108);
+    if (parametersPtr != 0) {
+      for (var i = 0u; i < parameterCount; i++) {
+        var type = OvlRead.String(ovl, parametersPtr + (8 * i));
+        var value = OvlRead.String(ovl, parametersPtr + (8 * i) + 4);
+        if (type.Length > 0) item.Parameters.Add((type, value));
+      }
+    }
 
     var visualCount = Math.Min(words[20], 64u);
     var visualsPtr = OvlRead.Pointer(ovl, dataPtr + 84);
