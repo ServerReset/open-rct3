@@ -680,6 +680,29 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                 }
                 ImGui.EndTabItem();
               }
+              if (ImGui.BeginTabItem("Map")) {
+                if (world?.Park is { } mapPark && world.Terrain is { } mapTerrain) {
+                  var draw = ImGui.GetWindowDrawList();
+                  var origin = ImGui.GetCursorScreenPos();
+                  const float extent = 560f;
+                  var tile = extent / Math.Max(mapTerrain.Width, mapTerrain.Height);
+                  Vector2 At(int x, int y) => origin + new Vector2(x * tile, y * tile);
+                  draw.AddRectFilled(origin, origin + new Vector2(extent, extent), 0xFF202020);
+                  // ImGui colours are ABGR: water blue, paths grey, scenery green, rides red.
+                  foreach (var (tilePos, _) in mapPark.WaterTiles)
+                    draw.AddRectFilled(At(tilePos.X, tilePos.Y), At(tilePos.X + 1, tilePos.Y + 1), 0xFFFF0000);
+                  foreach (var (tilePos, _) in mapPark.Paths)
+                    draw.AddRectFilled(At(tilePos.X, tilePos.Y), At(tilePos.X + 1, tilePos.Y + 1), 0xFFAAAAAA);
+                  foreach (var item in mapPark.Scenery)
+                    draw.AddRectFilled(At(item.Column, item.Row), At(item.Column + 1, item.Row + 1), 0xFF00AA00);
+                  foreach (var ride in mapPark.Rides.Where(r => r.Column >= 0))
+                    draw.AddRectFilled(At(ride.Column, ride.Row), At(ride.Column + 3, ride.Row + 3), 0xFF0000FF);
+                  foreach (var piece in mapPark.TrackPieces)
+                    draw.AddRectFilled(At(piece.Column, piece.Row), At(piece.Column + 1, piece.Row + 1), 0xFF00FFFF);
+                  ImGui.Dummy(new Vector2(extent, extent));
+                }
+                ImGui.EndTabItem();
+              }
               ImGui.EndTabBar();
             }
             ImGui.End();
