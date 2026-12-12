@@ -549,6 +549,28 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             var winPos = ImGui.GetWindowPos();
             var winSize = ImGui.GetWindowSize();
             ImGui.End();
+
+            // Finances screen: the economy's own books.
+            ImGui.SetNextWindowPos(new Vector2(860, 576));
+            ImGui.SetNextWindowSize(new Vector2(420, 300));
+            ImGui.Begin("Finances");
+            if (world?.Park is { } finances && parkEconomy != null) {
+              ImGui.Text($"Cash      ${parkEconomy.Cash / 100.0:N0}");
+              ImGui.Text($"Loan      ${finances.Loan / 100.0:N0} of ${finances.MaxLoan / 100.0:N0}");
+              ImGui.Text($"Interest  {finances.InterestRate:F1}% / year");
+              ImGui.Text($"Entrance  ${finances.EntranceFee / 100.0:N2}");
+              ImGui.Separator();
+              ImGui.Text($"Months processed {parkEconomy.MonthsProcessed}");
+              ImGui.Text($"Last interest  ${parkEconomy.LastInterest / 100.0:N0}");
+              ImGui.Text($"Last upkeep    ${parkEconomy.LastUpkeep / 100.0:N0}");
+              if (parkGuests != null) {
+                ImGui.Text($"Guest spending  ${parkGuests.GuestSpending / 100.0:N0}");
+                ImGui.Text($"Entrance income ${parkGuests.EntranceIncome / 100.0:N0}");
+              }
+              if (parkRides != null)
+                ImGui.Text($"Ticket income   ${parkRides.Income / 100.0:N0}");
+            }
+            ImGui.End();
             gui.Render();
             if (frames == 2) {
               global::Android.Util.Log.Info("OpenRCT3",
