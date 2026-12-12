@@ -48,6 +48,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkRating? parkRating;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private int selectedRide = -1;
+  private FolderPicker? folderPicker;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -57,6 +58,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
   protected override void OnCreate(Bundle? savedInstanceState) {
     base.OnCreate(savedInstanceState);
+    folderPicker = new FolderPicker(this);
 
     overlay = new TextView(this) { TextSize = 14 };
     overlay.SetTextColor(Color.White);
@@ -900,6 +902,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"touch {e.ActionMasked} at {e.GetX():F0},{e.GetY():F0} -> {touchX:F3},{touchY:F3}");
     }
     return true;
+  }
+
+  protected override void OnActivityResult(int requestCode, Result resultCode, global::Android.Content.Intent? data) {
+    base.OnActivityResult(requestCode, resultCode, data);
+    folderPicker?.OnActivityResult(requestCode, resultCode, data);
   }
 
   public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) {

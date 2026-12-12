@@ -21,6 +21,7 @@
     <Compile Include="../OpenRCT3/Reactivity.cs" Link="Reactivity.cs" />
     <Compile Include="../OpenRCT3/ViewModels/*.cs" Link="ViewModels/%(Filename)%(Extension)" />
     <Compile Include="../OpenRCT3/Platforms/SurfaceSettings.cs" Link="Platforms/SurfaceSettings.cs" />
+    <Compile Include="../OpenRCT3/Platforms/IFolderPicker.cs" Link="Platforms/IFolderPicker.cs" />
     <Compile Include="../OpenRCT3/Platforms/Input/InputContext.cs" Link="Platforms/Input/InputContext.cs" />
     <Compile Include="../OpenRCT3/Platforms/Input/State.cs" Link="Platforms/Input/State.cs" />
     <Compile Include="../OpenRCT3/Scenario/Editor.cs" Link="Scenario/Editor.cs" />
