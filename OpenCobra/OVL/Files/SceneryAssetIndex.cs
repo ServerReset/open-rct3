@@ -98,6 +98,16 @@ public sealed class SceneryAssetIndex : IDisposable {
     return LoadVisualShape(visualName);
   }
 
+  /// <summary>
+  /// Loads a flexible texture (ftx) by symbol.
+  /// </summary>
+  public FlexiTextureList? LoadFlexiTexture(string symbol) {
+    var name = symbol.Split(':')[0];
+    return TryResolve(name, FileType.FlexibleTexture, out var ovl, out var file)
+      ? FlexiTextureList.Load(ovl, file)
+      : null;
+  }
+
   private Shape? LoadVisualShape(string visualName) {
     if (!TryResolve(visualName, FileType.SceneryItemVisual, out var svdOvl, out var svdFile)) return null;
     var visual = SceneryVisual.Read(svdOvl, svdFile);

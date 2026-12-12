@@ -15,6 +15,7 @@ using OpenCobra.GDK;
 using OpenCobra.GDK.Game;
 using OpenCobra.GDK.GUI;
 using Hexa.NET.ImGui;
+using OpenCobra.GDK.Materials;
 using OpenCobra.GDK.Meshes;
 using OpenCobra.GDK.Rendering;
 using OpenCobra.OVL;
@@ -310,10 +311,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         }
       }
       if (rideShape != null && rideShape.Meshes.Count > 0) {
-        scene.Models.Add(new Model(BuildMesh(rideShape)) {
-          Material = new AndroidFlat(),
-          Transform = new Transform { Matrix = placement }
-        });
+        foreach (var sub in rideShape.Meshes.Take(8)) {
+          scene.Models.Add(new Model(BuildMesh(sub)) {
+            Material = MaterialFor(sub.Texture),
+            Transform = new Transform { Matrix = placement }
+          });
+        }
         rideModels++;
       } else {
         scene.Models.Add(new Model(rideMesh) {
@@ -343,6 +346,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
     var symbols = placed.Keys.Take(MaxSceneryModels).ToList();
     var resolved = 0;
+    var drawnModels = 0;
     foreach (var symbol in symbols) {
       Shape? shape;
       try {
@@ -353,39 +357,62 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       }
       if (shape == null || shape.Meshes.Count == 0) continue;
       var location = placed[symbol];
-      scene.Models.Add(new Model(BuildMesh(shape)) {
-        Material = new AndroidFlat(),
-        Transform = new Transform {
-          Matrix = Matrix4x4.CreateTranslation(
-            location.Column * OpenRCT3.Simulation.Park.TileSize,
-            location.Row * OpenRCT3.Simulation.Park.TileSize,
-            location.Height)
-        }
-      });
+      var placement = Matrix4x4.CreateTranslation(
+        location.Column * OpenRCT3.Simulation.Park.TileSize,
+        location.Row * OpenRCT3.Simulation.Park.TileSize,
+        location.Height);
+      foreach (var sub in shape.Meshes) {
+        if (drawnModels >= MaxSceneryModels) break;
+        scene.Models.Add(new Model(BuildMesh(sub)) {
+          Material = MaterialFor(sub.Texture),
+          Transform = new Transform { Matrix = placement }
+        });
+        drawnModels++;
+      }
       resolved++;
     }
     global::Android.Util.Log.Info("OpenRCT3",
-      $"scenery models: {resolved} resolved of {symbols.Count} symbols");
+      $"scenery models: {resolved} resolved of {symbols.Count} symbols, " +
+      $"{drawnModels} sub-meshes, {materials.Values.Count(m => m is AndroidTextured)} textured");
   }
 
-  // Merges a shape's sub-meshes into one GDK mesh (vertex colours, no textures yet).
-  private static Mesh BuildMesh(Shape shape) {
+  // One sub-mesh as a GDK mesh.
+  private static Mesh BuildMesh(SubMesh sub) {
     List<Vertex> vertices = [];
-    List<uint> indices = [];
-    foreach (var sub in shape.Meshes) {
-      var baseIndex = (uint)vertices.Count;
-      for (var i = 0; i < sub.Positions.Length; i++) {
-        var c = sub.Colors;
-        vertices.Add(new Vertex {
-          Position = sub.Positions[i],
-          Normal = sub.Normals[i],
-          TexCoord = sub.TexCoords[i],
-          Color = new Vector4(c[i * 4] / 255f, c[(i * 4) + 1] / 255f, c[(i * 4) + 2] / 255f, c[(i * 4) + 3] / 255f)
-        });
-      }
-      foreach (var index in sub.Indices) indices.Add(baseIndex + index);
+    for (var i = 0; i < sub.Positions.Length; i++) {
+      var c = sub.Colors;
+      vertices.Add(new Vertex {
+        Position = sub.Positions[i],
+        Normal = sub.Normals[i],
+        TexCoord = sub.TexCoords[i],
+        Color = new Vector4(c[i * 4] / 255f, c[(i * 4) + 1] / 255f, c[(i * 4) + 2] / 255f, c[(i * 4) + 3] / 255f)
+      });
     }
-    return new Mesh(vertices, indices) { Name = shape.Name };
+    return new Mesh(vertices, [.. sub.Indices]) { Name = "Shape" };
+  }
+
+  private readonly Dictionary<string, Material> materials = [];
+
+  // The material for a sub-mesh texture symbol: textured when its ftx resolves, flat otherwise.
+  private Material MaterialFor(string textureSymbol) {
+    if (materials.TryGetValue(textureSymbol, out var cached)) return cached;
+    Material material = new AndroidFlat();
+    if (textureSymbol.Length > 0 && assetIndex != null) {
+      try {
+        var flexi = assetIndex.LoadFlexiTexture(textureSymbol);
+        if (flexi != null) {
+          var frame = flexi.Value.Frames[0];
+          material = new AndroidTextured {
+            AlbedoTexture = new OpenCobra.GDK.Materials.Texture(
+              textureSymbol, frame.Texture.Width, frame.Texture.Height, frame.Texture)
+          };
+        }
+      } catch (Exception e) {
+        global::Android.Util.Log.Error("OpenRCT3", $"texture {textureSymbol} failed: {e.Message}");
+      }
+    }
+    materials[textureSymbol] = material;
+    return material;
   }
 
   private const int MaxMarkers = 300;
