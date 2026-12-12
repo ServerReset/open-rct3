@@ -347,6 +347,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     var symbols = placed.Keys.Take(MaxSceneryModels).ToList();
     var resolved = 0;
     var drawnModels = 0;
+    var texturedSubMeshes = 0;
     foreach (var symbol in symbols) {
       Shape? shape;
       try {
@@ -368,12 +369,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           Transform = new Transform { Matrix = placement }
         });
         drawnModels++;
+        if (sub.Texture.Length > 0) texturedSubMeshes++;
       }
       resolved++;
     }
     global::Android.Util.Log.Info("OpenRCT3",
       $"scenery models: {resolved} resolved of {symbols.Count} symbols, " +
-      $"{drawnModels} sub-meshes, {materials.Values.Count(m => m is AndroidTextured)} textured");
+      $"{drawnModels} sub-meshes ({texturedSubMeshes} with texture symbols), " +
+      $"{materials.Values.Count(m => m is AndroidTextured)} textured, " +
+      $"{materials.Count(kv => kv.Key.Length > 0 && kv.Value is not AndroidTextured)} missing textures");
   }
 
   // One sub-mesh as a GDK mesh.
@@ -416,7 +420,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   }
 
   private const int MaxMarkers = 300;
-  private const int MaxSceneryModels = 150;
+  private const int MaxSceneryModels = 400;
 
   // A one-metre vertical quad in the given colour.
   private static Mesh BuildMarkerMesh(Vector4 color) {
