@@ -66,6 +66,81 @@ public class Park {
   /// </summary>
   public Dictionary<(int X, int Y), PathTile> Paths { get; } = [];
 
+  /// <summary>The scenario's display name, when loaded from a park file.</summary>
+  public string? ScenarioName { get; private set; }
+  /// <summary>The park's cash balance, in the units the game stores.</summary>
+  public long Cash { get; private set; }
+  /// <summary>Minutes since midnight the park opens and closes.</summary>
+  public int OpeningTimeMinutes { get; private set; }
+  public int ClosingTimeMinutes { get; private set; }
+  /// <summary>Calendar fields from the park file: year and month count from 1 and 0.</summary>
+  public int StartYear { get; private set; }
+  public int StartMonth { get; private set; }
+  /// <summary>Minutes since midnight at the park file's saved time.</summary>
+  public int StartTimeMinutes { get; private set; }
+
+  /// <summary>
+  /// Applies a park file's metadata, ground paths and water onto this park.
+  /// </summary>
+  /// <param name="dat">The parsed park/scenario archive.</param>
+  /// <param name="terrain">The terrain the park is laid out on.</param>
+  public void LoadFrom(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {
+    if (dat.OfType("GUI2_DatDesc").FirstOrDefault() is { } desc) {
+      ScenarioName = desc.Values.GetValueOrDefault("DatParkName") as string;
+      StartYear = Convert.ToInt32(desc.Values.GetValueOrDefault("DatYear") ?? 0);
+      StartMonth = Convert.ToInt32(desc.Values.GetValueOrDefault("DatMonth") ?? 0);
+      StartTimeMinutes = Convert.ToInt32(desc.Values.GetValueOrDefault("DatMinutesSinceMidnight") ?? 0);
+    }
+    if (dat.OfType("Park").FirstOrDefault() is { } park) {
+      ScenarioName ??= park.Values.GetValueOrDefault("ScenarioName") as string;
+      OpeningTimeMinutes = Convert.ToInt32(park.Values.GetValueOrDefault("OpeningTimeMinutes") ?? 0);
+      ClosingTimeMinutes = Convert.ToInt32(park.Values.GetValueOrDefault("ClosingTimeMinutes") ?? 0);
+    }
+    if (dat.OfType("Money").FirstOrDefault() is { } money)
+      Cash = Convert.ToInt64(money.Values.GetValueOrDefault("Cash") ?? 0);
+
+    LoadPaths(dat, terrain);
+    LoadWater(dat, terrain);
+  }
+
+  // Ground paths and queues, one sparse tile each.
+  private void LoadPaths(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {
+    foreach (var obj in dat.Objects) {
+      if (obj.TypeName is not ("PathTile" or "PathGround" or "PathQueue")) continue;
+      if (obj.Values.GetValueOrDefault("ColIndex") is not int column) continue;
+      if (obj.Values.GetValueOrDefault("RowIndex") is not int row) continue;
+      // A raised piece has a base height; at-grade pieces follow the terrain.
+      var raised = obj.Values.GetValueOrDefault("BaseHeight") is int baseHeight && baseHeight >= 0;
+      var tile = new PathTile {
+        IsQueue = obj.TypeName == "PathQueue",
+        Raised = raised,
+        RaisedHeight = raised
+          ? Convert.ToUInt16(obj.Values.GetValueOrDefault("QuantisedHeight") ?? 0)
+          : (ushort)0
+      };
+      TryPlacePath(column, row, terrain, tile);
+    }
+  }
+
+  // Water bodies: a shared surface height plus the tiles each covers.
+  private void LoadWater(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {
+    if (dat.OfType("WaterManager").FirstOrDefault()?.Values.GetValueOrDefault("WaterManager")
+        is not byte[] blob || blob.Length < 6) return;
+    var bodyCount = BitConverter.ToUInt32(blob, 2);
+    var offset = 6;
+    for (var body = 0; body < bodyCount && offset + 8 <= blob.Length; body++) {
+      var surfaceMetres = BitConverter.ToSingle(blob, offset);
+      var tileCount = BitConverter.ToUInt32(blob, offset + 4);
+      offset += 8;
+      var tiles = new List<(int X, int Y)>();
+      for (var t = 0; t < tileCount && offset + 4 <= blob.Length; t++, offset += 4)
+        tiles.Add((blob[offset], blob[offset + 1]));
+      var height = (ushort)Math.Clamp(
+        MathF.Round(surfaceMetres / Terrain.HeightStep), 0, ushort.MaxValue);
+      TryPlaceWaterPool(tiles, height, terrain);
+    }
+  }
+
   /// <summary>
   /// Every placed <see cref="WaterPool"/>. Prefer <see cref="WaterTiles"/> for tile-based lookups; this
   /// list exists for iteration (e.g. rendering every pool) and O(1) removal by reference.

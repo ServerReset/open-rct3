@@ -36,8 +36,9 @@ public class World : GDK.Game.World {
   /// </summary>
   public void LoadPark(string path) {
     using var dat = OpenCobra.OVL.Files.DatArchive.Load(path);
-    Park = new Park();
     Terrain = Terrain.FromDat(dat);
+    Park = new Park();
+    Park.LoadFrom(dat, Terrain);
   }
 
   protected virtual void Dispose(bool disposing) {

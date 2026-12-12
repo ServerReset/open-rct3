@@ -235,12 +235,16 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private void AttachWorld(OpenRCT3.Simulation.World loaded) {
     if (gl == null || scene == null || loaded.Terrain == null) return;
     world = loaded;
-    parkClock = new OpenRCT3.Simulation.ParkClock();
+    // RCT3 saves minutes since midnight; the month/year mapping is not decoded yet.
+    var start = new DateTime(2004, 3, 1).AddMinutes(loaded.Park?.StartTimeMinutes ?? 0);
+    parkClock = new OpenRCT3.Simulation.ParkClock(start);
     loaded.AddSystem(parkClock);
     parkClock.Start();
     var terrain = loaded.Terrain;
     global::Android.Util.Log.Info("OpenRCT3",
-      $"world loaded: terrain {terrain.Width}x{terrain.Height} park={loaded.Park != null}");
+      $"world loaded: terrain {terrain.Width}x{terrain.Height} park={loaded.Park != null} " +
+      $"scenario={loaded.Park?.ScenarioName} paths={loaded.Park?.Paths.Count} " +
+      $"water={loaded.Park?.WaterPools.Count} cash={loaded.Park?.Cash}");
 
     var mesh = OpenRCT3.Simulation.TerrainMeshBuilder.Build(
       terrain, new Vector4(79 / 255f, 129 / 255f, 14 / 255f, 1f), "Terrain");
@@ -278,6 +282,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             gui.StartFrame();
             ImGui.Begin("OpenRCT3");
             ImGui.Text($"Android GDK {gl.Width}x{gl.Height}");
+            if (world?.Park is { } park)
+              ImGui.Text($"{park.ScenarioName}  cash {park.Cash}");
             if (parkClock != null) ImGui.Text($"Park {parkClock.Now:MMM d HH:mm}");
             ImGui.End();
             gui.Render();

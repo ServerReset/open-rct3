@@ -30,12 +30,15 @@ public class ParkClock : OpenCobra.GDK.Game.System {
   public TimeSpan GameTime { get; private set; }
 
   /// <summary>The current in-game date and time.</summary>
-  public DateTime Now => Epoch + GameTime;
+  public DateTime Now => epoch + GameTime;
 
   /// <summary>Number of updates applied to the clock.</summary>
   public long Ticks { get; private set; }
 
-  public ParkClock() : base(PipelinePhase.Update) { }
+  private readonly DateTime epoch;
+
+  /// <param name="start">In-game date and time to start from; defaults to <see cref="Epoch"/>.</param>
+  public ParkClock(DateTime? start = null) : base(PipelinePhase.Update) => epoch = start ?? Epoch;
 
   public override void Update(TimeSpan delta) {
     var gameMinutes = delta.TotalSeconds * Speed / SecondsPerGameMinute;
