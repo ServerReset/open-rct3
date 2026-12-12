@@ -256,6 +256,35 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     scene.Models.Add(model);
 
     scene.Camera.Frame(new Vector3(terrain.Width * 2f, terrain.Height * 2f, 0), 900f);
+
+    // Markers for the mapped park objects: a vertical quad at each scenery position.
+    var markerMesh = BuildMarkerMesh();
+    var markerMaterial = new AndroidFlat();
+    foreach (var scenery in loaded.Park?.Scenery.Take(MaxMarkers) ?? []) {
+      scene.Models.Add(new Model(markerMesh) {
+        Material = markerMaterial,
+        Transform = new Transform {
+          Matrix = Matrix4x4.CreateTranslation(
+            scenery.Column * OpenRCT3.Simulation.Park.TileSize,
+            scenery.Row * OpenRCT3.Simulation.Park.TileSize,
+            scenery.Height)
+        }
+      });
+    }
+  }
+
+  private const int MaxMarkers = 300;
+
+  // A one-metre vertical quad, white so the flat material colours it.
+  private static Mesh BuildMarkerMesh() {
+    List<Vertex> vertices = [
+      new() { Position = new(-0.5f, 0, 0), Normal = Vector3.UnitY, TexCoord = new(0, 0), Color = Vector4.One },
+      new() { Position = new(0.5f, 0, 0), Normal = Vector3.UnitY, TexCoord = new(1, 0), Color = Vector4.One },
+      new() { Position = new(0.5f, 0, 1), Normal = Vector3.UnitY, TexCoord = new(1, 1), Color = Vector4.One },
+      new() { Position = new(-0.5f, 0, 1), Normal = Vector3.UnitY, TexCoord = new(0, 1), Color = Vector4.One }
+    ];
+    List<uint> indices = [0, 1, 2, 0, 2, 3];
+    return new Mesh(vertices, indices) { Name = "Marker" };
   }
 
   private void CopyAsset(string asset, string target) {
