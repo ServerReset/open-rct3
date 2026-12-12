@@ -375,6 +375,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             ImGui.End();
             gui.Render();
             if (frames == 2) {
+              var winPos = ImGui.GetWindowPos();
+              var winSize = ImGui.GetWindowSize();
+              global::Android.Util.Log.Info("OpenRCT3",
+                $"imgui window at {winPos.X},{winPos.Y} size {winSize.X}x{winSize.Y} " +
+                $"display {ImGui.GetIO().DisplaySize} glError {gl.GL.GetError()}");
               var dd = ImGui.GetDrawData();
               global::Android.Util.Log.Info("OpenRCT3",
                 $"imgui draw: valid={dd.Valid} lists={dd.CmdListsCount} " +
