@@ -182,13 +182,12 @@ public class Renderer : ThreadAffine, IRenderer {
       // Models may share a material; only the first needs to compile it.
       if (!shaders.ContainsKey(model.Material)) UploadMaterial(model.Material);
 
-      // Attach model and scene uniforms
+      // Attach model and scene uniforms (the camera once per program)
       var shaderProgram = shaders[model.Material];
       shaderProgram.Uniforms.Add(model.Transform);
-      shaderProgram.Uniforms.Add(camera);
-      // Upload mesh data
-      Debug.Assert(model.Mesh.State == State.Uninitialized);
-      model.Mesh.Upload(shaderProgram.Shader);
+      if (!shaderProgram.Uniforms.Contains(camera)) shaderProgram.Uniforms.Add(camera);
+      // Upload mesh data once; models may share a mesh
+      if (model.Mesh.State == State.Uninitialized) model.Mesh.Upload(shaderProgram.Shader);
     }
   }
 
