@@ -27,6 +27,8 @@ public sealed class SceneryAssetIndex : IDisposable {
   public int Count => byName.Count;
   /// <summary>Number of archives opened.</summary>
   public int ArchiveCount => archives.Count;
+  /// <summary>Number of archives that could not be opened.</summary>
+  public int FailedArchives { get; private set; }
 
   /// <summary>
   /// Opens every archive in <paramref name="ovlPaths"/> and indexes its resources by name.
@@ -35,10 +37,16 @@ public sealed class SceneryAssetIndex : IDisposable {
   public static SceneryAssetIndex Build(IEnumerable<string> ovlPaths) {
     var index = new SceneryAssetIndex();
     foreach (var path in ovlPaths) {
+      // Ovl.Load returns an empty archive for a missing file instead of throwing.
+      if (!File.Exists(path)) {
+        index.FailedArchives++;
+        continue;
+      }
       Ovl ovl;
       try {
         ovl = Ovl.Load(path);
       } catch {
+        index.FailedArchives++;
         continue;
       }
       index.archives.Add(ovl);

@@ -393,7 +393,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     assetIndex?.Dispose();
     assetIndex = SceneryAssetIndex.Build(paths);
     global::Android.Util.Log.Info("OpenRCT3",
-      $"asset index: {assetIndex.Count} resources from {assetIndex.ArchiveCount} OVLs");
+      $"asset index: {assetIndex.Count} resources from {assetIndex.ArchiveCount} OVLs" +
+      (assetIndex.FailedArchives > 0 ? $", {assetIndex.FailedArchives} archives failed" : ""));
 
     if (world?.Park == null) return;
     var placed = new Dictionary<string, OpenRCT3.Simulation.ParkScenery>();
