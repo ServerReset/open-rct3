@@ -372,11 +372,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             if (world?.Park is { } park)
               ImGui.Text($"{park.ScenarioName}  cash {park.Cash}");
             if (parkClock != null) ImGui.Text($"Park {parkClock.Now:MMM d HH:mm}");
+            var winPos = ImGui.GetWindowPos();
+            var winSize = ImGui.GetWindowSize();
             ImGui.End();
             gui.Render();
             if (frames == 2) {
-              var winPos = ImGui.GetWindowPos();
-              var winSize = ImGui.GetWindowSize();
               global::Android.Util.Log.Info("OpenRCT3",
                 $"imgui window at {winPos.X},{winPos.Y} size {winSize.X}x{winSize.Y} " +
                 $"display {ImGui.GetIO().DisplaySize} glError {gl.GL.GetError()}");
