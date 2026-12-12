@@ -427,15 +427,28 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           if (gui != null) {
             gui.Update(elapsedMs / 1000.0);
             gui.StartFrame();
-            ImGui.Begin("OpenRCT3");
-            ImGui.Text($"Android GDK {gl.Width}x{gl.Height}");
-            if (world?.Park is { } park)
-              ImGui.Text($"{park.ScenarioName}  cash {park.Cash}");
-            if (parkClock != null) ImGui.Text($"Park {parkClock.Now:MMM d HH:mm}");
-            if (parkEconomy != null)
-              ImGui.Text($"Cash {parkEconomy.Cash}  months {parkEconomy.MonthsProcessed}");
+            // First game screen: a fixed status bar plus a park window.
+            ImGui.SetNextWindowPos(new Vector2(0, 0));
+            ImGui.SetNextWindowSize(new Vector2(gl.Width, 72));
+            ImGui.Begin("##status", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove |
+              ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoScrollbar);
+            if (world?.Park is { } statusPark)
+              ImGui.Text($"{statusPark.ScenarioName}    {parkClock?.Now:MMM d HH:mm}    " +
+                $"Cash {parkEconomy?.Cash ?? statusPark.Cash}    Guests {parkGuests?.Count ?? statusPark.Guests}");
+            ImGui.End();
+
+            ImGui.SetNextWindowPos(new Vector2(24, 96));
+            ImGui.SetNextWindowSize(new Vector2(520, 260));
+            ImGui.Begin("Park");
+            if (world?.Park is { } parkInfo) {
+              ImGui.Text($"Rides: {parkInfo.Rides.Count}    Scenery: {parkInfo.Scenery.Count}");
+              ImGui.Text($"Paths: {parkInfo.Paths.Count}    Water: {parkInfo.WaterPools.Count}");
+            }
             if (parkGuests != null)
-              ImGui.Text($"Guests {parkGuests.Count}  in {parkGuests.Arrivals} out {parkGuests.Departures}");
+              ImGui.Text($"Guests {parkGuests.Count} (in {parkGuests.Arrivals}, out {parkGuests.Departures})");
+            if (parkEconomy != null)
+              ImGui.Text($"Economy: months {parkEconomy.MonthsProcessed}, last interest {parkEconomy.LastInterest}, upkeep {parkEconomy.LastUpkeep}");
+            ImGui.Text($"Android GDK {gl.Width}x{gl.Height}");
             var winPos = ImGui.GetWindowPos();
             var winSize = ImGui.GetWindowSize();
             ImGui.End();
