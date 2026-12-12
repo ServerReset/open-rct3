@@ -24,6 +24,9 @@
     <Compile Include="../OpenRCT3/Platforms/Input/InputContext.cs" Link="Platforms/Input/InputContext.cs" />
     <Compile Include="../OpenRCT3/Platforms/Input/State.cs" Link="Platforms/Input/State.cs" />
     <Compile Include="../OpenRCT3/Scenario/Editor.cs" Link="Scenario/Editor.cs" />
+    <Compile Include="../OpenRCT3/Game.cs" Link="Game.cs" />
+    <Compile Include="../OpenRCT3/OpenGL/ColorExtensions.cs" Link="OpenGL/ColorExtensions.cs" />
+    <Compile Include="../OpenRCT3/OpenGL/GLExtensions.cs" Link="OpenGL/GLExtensions.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenCobra/OVL/OVL.csproj" />
