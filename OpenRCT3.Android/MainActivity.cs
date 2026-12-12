@@ -45,6 +45,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkEconomy? parkEconomy;
   private OpenRCT3.Simulation.ParkGuests? parkGuests;
   private OpenRCT3.Simulation.ParkRides? parkRides;
+  private OpenRCT3.Simulation.ParkRating? parkRating;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -261,6 +262,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkRides = new OpenRCT3.Simulation.ParkRides(loaded.Park, parkClock, parkGuests, parkEconomy);
       loaded.AddSystem(parkRides);
       parkRides.Start();
+      parkRating = new OpenRCT3.Simulation.ParkRating(loaded.Park, parkGuests, parkClock);
+      loaded.AddSystem(parkRating);
+      parkRating.Start();
     }
     var terrain = loaded.Terrain;
     global::Android.Util.Log.Info("OpenRCT3",
@@ -307,9 +311,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         ride.Row * OpenRCT3.Simulation.Park.TileSize,
         ride.Height);
       Shape? rideShape = null;
-      if (assetIndex != null && ride.Kind != "stall" && ride.Type.Length > 0) {
+      if (assetIndex != null && ride.Kind != "stall") {
         try {
-          rideShape = assetIndex.LoadRideShape(ride.Type);
+          if (ride.Type.Length > 0) rideShape = assetIndex.LoadRideShape(ride.Type);
+          if (rideShape == null && ride.ModelSymbol.Length > 0)
+            rideShape = assetIndex.LoadShape(ride.ModelSymbol);
         } catch (Exception e) {
           global::Android.Util.Log.Error("OpenRCT3", $"ride {ride.Type} failed: {e.Message}");
         }
@@ -569,7 +575,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           $"frame {frames} swapped" +
           (parkClock != null ? $", park {parkClock.Now:MMM d HH:mm}, ticks {parkClock.Ticks}" : "") +
           (parkEconomy != null ? $", cash {parkEconomy.Cash}, months {parkEconomy.MonthsProcessed}" : "") +
-          (parkGuests != null ? $", guests {parkGuests.Count}, in {parkGuests.Arrivals}, out {parkGuests.Departures}" : ""));
+          (parkGuests != null ? $", guests {parkGuests.Count}, in {parkGuests.Arrivals}, out {parkGuests.Departures}" : "") +
+          (parkRating != null ? $", rating {parkRating.Rating:F0}" : ""));
       loop!.PostDelayed(Tick, 16);
     }
     loop.PostDelayed(Tick, 16);

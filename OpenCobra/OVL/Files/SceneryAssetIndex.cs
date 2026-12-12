@@ -82,7 +82,8 @@ public sealed class SceneryAssetIndex : IDisposable {
   /// <param name="rideSymbol">The animated ride symbol, with or without an <c>:anr</c> tag.</param>
   public Shape? LoadRideShape(string rideSymbol) {
     var name = rideSymbol.Split(':')[0];
-    if (!TryResolve(name, FileType.AnimatedRide, out var anrOvl, out var anrFile)) return null;
+    if (!TryResolve(name, FileType.AnimatedRide, out var anrOvl, out var anrFile))
+      return rideSymbol.Contains(':') && rideSymbol.EndsWith(":sid") ? LoadShape(rideSymbol) : null;
     if (!anrOvl.TryGetDataPointer(anrFile, out var dataPtr)) return null;
     var size = anrOvl[anrFile].Size;
 

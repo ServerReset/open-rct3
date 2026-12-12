@@ -178,9 +178,15 @@ public class Park {
   }
 
   // Ride, stall and attraction instances, with their names and type symbols.
+  private string SymbolOf(OpenCobra.OVL.Files.DatArchive dat, object? sceneryId) =>
+    sceneryId is ulong id && dat.ObjectsById.TryGetValue(id, out var entry)
+      ? entry.Values.GetValueOrDefault("SYMBOLNAME") as string ?? string.Empty
+      : string.Empty;
+
   private void LoadRides(OpenCobra.OVL.Files.DatArchive dat) {
     // Ride pieces are placed through SceneryItemPlacementSingle objects owned by the ride.
     var placements = new Dictionary<ulong, (int Column, int Row, float Height)>();
+    var entranceSymbols = new Dictionary<ulong, string>();
     foreach (var obj in dat.OfType("SceneryItemPlacementSingle")) {
       if (obj.Values.GetValueOrDefault("Owner") is not ulong owner) continue;
       if (obj.Values.GetValueOrDefault("SceneryItemDataField") is not Dictionary<string, object?> field) continue;
@@ -188,6 +194,15 @@ public class Park {
         Convert.ToInt32(field.GetValueOrDefault("POSX") ?? 0),
         Convert.ToInt32(field.GetValueOrDefault("POSZ") ?? 0),
         Convert.ToSingle(field.GetValueOrDefault("HEIGHT") ?? 0f)));
+      var entrance = SymbolOf(dat, obj.Values.GetValueOrDefault("SIDDatabaseEntry"));
+      if (entrance.Length > 0) entranceSymbols.TryAdd(owner, entrance);
+    }
+    // Station platforms give tracked rides a model of their own.
+    var platformSymbols = new Dictionary<ulong, string>();
+    foreach (var platform in dat.OfType("TrackPlatformPiece")) {
+      if (platform.Values.GetValueOrDefault("Owner") is not ulong owner) continue;
+      var symbol = SymbolOf(dat, platform.Values.GetValueOrDefault("SIDDatabaseEntry"));
+      if (symbol.Length > 0) platformSymbols.TryAdd(owner, symbol);
     }
 
     foreach (var obj in dat.Objects) {
@@ -209,8 +224,10 @@ public class Park {
       var runningCost = Convert.ToInt32(obj.Values.GetValueOrDefault("AssessedRunningCost") ?? 0);
       var placement = placements.GetValueOrDefault(obj.Id, (-1, -1, 0f));
       var ticketPrice = Convert.ToInt32(obj.Values.GetValueOrDefault("TicketPrice") ?? 0);
+      var modelSymbol = platformSymbols.GetValueOrDefault(obj.Id)
+        ?? entranceSymbols.GetValueOrDefault(obj.Id, string.Empty);
       Rides.Add(new ParkRide(kind, name, type, runningCost,
-        placement.Item1, placement.Item2, placement.Item3, ticketPrice));
+        placement.Item1, placement.Item2, placement.Item3, ticketPrice, modelSymbol));
     }
   }
 
