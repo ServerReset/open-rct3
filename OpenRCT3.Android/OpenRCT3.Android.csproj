@@ -18,6 +18,8 @@
     <!-- Shared simulation sources: the Android head runs the same world code as the desktop game. -->
     <Compile Include="../OpenRCT3/Simulation/*.cs" Link="Simulation/%(Filename)%(Extension)" />
     <Compile Include="../OpenRCT3/Platforms/AppConfig.cs" Link="Platforms/AppConfig.cs" />
+    <Compile Include="../OpenRCT3/Reactivity.cs" Link="Reactivity.cs" />
+    <Compile Include="../OpenRCT3/ViewModels/*.cs" Link="ViewModels/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenCobra/OVL/OVL.csproj" />
