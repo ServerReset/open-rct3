@@ -46,6 +46,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkGuests? parkGuests;
   private OpenRCT3.Simulation.ParkRides? parkRides;
   private OpenRCT3.Simulation.ParkRating? parkRating;
+  private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private int selectedRide = -1;
   private Scene? scene;
   private Stopwatch? clock;
@@ -284,6 +285,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
     scene.Camera.Frame(new Vector3(terrain.Width * 2f, terrain.Height * 2f, 0), 900f);
 
+    // One loop drives every simulation system.
+    gameLoop = new OpenCobra.GDK.Game.GameLoop(loaded);
+    gameLoop.Start();
+
     LoadSceneryModel();
 
     // Markers for the mapped park objects: a vertical quad at each scenery position.
@@ -512,8 +517,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           lastMs = now;
           scene.Update(TimeSpan.FromMilliseconds(elapsedMs));
           // Drive the simulation systems with the same frame delta.
-          if (world != null)
-            OpenCobra.GDK.Game.Scheduler.Execute(world.Systems, TimeSpan.FromMilliseconds(elapsedMs));
+          gameLoop?.Tick(TimeSpan.FromMilliseconds(elapsedMs));
           renderer.Render(scene);
           if (gui != null) {
             gui.Update(elapsedMs / 1000.0);
