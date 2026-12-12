@@ -20,6 +20,9 @@ public sealed class SceneryAssetIndex : IDisposable {
   private readonly List<Ovl> archives = [];
   private readonly Dictionary<string, (Ovl Ovl, OvlFile File)> byName = new(StringComparer.OrdinalIgnoreCase);
 
+  // The same name can be several resources (a scenery item and its visual), so the type is part of the key.
+  private static string Key(string name, FileType type) => $"{name}:{type.ToTagString()}";
+
   /// <summary>Number of indexed resources.</summary>
   public int Count => byName.Count;
   /// <summary>Number of archives opened.</summary>
@@ -39,7 +42,7 @@ public sealed class SceneryAssetIndex : IDisposable {
         continue;
       }
       index.archives.Add(ovl);
-      foreach (var key in ovl.Keys) index.byName.TryAdd(key.Name, (ovl, key));
+      foreach (var key in ovl.Keys) index.byName.TryAdd(Key(key.Name, key.Type), (ovl, key));
     }
     return index;
   }
@@ -48,7 +51,7 @@ public sealed class SceneryAssetIndex : IDisposable {
   /// Finds a resource by name and type.
   /// </summary>
   public bool TryResolve(string symbol, FileType type, out Ovl ovl, out OvlFile file) {
-    if (byName.TryGetValue(symbol, out var entry) && entry.File.Type == type) {
+    if (byName.TryGetValue(Key(symbol, type), out var entry)) {
       ovl = entry.Ovl;
       file = entry.File;
       return true;
