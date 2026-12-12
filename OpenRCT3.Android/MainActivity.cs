@@ -609,12 +609,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
               }
               if (ImGui.BeginTabItem("Rides")) {
                 if (world?.Park is { } ridesPark && parkRides != null) {
-                  ImGui.Text($"{"Ride",-26} {"Kind",-9} {"Riders",8} {"Income",10}");
+                  ImGui.Text($"{"Ride",-26} {"Kind",-9} {"Riders",8} {"Income",10}  State");
                   ImGui.Separator();
                   for (var i = 0; i < ridesPark.Rides.Count; i++) {
                     var ride = ridesPark.Rides[i];
                     var stats = parkRides.StatsFor(i);
-                    ImGui.Text($"{RideLabel(ride.Name),-26} {ride.Kind,-9} {stats.Riders,8} {(stats.Income / 100.0),10:N0}");
+                    var state = parkRides.IsBroken(i) ? $"broken {parkRides.RepairRemaining(i):F0}m" : "ok";
+                    ImGui.Text($"{RideLabel(ride.Name),-26} {ride.Kind,-9} {stats.Riders,8} " +
+                      $"{(stats.Income / 100.0),10:N0}  {state}");
                   }
                 }
                 ImGui.EndTabItem();
