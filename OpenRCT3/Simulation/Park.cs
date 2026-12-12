@@ -69,6 +69,9 @@ public class Park {
   /// <summary>Every ride, stall and attraction, in file order.</summary>
   public List<ParkRide> Rides { get; } = [];
 
+  /// <summary>Every track piece of the park's tracked rides, in file order.</summary>
+  public List<ParkTrackPiece> TrackPieces { get; } = [];
+
   /// <summary>Every placed scenery item, in file order.</summary>
   public List<ParkScenery> Scenery { get; } = [];
 
@@ -124,6 +127,7 @@ public class Park {
     LoadPaths(dat, terrain);
     LoadWater(dat, terrain);
     LoadRides(dat);
+    LoadTrackPieces(dat);
     LoadScenery(dat);
   }
 
@@ -147,6 +151,29 @@ public class Park {
           : (ushort)0
       };
       TryPlacePath(column, row, terrain, tile);
+    }
+  }
+
+  // Track pieces link to their ride through Segment -> TrackSegment.Track -> Track.TrackedRideInstance.
+  private void LoadTrackPieces(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var piece in dat.OfType("TrackPiece")) {
+      if (piece.Values.GetValueOrDefault("SceneryItemDataField") is not Dictionary<string, object?> field)
+        continue;
+      var rideId = 0UL;
+      if (piece.Values.GetValueOrDefault("Segment") is ulong segmentRef &&
+          dat.ObjectsById.TryGetValue(segmentRef, out var segment) &&
+          segment.Values.GetValueOrDefault("Track") is ulong trackRef &&
+          dat.ObjectsById.TryGetValue(trackRef, out var track) &&
+          track.Values.GetValueOrDefault("TrackedRideInstance") is ulong rideRef)
+        rideId = rideRef;
+      TrackPieces.Add(new ParkTrackPiece(
+        piece.Values.GetValueOrDefault("SYMBOLNAME") as string ?? string.Empty,
+        rideId,
+        Convert.ToInt32(field.GetValueOrDefault("POSX") ?? 0),
+        Convert.ToInt32(field.GetValueOrDefault("POSZ") ?? 0),
+        Convert.ToSingle(field.GetValueOrDefault("HEIGHT") ?? 0f),
+        Convert.ToInt32(field.GetValueOrDefault("DIRECTION") ?? 0),
+        Convert.ToInt32(field.GetValueOrDefault("CORNER") ?? 0)));
     }
   }
 

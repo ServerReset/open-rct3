@@ -331,6 +331,24 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       placedRides++;
     }
     global::Android.Util.Log.Info("OpenRCT3", $"rides: {rideModels} models, {placedRides} placed");
+
+    // Track pieces outline the route of tracked rides.
+    var trackMesh = BuildMarkerMesh(new Vector4(1f, 0.9f, 0.2f, 1f));
+    var trackMaterial = new AndroidFlat();
+    var trackPieces = 0;
+    foreach (var piece in loaded.Park?.TrackPieces.Take(MaxTrackMarkers) ?? []) {
+      scene.Models.Add(new Model(trackMesh) {
+        Material = trackMaterial,
+        Transform = new Transform {
+          Matrix = Matrix4x4.CreateTranslation(
+            piece.Column * OpenRCT3.Simulation.Park.TileSize,
+            piece.Row * OpenRCT3.Simulation.Park.TileSize,
+            piece.Height)
+        }
+      });
+      trackPieces++;
+    }
+    global::Android.Util.Log.Info("OpenRCT3", $"track pieces: {trackPieces}");
   }
 
   // Draws the mapped scenery through the asset index: each distinct symbol resolves to its
@@ -425,6 +443,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
   private const int MaxMarkers = 300;
   private const int MaxSceneryModels = 400;
+  private const int MaxTrackMarkers = 300;
 
   // A one-metre vertical quad in the given colour.
   private static Mesh BuildMarkerMesh(Vector4 color) {
