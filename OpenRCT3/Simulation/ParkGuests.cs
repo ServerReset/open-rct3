@@ -21,8 +21,9 @@ namespace OpenRCT3.Simulation;
 /// <param name="TileX">Path tile column the guest is on, or -1.</param>
 /// <param name="TileY">Path tile row the guest is on, or -1.</param>
 /// <param name="Walked">Path tiles the guest has walked.</param>
+/// <param name="TargetRide">Index into Park.Rides the guest is heading for, or -1.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
-  int TileX = -1, int TileY = -1, long Walked = 0) {
+  int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -81,12 +82,19 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
   private double NextStay() => StayMinutes * (0.5 + (NextRandom() % 1000) / 1000.0);
 
-  // Places a guest on a random path tile, when the park has any.
+  // Places a guest on a random path tile, when the park has any, heading for a placed ride.
   private ParkGuest Enter(long id, double arrivedAt, double stay) {
     var guest = new ParkGuest(id, arrivedAt, stay);
     if (park.Paths.Count == 0) return guest;
     var tile = park.Paths.Keys.ElementAt((int)(NextRandom() % park.Paths.Count));
-    return guest with { TileX = tile.X, TileY = tile.Y };
+    return guest with { TileX = tile.X, TileY = tile.Y, TargetRide = PickRide() };
+  }
+
+  // A random ride that has a placement, or -1.
+  private int PickRide() {
+    var placed = park.Rides.Select((ride, index) => (ride, index))
+      .Where(pair => pair.ride.Column >= 0 && pair.ride.Row >= 0).ToList();
+    return placed.Count == 0 ? -1 : placed[(int)(NextRandom() % placed.Count)].index;
   }
 
   private void Arrive() {
@@ -139,14 +147,35 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       for (var i = 0; i < inPark.Count; i++) {
         var guest = inPark[i];
         if (guest.TileX < 0 || park.Paths.Count == 0) continue;
+
+        // Head for the target ride: prefer the neighbour that gets closer to it.
+        var target = (X: -1, Y: -1);
+        if (guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count) {
+          var ride = park.Rides[guest.TargetRide];
+          if (ride.Column >= 0 && ride.Row >= 0) target = (ride.Column, ride.Row);
+        }
         var start = (int)(NextRandom() % 4);
+        (int X, int Y)? best = null;
+        var bestDistance = int.MaxValue;
         for (var attempt = 0; attempt < 4; attempt++) {
           var step = steps[(start + attempt) % 4];
           var next = (X: guest.TileX + step.X, Y: guest.TileY + step.Y);
           if (!park.Paths.ContainsKey(next)) continue;
-          inPark[i] = guest with { TileX = next.X, TileY = next.Y, Walked = guest.Walked + 1 };
-          break;
+          var distance = target.X < 0
+            ? 0
+            : Math.Abs(next.X - target.X) + Math.Abs(next.Y - target.Y);
+          if (distance >= bestDistance) continue;
+          bestDistance = distance;
+          best = next;
         }
+        if (best == null) continue;
+        var reachedTarget = target.X >= 0 && bestDistance == 0;
+        inPark[i] = guest with {
+          TileX = best.Value.X,
+          TileY = best.Value.Y,
+          Walked = guest.Walked + 1,
+          TargetRide = reachedTarget ? PickRide() : guest.TargetRide
+        };
       }
     }
 
