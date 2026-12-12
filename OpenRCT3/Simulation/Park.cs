@@ -70,6 +70,9 @@ public class Park {
   /// <summary>Every ride, stall and attraction, in file order.</summary>
   public List<ParkRide> Rides { get; } = [];
 
+  /// <summary>Scenario goals per difficulty, when loaded from a park file.</summary>
+  public List<ParkObjective> Objectives { get; } = [];
+
   /// <summary>Every track piece of the park's tracked rides, in file order.</summary>
   public List<ParkTrackPiece> TrackPieces { get; } = [];
 
@@ -130,6 +133,7 @@ public class Park {
     LoadRides(dat);
     LoadTrackPieces(dat);
     LoadScenery(dat);
+    LoadObjectives(dat);
   }
 
   // Ground paths, queues and raised path pieces, one sparse tile each.
@@ -153,6 +157,33 @@ public class Park {
       };
       TryPlacePath(column, row, terrain, tile);
     }
+  }
+
+  // Scenario goals: one objective per difficulty and the typed condition objects.
+  private void LoadObjectives(OpenCobra.OVL.Files.DatArchive dat) {
+    var prizes = new Dictionary<int, int>();
+    foreach (var objective in dat.OfType("Objective")) {
+      if (Convert.ToInt32(objective.Values.GetValueOrDefault("ObjectiveId") ?? -1) != 0) continue;
+      var difficulty = Convert.ToInt32(objective.Values.GetValueOrDefault("Difficulty") ?? 0);
+      prizes.TryAdd(difficulty, Convert.ToInt32(objective.Values.GetValueOrDefault("Prize") ?? 0));
+    }
+
+    var conditions = new Dictionary<int, List<ParkGoalCondition>>();
+    foreach (var obj in dat.Objects) {
+      if (!obj.TypeName.EndsWith("Condition")) continue;
+      if (Convert.ToInt32(obj.Values.GetValueOrDefault("IsChallengeCondtion") ?? 0) != 0) continue;
+      var difficulty = Convert.ToInt32(obj.Values.GetValueOrDefault("Difficulty") ?? -1);
+      if (difficulty is < 0 or > 2) continue;
+      if (!conditions.TryGetValue(difficulty, out var list))
+        conditions[difficulty] = list = [];
+      list.Add(new ParkGoalCondition(
+        obj.TypeName,
+        Convert.ToInt64(obj.Values.GetValueOrDefault("Value") ?? 0),
+        Convert.ToInt32(obj.Values.GetValueOrDefault("Consistant") ?? 0)));
+    }
+
+    foreach (var (difficulty, prize) in prizes.OrderBy(pair => pair.Key))
+      Objectives.Add(new ParkObjective(difficulty, prize, conditions.GetValueOrDefault(difficulty) ?? []));
   }
 
   // Track pieces link to their ride through Segment -> TrackSegment.Track -> Track.TrackedRideInstance.

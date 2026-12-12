@@ -476,6 +476,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     return material;
   }
 
+  private static string GoalDifficulty(int difficulty) => difficulty switch {
+    0 => "Apprentice",
+    1 => "Entrepreneur",
+    2 => "Tycoon",
+    _ => $"Difficulty {difficulty}"
+  };
+
   // Ride names are localization keys like '#RideNameWagonWheel#'; show the words.
   private static string RideLabel(string name) {
     if (!name.StartsWith('#')) return name;
@@ -615,6 +622,20 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                   }
                   if (parkRides != null)
                     ImGui.Text($"Ticket income   {(parkRides.Income / 100.0):C0}");
+                }
+                ImGui.EndTabItem();
+              }
+              if (ImGui.BeginTabItem("Goals")) {
+                if (world?.Park is { } goalsPark && goalsPark.Objectives.Count > 0) {
+                  foreach (var goal in goalsPark.Objectives) {
+                    ImGui.Text($"{GoalDifficulty(goal.Difficulty)}   prize {goal.Prize}");
+                    foreach (var condition in goal.Conditions)
+                      ImGui.Text($"   {condition.Type}  {condition.Value}" +
+                        (condition.HeldMonths > 0 ? $"  (held {condition.HeldMonths} months)" : ""));
+                    ImGui.Separator();
+                  }
+                } else {
+                  ImGui.Text("No objectives loaded");
                 }
                 ImGui.EndTabItem();
               }
