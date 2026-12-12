@@ -312,10 +312,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     var placedRides = 0;
     var rideModels = 0;
     foreach (var ride in loaded.Park?.Rides.Where(r => r.Column >= 0) ?? []) {
-      var placement = Matrix4x4.CreateTranslation(
-        ride.Column * OpenRCT3.Simulation.Park.TileSize,
-        ride.Row * OpenRCT3.Simulation.Park.TileSize,
-        ride.Height);
+      // Shapes are Y-up; the park is Z-up.
+      var placement = Matrix4x4.CreateRotationX(MathF.PI / 2) *
+        Matrix4x4.CreateTranslation(
+          ride.Column * OpenRCT3.Simulation.Park.TileSize,
+          ride.Row * OpenRCT3.Simulation.Park.TileSize,
+          ride.Height);
       Shape? rideShape = null;
       if (assetIndex != null && ride.Kind != "stall") {
         try {
@@ -415,10 +417,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       }
       if (shape == null || shape.Meshes.Count == 0) continue;
       var location = placed[symbol];
-      var placement = Matrix4x4.CreateTranslation(
-        location.Column * OpenRCT3.Simulation.Park.TileSize,
-        location.Row * OpenRCT3.Simulation.Park.TileSize,
-        location.Height);
+      // Shapes are Y-up; the park is Z-up. Quarter-turn the heading, then lift into the world.
+      var placement = Matrix4x4.CreateRotationZ(location.Direction * MathF.PI / 2) *
+        Matrix4x4.CreateRotationX(MathF.PI / 2) *
+        Matrix4x4.CreateTranslation(
+          location.Column * OpenRCT3.Simulation.Park.TileSize,
+          location.Row * OpenRCT3.Simulation.Park.TileSize,
+          location.Height);
       foreach (var sub in shape.Meshes) {
         if (drawnModels >= MaxSceneryModels) break;
         scene.Models.Add(new Model(BuildMesh(sub)) {
