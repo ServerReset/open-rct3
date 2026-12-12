@@ -42,6 +42,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private SceneryAssetIndex? assetIndex;
   private OpenRCT3.Simulation.ParkClock? parkClock;
   private OpenRCT3.Simulation.ParkEconomy? parkEconomy;
+  private OpenRCT3.Simulation.ParkGuests? parkGuests;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -252,6 +253,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkEconomy = new OpenRCT3.Simulation.ParkEconomy(loaded.Park, parkClock);
       loaded.AddSystem(parkEconomy);
       parkEconomy.Start();
+      parkGuests = new OpenRCT3.Simulation.ParkGuests(loaded.Park, parkClock, parkEconomy);
+      loaded.AddSystem(parkGuests);
+      parkGuests.Start();
     }
     var terrain = loaded.Terrain;
     global::Android.Util.Log.Info("OpenRCT3",
@@ -396,6 +400,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             if (parkClock != null) ImGui.Text($"Park {parkClock.Now:MMM d HH:mm}");
             if (parkEconomy != null)
               ImGui.Text($"Cash {parkEconomy.Cash}  months {parkEconomy.MonthsProcessed}");
+            if (parkGuests != null)
+              ImGui.Text($"Guests {parkGuests.Count}  in {parkGuests.Arrivals} out {parkGuests.Departures}");
             var winPos = ImGui.GetWindowPos();
             var winSize = ImGui.GetWindowSize();
             ImGui.End();
@@ -437,7 +443,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         global::Android.Util.Log.Info("OpenRCT3",
           $"frame {frames} swapped" +
           (parkClock != null ? $", park {parkClock.Now:MMM d HH:mm}, ticks {parkClock.Ticks}" : "") +
-          (parkEconomy != null ? $", cash {parkEconomy.Cash}, months {parkEconomy.MonthsProcessed}" : ""));
+          (parkEconomy != null ? $", cash {parkEconomy.Cash}, months {parkEconomy.MonthsProcessed}" : "") +
+          (parkGuests != null ? $", guests {parkGuests.Count}, in {parkGuests.Arrivals}, out {parkGuests.Departures}" : ""));
       loop!.PostDelayed(Tick, 16);
     }
     loop.PostDelayed(Tick, 16);
