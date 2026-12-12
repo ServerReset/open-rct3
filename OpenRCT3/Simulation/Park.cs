@@ -6,6 +6,7 @@
 // Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
 using System.Collections.Generic;
 using System.Numerics;
+using System.Linq;
 
 namespace OpenRCT3.Simulation;
 

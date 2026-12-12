@@ -7,6 +7,7 @@
 
 using OpenCobra.GDK.Game;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace OpenRCT3.Simulation;
 

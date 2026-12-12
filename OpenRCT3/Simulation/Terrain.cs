@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using OpenCobra.GDK.Materials;
 using OpenCobra.OVL;
 using OpenRCT3.Platforms;
+using System.Linq;
 
 namespace OpenRCT3.Simulation;
 
