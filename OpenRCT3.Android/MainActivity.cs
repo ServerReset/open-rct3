@@ -279,23 +279,26 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
   // Loads one real scenery model (SID -> SVD -> SHS) from a staged OVL and adds it to the scene.
   private void LoadSceneryModel() {
-    if (gl == null || scene == null || rct3Install == null) return;
+    void Stage(string message) =>
+      global::Android.Util.Log.Info("OpenRCT3", "scenery model stage: " + message);
+    if (gl == null || scene == null || rct3Install == null) { Stage("no surface"); return; }
     var objects = System.IO.Path.Combine(rct3Install, "Objects");
-    if (!Directory.Exists(objects)) return;
+    if (!Directory.Exists(objects)) { Stage("no objects dir"); return; }
     var file = Directory.GetFiles(objects, "*.ovl", SearchOption.AllDirectories).FirstOrDefault();
-    if (file == null) return;
+    if (file == null) { Stage("no ovl file"); return; }
 
     using var ovl = Ovl.Load(file);
+    Stage($"ovl {System.IO.Path.GetFileName(file)} keys={ovl.Count}");
     var sidFile = ovl.Keys.FirstOrDefault(key => key.Type == FileType.SceneryItem);
-    if (sidFile == null) return;
+    if (sidFile == null) { Stage("no sid"); return; }
     var sid = SceneryItem.Read(ovl, sidFile);
     var svdFile = ovl.Find(sid.Name, FileType.SceneryItemVisual);
-    if (svdFile == null) return;
+    if (svdFile == null) { Stage($"no svd for {sid.Name}"); return; }
     var svd = SceneryVisual.Read(ovl, svdFile);
     var lod = svd.Lods.FirstOrDefault(l => l.Model.EndsWith(":shs"));
-    if (lod == null) return;
+    if (lod == null) { Stage($"no shs lod for {svd.Name}"); return; }
     var shsFile = ovl.Find(lod.Model.Split(':')[0], FileType.StaticShape);
-    if (shsFile == null) return;
+    if (shsFile == null) { Stage($"no shs {lod.Model}"); return; }
     var shape = Shape.Read(ovl, shsFile);
 
     List<Vertex> vertices = [];
