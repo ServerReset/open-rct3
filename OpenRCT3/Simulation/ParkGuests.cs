@@ -6,6 +6,7 @@
 // Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
 
 using OpenCobra.GDK.Game;
+using System.Collections.Generic;
 
 namespace OpenRCT3.Simulation;
 
