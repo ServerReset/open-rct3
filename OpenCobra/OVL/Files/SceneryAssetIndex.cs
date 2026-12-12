@@ -76,11 +76,14 @@ public sealed class SceneryAssetIndex : IDisposable {
     if (!TryResolve(visualName, FileType.SceneryItemVisual, out var svdOvl, out var svdFile)) return null;
     var visual = SceneryVisual.Read(svdOvl, svdFile);
 
-    var lod = visual.Lods.FirstOrDefault(l => l.Model.EndsWith(":shs"));
+    // Prefer a static model; animated items may only have bone shapes, drawn in bind pose.
+    var lod = visual.Lods.FirstOrDefault(l => l.Model.EndsWith(":shs"))
+      ?? visual.Lods.FirstOrDefault(l => l.Model.EndsWith(":bsh"));
     if (lod == null) return null;
     var modelName = lod.Model.Split(':')[0];
-    if (!TryResolve(modelName, FileType.StaticShape, out var shsOvl, out var shsFile)) return null;
-    return Shape.Read(shsOvl, shsFile);
+    var type = lod.Model.EndsWith(":bsh") ? FileType.BoneShape : FileType.StaticShape;
+    if (!TryResolve(modelName, type, out var modelOvl, out var modelFile)) return null;
+    return Shape.Read(modelOvl, modelFile);
   }
 
   public void Dispose() {
