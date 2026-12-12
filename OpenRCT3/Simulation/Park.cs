@@ -69,6 +69,12 @@ public class Park {
   /// <summary>Every ride, stall and attraction, in file order.</summary>
   public List<ParkRide> Rides { get; } = [];
 
+  /// <summary>Every placed scenery item, in file order.</summary>
+  public List<ParkScenery> Scenery { get; } = [];
+
+  /// <summary>Number of guest objects in the park file.</summary>
+  public int Guests { get; private set; }
+
   /// <summary>The scenario's display name, when loaded from a park file.</summary>
   public string? ScenarioName { get; private set; }
   /// <summary>The park's cash balance, in the units the game stores.</summary>
@@ -105,6 +111,7 @@ public class Park {
     LoadPaths(dat, terrain);
     LoadWater(dat, terrain);
     LoadRides(dat);
+    LoadScenery(dat);
   }
 
   // Ground paths, queues and raised path pieces, one sparse tile each.
@@ -150,6 +157,22 @@ public class Park {
       } ?? string.Empty;
       Rides.Add(new ParkRide(kind, name, type));
     }
+  }
+
+  // Placed scenery items and the guest population.
+  private void LoadScenery(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var obj in dat.Objects) {
+      if (obj.TypeName != "SceneryItem") continue;
+      if (obj.Values.GetValueOrDefault("SceneryItemDataField") is not Dictionary<string, object?> placement)
+        continue;
+      Scenery.Add(new ParkScenery(
+        ResolveSymbol(dat, obj.Values.GetValueOrDefault("DATABASEENTRY")),
+        Convert.ToInt32(placement.GetValueOrDefault("POSX") ?? 0),
+        Convert.ToInt32(placement.GetValueOrDefault("POSZ") ?? 0),
+        Convert.ToSingle(placement.GetValueOrDefault("HEIGHT") ?? 0f),
+        Convert.ToInt32(placement.GetValueOrDefault("DIRECTION") ?? 0)));
+    }
+    Guests = dat.OfType("Guest").Count();
   }
 
   private static string ResolveSymbol(OpenCobra.OVL.Files.DatArchive dat, object? reference) =>
