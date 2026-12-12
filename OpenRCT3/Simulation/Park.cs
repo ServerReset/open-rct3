@@ -103,12 +103,16 @@ public class Park {
     LoadWater(dat, terrain);
   }
 
-  // Ground paths and queues, one sparse tile each.
+  // Ground paths, queues and raised path pieces, one sparse tile each.
+  private static readonly string[] PathObjectTypes = ["PathTile", "PathGround", "PathQueue", "PathFlying"];
+
   private void LoadPaths(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {
     foreach (var obj in dat.Objects) {
-      if (obj.TypeName is not ("PathTile" or "PathGround" or "PathQueue")) continue;
-      if (obj.Values.GetValueOrDefault("ColIndex") is not int column) continue;
-      if (obj.Values.GetValueOrDefault("RowIndex") is not int row) continue;
+      if (!PathObjectTypes.Contains(obj.TypeName)) continue;
+      // Coordinates are stored as byte in most objects, int in others.
+      var column = Convert.ToInt32(obj.Values.GetValueOrDefault("ColIndex") ?? -1);
+      var row = Convert.ToInt32(obj.Values.GetValueOrDefault("RowIndex") ?? -1);
+      if (column < 0 || row < 0) continue;
       // A raised piece has a base height; at-grade pieces follow the terrain.
       var raised = obj.Values.GetValueOrDefault("BaseHeight") is int baseHeight && baseHeight >= 0;
       var tile = new PathTile {
