@@ -469,7 +469,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
               ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoScrollbar);
             if (world?.Park is { } statusPark)
               ImGui.Text($"{statusPark.ScenarioName}    {parkClock?.Now:MMM d HH:mm}    " +
-                $"Cash {parkEconomy?.Cash ?? statusPark.Cash}    Guests {parkGuests?.Count ?? statusPark.Guests}");
+                $"Cash ${((parkEconomy?.CashDollars ?? statusPark.Cash) / (parkEconomy != null ? 1 : 100.0)):N0}    " +
+                $"Guests {parkGuests?.Count ?? statusPark.Guests}");
             ImGui.End();
 
             ImGui.SetNextWindowPos(new Vector2(24, 96));
@@ -482,7 +483,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             if (parkGuests != null)
               ImGui.Text($"Guests {parkGuests.Count} (in {parkGuests.Arrivals}, out {parkGuests.Departures})");
             if (parkEconomy != null)
-              ImGui.Text($"Economy: months {parkEconomy.MonthsProcessed}, last interest {parkEconomy.LastInterest}, upkeep {parkEconomy.LastUpkeep}");
+              ImGui.Text($"Economy: months {parkEconomy.MonthsProcessed}, " +
+                $"interest ${parkEconomy.LastInterest / 100.0:N0}, upkeep ${parkEconomy.LastUpkeep / 100.0:N0}");
             ImGui.Text($"Android GDK {gl.Width}x{gl.Height}");
             var winPos = ImGui.GetWindowPos();
             var winSize = ImGui.GetWindowSize();

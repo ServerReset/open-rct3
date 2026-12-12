@@ -19,8 +19,13 @@ namespace OpenRCT3.Simulation;
 public class ParkEconomy(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
   private int lastMonth = -1;
 
-  /// <summary>The park's cash after the charges applied so far.</summary>
+  /// <summary>Game money units per dollar, as the reference tooling displays them.</summary>
+  public const int UnitsPerDollar = 100;
+
+  /// <summary>The park's cash after the charges applied so far, in game units.</summary>
   public long Cash { get; private set; } = park.Cash;
+  /// <summary>The park's cash in dollars.</summary>
+  public double CashDollars => Cash / (double)UnitsPerDollar;
   /// <summary>Outstanding loan principal.</summary>
   public long Loan { get; private set; } = park.Loan;
   /// <summary>The interest charged at the last month boundary.</summary>
