@@ -79,6 +79,14 @@ public class Park {
   public string? ScenarioName { get; private set; }
   /// <summary>The park's cash balance, in the units the game stores.</summary>
   public long Cash { get; private set; }
+  /// <summary>Outstanding loan principal.</summary>
+  public long Loan { get; private set; }
+  /// <summary>Maximum loan the park may take.</summary>
+  public long MaxLoan { get; private set; }
+  /// <summary>Annual loan interest rate, in percent.</summary>
+  public float InterestRate { get; private set; }
+  /// <summary>Entrance fee per guest.</summary>
+  public long EntranceFee { get; private set; }
   /// <summary>Minutes since midnight the park opens and closes.</summary>
   public int OpeningTimeMinutes { get; private set; }
   public int ClosingTimeMinutes { get; private set; }
@@ -105,8 +113,13 @@ public class Park {
       OpeningTimeMinutes = Convert.ToInt32(park.Values.GetValueOrDefault("OpeningTimeMinutes") ?? 0);
       ClosingTimeMinutes = Convert.ToInt32(park.Values.GetValueOrDefault("ClosingTimeMinutes") ?? 0);
     }
-    if (dat.OfType("Money").FirstOrDefault() is { } money)
+    if (dat.OfType("Money").FirstOrDefault() is { } money) {
       Cash = Convert.ToInt64(money.Values.GetValueOrDefault("Cash") ?? 0);
+      Loan = Convert.ToInt64(money.Values.GetValueOrDefault("Loan") ?? 0);
+      MaxLoan = Convert.ToInt64(money.Values.GetValueOrDefault("MaxLoan") ?? 0);
+      InterestRate = Convert.ToSingle(money.Values.GetValueOrDefault("InterestRate") ?? 0f);
+      EntranceFee = Convert.ToInt64(money.Values.GetValueOrDefault("EntranceFee") ?? 0);
+    }
 
     LoadPaths(dat, terrain);
     LoadWater(dat, terrain);
@@ -155,7 +168,8 @@ public class Park {
         "SpecialAttractionInstance" => obj.Values.GetValueOrDefault("SpecialAttractionSymbolName") as string,
         _ => ResolveSymbol(dat, obj.Values.GetValueOrDefault("AIDDatabaseEntry"))
       } ?? string.Empty;
-      Rides.Add(new ParkRide(kind, name, type));
+      var runningCost = Convert.ToInt32(obj.Values.GetValueOrDefault("AssessedRunningCost") ?? 0);
+      Rides.Add(new ParkRide(kind, name, type, runningCost));
     }
   }
 

@@ -1,0 +1,48 @@
+// Park Economy
+//
+// Authors:
+//   - Chance Snow <git@chancesnow.me>
+//
+// Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
+
+using OpenCobra.GDK.Game;
+
+namespace OpenRCT3.Simulation;
+
+/// <summary>
+/// Charges the park's monthly costs: loan interest and ride upkeep.
+/// </summary>
+/// <remarks>
+/// Runs once per in-game month, driven by <see cref="ParkClock"/>.
+/// Interest is charged monthly at a twelfth of the park file's annual rate.
+/// </remarks>
+public class ParkEconomy(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
+  private int lastMonth = -1;
+
+  /// <summary>The park's cash after the charges applied so far.</summary>
+  public long Cash { get; private set; } = park.Cash;
+  /// <summary>Outstanding loan principal.</summary>
+  public long Loan { get; private set; } = park.Loan;
+  /// <summary>The interest charged at the last month boundary.</summary>
+  public long LastInterest { get; private set; }
+  /// <summary>The ride upkeep charged at the last month boundary.</summary>
+  public long LastUpkeep { get; private set; }
+  /// <summary>Number of month boundaries processed.</summary>
+  public int MonthsProcessed { get; private set; }
+
+  public override void Update(TimeSpan delta) {
+    var now = clock.Now;
+    var month = (now.Year * 12) + now.Month;
+    if (lastMonth < 0) {
+      lastMonth = month;
+      return;
+    }
+    if (month == lastMonth) return;
+    lastMonth = month;
+    MonthsProcessed++;
+
+    LastInterest = (long)Math.Round(Loan * (park.InterestRate / 100.0) / 12.0);
+    LastUpkeep = park.Rides.Sum(ride => (long)ride.RunningCost);
+    Cash -= LastInterest + LastUpkeep;
+  }
+}

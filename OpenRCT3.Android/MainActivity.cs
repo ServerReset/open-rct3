@@ -41,6 +41,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private string? rct3Install;
   private SceneryAssetIndex? assetIndex;
   private OpenRCT3.Simulation.ParkClock? parkClock;
+  private OpenRCT3.Simulation.ParkEconomy? parkEconomy;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -243,6 +244,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     parkClock = new OpenRCT3.Simulation.ParkClock(start);
     loaded.AddSystem(parkClock);
     parkClock.Start();
+    if (loaded.Park != null) {
+      parkEconomy = new OpenRCT3.Simulation.ParkEconomy(loaded.Park, parkClock);
+      loaded.AddSystem(parkEconomy);
+      parkEconomy.Start();
+    }
     var terrain = loaded.Terrain;
     global::Android.Util.Log.Info("OpenRCT3",
       $"world loaded: terrain {terrain.Width}x{terrain.Height} park={loaded.Park != null} " +
@@ -384,6 +390,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             if (world?.Park is { } park)
               ImGui.Text($"{park.ScenarioName}  cash {park.Cash}");
             if (parkClock != null) ImGui.Text($"Park {parkClock.Now:MMM d HH:mm}");
+            if (parkEconomy != null)
+              ImGui.Text($"Cash {parkEconomy.Cash}  months {parkEconomy.MonthsProcessed}");
             var winPos = ImGui.GetWindowPos();
             var winSize = ImGui.GetWindowSize();
             ImGui.End();
@@ -424,7 +432,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       if (frames % 120 == 0)
         global::Android.Util.Log.Info("OpenRCT3",
           $"frame {frames} swapped" +
-          (parkClock != null ? $", park {parkClock.Now:MMM d HH:mm}, ticks {parkClock.Ticks}" : ""));
+          (parkClock != null ? $", park {parkClock.Now:MMM d HH:mm}, ticks {parkClock.Ticks}" : "") +
+          (parkEconomy != null ? $", cash {parkEconomy.Cash}, months {parkEconomy.MonthsProcessed}" : ""));
       loop!.PostDelayed(Tick, 16);
     }
     loop.PostDelayed(Tick, 16);
