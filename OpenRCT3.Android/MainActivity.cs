@@ -571,6 +571,21 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                 ImGui.Text($"Ticket income   ${parkRides.Income / 100.0:N0}");
             }
             ImGui.End();
+
+            // Rides screen: every ride with its live counters.
+            ImGui.SetNextWindowPos(new Vector2(24, 576));
+            ImGui.SetNextWindowSize(new Vector2(820, 300));
+            ImGui.Begin("Rides");
+            if (world?.Park is { } ridesPark && parkRides != null) {
+              ImGui.Text($"{"Ride",-26} {"Kind",-9} {"Riders",8} {"Income",10}");
+              ImGui.Separator();
+              for (var i = 0; i < ridesPark.Rides.Count; i++) {
+                var ride = ridesPark.Rides[i];
+                var stats = parkRides.StatsFor(i);
+                ImGui.Text($"{RideLabel(ride.Name),-26} {ride.Kind,-9} {stats.Riders,8} {(stats.Income / 100.0),10:N0}");
+              }
+            }
+            ImGui.End();
             gui.Render();
             if (frames == 2) {
               global::Android.Util.Log.Info("OpenRCT3",
