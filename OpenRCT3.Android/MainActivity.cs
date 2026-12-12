@@ -658,6 +658,17 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                 }
                 ImGui.EndTabItem();
               }
+              if (ImGui.BeginTabItem("Scenery")) {
+                if (world?.Park is { } sceneryPark) {
+                  ImGui.Text($"Placed items {sceneryPark.Scenery.Count}   " +
+                    $"Symbols {sceneryPark.Scenery.Select(i => i.Symbol).Distinct().Count()}");
+                  ImGui.Separator();
+                  foreach (var group in sceneryPark.Scenery.GroupBy(item => item.Symbol)
+                             .OrderByDescending(g => g.Count()).Take(40))
+                    ImGui.Text($"{group.Key,-34} {group.Count(),5}");
+                }
+                ImGui.EndTabItem();
+              }
               ImGui.EndTabBar();
             }
             ImGui.End();
