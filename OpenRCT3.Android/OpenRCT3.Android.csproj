@@ -20,6 +20,9 @@
     <Compile Include="../OpenRCT3/Platforms/AppConfig.cs" Link="Platforms/AppConfig.cs" />
     <Compile Include="../OpenRCT3/Reactivity.cs" Link="Reactivity.cs" />
     <Compile Include="../OpenRCT3/ViewModels/*.cs" Link="ViewModels/%(Filename)%(Extension)" />
+    <Compile Include="../OpenRCT3/Platforms/SurfaceSettings.cs" Link="Platforms/SurfaceSettings.cs" />
+    <Compile Include="../OpenRCT3/Platforms/Input/InputContext.cs" Link="Platforms/Input/InputContext.cs" />
+    <Compile Include="../OpenRCT3/Platforms/Input/State.cs" Link="Platforms/Input/State.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenCobra/OVL/OVL.csproj" />
