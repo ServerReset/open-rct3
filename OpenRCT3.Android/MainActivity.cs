@@ -213,22 +213,22 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
     OpenRCT3.Platforms.AppConfig.Initialize(new() { InstallPath = install });
     global::Android.Util.Log.Info("OpenRCT3", $"loading world from {install}");
-    Task.Run(() => {
-      try {
-        var loaded = new OpenRCT3.Simulation.World();
-        // Prefer a staged scenario/park file over the procedural default.
-        var parkFile = Directory.GetFiles(install, "*.dat", SearchOption.AllDirectories).FirstOrDefault();
-        if (parkFile != null) {
-          global::Android.Util.Log.Info("OpenRCT3", $"loading park file {parkFile}");
-          loaded.LoadPark(parkFile);
-        } else {
-          loaded.Load();
-        }
-        RunOnUiThread(() => AttachWorld(loaded));
-      } catch (Exception e) {
-        global::Android.Util.Log.Error("OpenRCT3", "world load failed: " + e);
+    // Loaded synchronously: concurrent assembly loading on a worker thread races
+    // the runtime's embedded-assembly loader and segfaults (see libmonodroid tombstone).
+    try {
+      var loaded = new OpenRCT3.Simulation.World();
+      // Prefer a staged scenario/park file over the procedural default.
+      var parkFile = Directory.GetFiles(install, "*.dat", SearchOption.AllDirectories).FirstOrDefault();
+      if (parkFile != null) {
+        global::Android.Util.Log.Info("OpenRCT3", $"loading park file {parkFile}");
+        loaded.LoadPark(parkFile);
+      } else {
+        loaded.Load();
       }
-    });
+      AttachWorld(loaded);
+    } catch (Exception e) {
+      global::Android.Util.Log.Error("OpenRCT3", "world load failed: " + e);
+    }
   }
 
   // Replaces the test quad with the loaded terrain and frames the camera on it.
