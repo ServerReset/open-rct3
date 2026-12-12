@@ -46,6 +46,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkGuests? parkGuests;
   private OpenRCT3.Simulation.ParkRides? parkRides;
   private OpenRCT3.Simulation.ParkRating? parkRating;
+  private int selectedRide = -1;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -467,6 +468,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     }
     materials[textureSymbol] = material;
     return material;
+  }
+
+  // Ride names are localization keys like '#RideNameWagonWheel#'; show the words.
+  private static string RideLabel(string name) {
+    if (!name.StartsWith('#')) return name;
+    var key = name.Trim('#');
+    if (key.StartsWith("RideName")) key = key["RideName".Length..];
+    return string.Concat(key.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + c : c.ToString()));
   }
 
   private const int MaxMarkers = 300;
