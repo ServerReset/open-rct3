@@ -84,7 +84,7 @@ public sealed class DatArchive : IDisposable {
   public static DatArchive Load(string path) {
     var stream = File.OpenRead(path);
     try {
-      var archive = new DatArchive(new BinaryReader(stream, Encoding.Latin1, leaveOpen: true));
+      var archive = new DatArchive(new BinaryReader(stream, Encoding.Latin1));
       archive.Parse();
       return archive;
     } catch {
