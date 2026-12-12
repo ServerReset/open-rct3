@@ -18,7 +18,11 @@ namespace OpenRCT3.Simulation;
 /// <param name="ArrivedAt">In-game minute the guest entered.</param>
 /// <param name="StayMinutes">How long the guest stays, drawn around <see cref="ParkGuests.StayMinutes"/>.</param>
 /// <param name="Spent">Money the guest has spent in the park.</param>
-public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0) {
+/// <param name="TileX">Path tile column the guest is on, or -1.</param>
+/// <param name="TileY">Path tile row the guest is on, or -1.</param>
+/// <param name="Walked">Path tiles the guest has walked.</param>
+public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
+  int TileX = -1, int TileY = -1, long Walked = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -36,6 +40,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double StayMinutes = 120;
   /// <summary>In-game minutes between arrivals per ride.</summary>
   public const double MinutesPerArrivalPerRide = 30;
+  /// <summary>In-game minutes a guest takes to walk from one path tile to the next.</summary>
+  public const double MinutesPerTile = 2;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -45,6 +51,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   private uint random = 0x9E3779B9;
   private bool seeded;
   private TimeSpan lastGameTime;
+  private double walkCredit;
+  private readonly (int X, int Y)[] steps = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
   /// <summary>Guests currently in the park.</summary>
   public IReadOnlyList<ParkGuest> Guests => inPark;
@@ -64,15 +72,25 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public double AverageSpent => inPark.Count == 0 ? 0 : inPark.Average(guest => guest.Spent);
 
   // Deterministic xorshift so runs are reproducible.
-  private double NextStay() {
+  private uint NextRandom() {
     random ^= random << 13;
     random ^= random >> 17;
     random ^= random << 5;
-    return StayMinutes * (0.5 + (random % 1000) / 1000.0);
+    return random;
+  }
+
+  private double NextStay() => StayMinutes * (0.5 + (NextRandom() % 1000) / 1000.0);
+
+  // Places a guest on a random path tile, when the park has any.
+  private ParkGuest Enter(long id, double arrivedAt, double stay) {
+    var guest = new ParkGuest(id, arrivedAt, stay);
+    if (park.Paths.Count == 0) return guest;
+    var tile = park.Paths.Keys.ElementAt((int)(NextRandom() % park.Paths.Count));
+    return guest with { TileX = tile.X, TileY = tile.Y };
   }
 
   private void Arrive() {
-    inPark.Add(new ParkGuest(nextId++, gameMinutes, NextStay()));
+    inPark.Add(Enter(nextId++, gameMinutes, NextStay()));
     Arrivals++;
     if (park.EntranceFee <= 0) return;
     economy.Collect(park.EntranceFee);
@@ -105,13 +123,31 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       seeded = true;
       // Spread the guests the park file starts with across the stay window.
       for (var i = 0; i < park.Guests; i++)
-        inPark.Add(new ParkGuest(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay()));
+        inPark.Add(Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay()));
     }
 
     arrivalCredit += minutes * park.Rides.Count / MinutesPerArrivalPerRide;
     while (arrivalCredit >= 1) {
       arrivalCredit -= 1;
       Arrive();
+    }
+
+    // Walk: every MinutesPerTile each guest steps to a neighbouring path tile.
+    walkCredit += minutes;
+    while (walkCredit >= MinutesPerTile) {
+      walkCredit -= MinutesPerTile;
+      for (var i = 0; i < inPark.Count; i++) {
+        var guest = inPark[i];
+        if (guest.TileX < 0 || park.Paths.Count == 0) continue;
+        var start = (int)(NextRandom() % 4);
+        for (var attempt = 0; attempt < 4; attempt++) {
+          var step = steps[(start + attempt) % 4];
+          var next = (X: guest.TileX + step.X, Y: guest.TileY + step.Y);
+          if (!park.Paths.ContainsKey(next)) continue;
+          inPark[i] = guest with { TileX = next.X, TileY = next.Y, Walked = guest.Walked + 1 };
+          break;
+        }
+      }
     }
 
     for (var i = inPark.Count - 1; i >= 0; i--) {

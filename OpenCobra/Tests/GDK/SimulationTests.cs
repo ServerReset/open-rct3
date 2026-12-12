@@ -52,6 +52,22 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_WalkAlongPaths() {
+    var park = NewPark(rides: 4);
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(1200));   // 1200 game minutes
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Guests.Any(guest => guest.TileX >= 0), Is.True, "Guests should stand on path tiles");
+    Assert.That(guests.Guests.Sum(guest => guest.Walked), Is.GreaterThan(0), "Guests should have walked");
+    Assert.That(guests.Guests.All(guest => park.Paths.ContainsKey((guest.TileX, guest.TileY))), Is.True);
+  }
+
+  [Test]
   public void Rides_OnlyEarnWhenGuestsCanPay() {
     var park = NewPark(rides: 2);
     var clock = new OpenRCT3.Simulation.ParkClock();
