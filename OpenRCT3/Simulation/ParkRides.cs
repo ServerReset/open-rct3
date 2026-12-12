@@ -44,6 +44,8 @@ public class ParkRides(Park park, ParkClock clock, ParkGuests guests, ParkEconom
       Riders++;
       var income = (long)ride.TicketPrice;
       if (income <= 0) continue;
+      // Only guests in the park can pay; the ride income is their spending.
+      if (!guests.TrySpend(income, out _)) continue;
       economy.Collect(income);
       Income += income;
     }

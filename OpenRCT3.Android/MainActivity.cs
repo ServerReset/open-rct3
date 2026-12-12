@@ -584,7 +584,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           $"frame {frames} swapped" +
           (parkClock != null ? $", park {parkClock.Now:MMM d HH:mm}, ticks {parkClock.Ticks}" : "") +
           (parkEconomy != null ? $", cash {parkEconomy.Cash}, months {parkEconomy.MonthsProcessed}" : "") +
-          (parkGuests != null ? $", guests {parkGuests.Count}, in {parkGuests.Arrivals}, out {parkGuests.Departures}" : "") +
+          (parkGuests != null ? $", guests {parkGuests.Count}, in {parkGuests.Arrivals}, out {parkGuests.Departures}, spent {parkGuests.GuestSpending}" : "") +
           (parkRating != null ? $", rating {parkRating.Rating:F0}" : ""));
       loop!.PostDelayed(Tick, 16);
     }
