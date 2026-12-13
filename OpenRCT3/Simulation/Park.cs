@@ -95,6 +95,8 @@ public class Park {
   public List<float> GuestEnergy { get; } = [];
   /// <summary>Guest happiness (0-1) in file order, as stored in CurrentHealth.</summary>
   public List<float> GuestHappiness { get; } = [];
+  /// <summary>Guest nausea (0-1) in file order, as stored in CurrentHealth.</summary>
+  public List<float> GuestNausea { get; } = [];
 
   /// <summary>The scenario's display name, when loaded from a park file.</summary>
   public string? ScenarioName { get; private set; }

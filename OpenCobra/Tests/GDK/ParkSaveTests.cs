@@ -49,6 +49,7 @@ public class ParkSaveTests {
     // may not store it per guest, so only finiteness of what is present is required;
     // ParkGuests clamps the value when seeding satisfaction.
     Assert.That(park.GuestHappiness.Where(v => !float.IsFinite(v)), Is.Empty);
+    Assert.That(park.GuestNausea.Where(v => !float.IsFinite(v)), Is.Empty);
     Assert.That(park.GuestEnergy.Where(v => !float.IsFinite(v)), Is.Empty);
   }
 

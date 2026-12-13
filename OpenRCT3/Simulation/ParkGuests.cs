@@ -27,9 +27,11 @@ namespace OpenRCT3.Simulation;
 /// <param name="Thirst">How thirsty the guest is, 0 (sated) to 100 (parched).</param>
 /// <param name="Wallet">Money the guest can still spend in the park.</param>
 /// <param name="Energy">How rested the guest is, 0 (exhausted) to 100.</param>
+/// <param name="Nausea">How sick the guest feels, 0 (fine) to 100.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
-  double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100) {
+  double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
+  double Nausea = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -61,6 +63,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const long StartingWallet = 2000;
   /// <summary>Energy lost per path tile walked.</summary>
   public const double EnergyPerTile = 0.5;
+  /// <summary>Nausea gained per ride taken.</summary>
+  public const double NauseaPerRide = 5;
+  /// <summary>Nausea recovered per in-game minute.</summary>
+  public const double NauseaRecoveryPerMinute = 0.5;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -180,10 +186,12 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       var hunger = Math.Min(100, guest.Hunger + HungerPerMinute * minutes);
       var thirst = Math.Min(100, guest.Thirst + ThirstPerMinute * minutes);
       // Hunger, thirst and tiredness all make the stay less enjoyable.
-      var decay = SatisfactionDecayPerMinute * minutes * (1 + (hunger + thirst) / 200 + (100 - guest.Energy) / 200);
+      var decay = SatisfactionDecayPerMinute * minutes *
+        (1 + (hunger + thirst) / 200 + (100 - guest.Energy) / 200 + guest.Nausea / 100);
       inPark[i] = guest with {
         Hunger = hunger,
         Thirst = thirst,
+        Nausea = Math.Max(0, guest.Nausea - NauseaRecoveryPerMinute * minutes),
         Satisfaction = Math.Max(0, guest.Satisfaction - decay)
       };
     }
@@ -196,8 +204,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var wallet = i < park.GuestWallets.Count ? park.GuestWallets[i] : StartingWallet;
         var energy = i < park.GuestEnergy.Count ? Math.Clamp(park.GuestEnergy[i] * 100.0, 0, 100) : 100;
         var happiness = i < park.GuestHappiness.Count ? Math.Clamp(park.GuestHappiness[i] * 100.0, 0, 100) : 100;
+        var nausea = i < park.GuestNausea.Count ? Math.Clamp(park.GuestNausea[i] * 100.0, 0, 100) : 0;
         inPark.Add(Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
-          with { Wallet = wallet, Energy = energy, Satisfaction = happiness });
+          with { Wallet = wallet, Energy = energy, Satisfaction = happiness, Nausea = nausea });
       }
     }
 
@@ -242,6 +251,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         // A stall fills the guest up again (food and drink together).
         var fed = reachedTarget && guest.TargetRide < park.Rides.Count &&
           park.Rides[guest.TargetRide].Kind == "stall";
+        var rode = reachedTarget && !fed;
         inPark[i] = guest with {
           TileX = best.Value.X,
           TileY = best.Value.Y,
@@ -252,7 +262,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
             ? Math.Min(100, guest.Satisfaction + SatisfactionPerRide)
             : guest.Satisfaction,
           Hunger = fed ? 0 : guest.Hunger,
-          Thirst = fed ? 0 : guest.Thirst
+          Thirst = fed ? 0 : guest.Thirst,
+          Nausea = rode ? Math.Min(100, guest.Nausea + NauseaPerRide) : guest.Nausea
         };
       }
     }
