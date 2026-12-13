@@ -132,6 +132,19 @@ public class RideCarsTests {
   }
 
   [Test]
+  public void BrokenRidesKeepTheirTrainsStill() {
+    var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
+    park.Rides.Add(new ParkRide("coaster", "Coaster", "test:anr", ObjectId: 7));
+    var cars = new RideCars(park, speed: 10f);
+    cars.IsRideBroken = _ => true;
+
+    cars.Update(TimeSpan.FromSeconds(2));
+
+    Assert.That(cars.DistanceFor(7), Is.Zero);
+    Assert.That(cars.Cars, Is.Not.Empty);
+  }
+
+  [Test]
   public void HeadingFollowsTheDirectionOfTravel() {
     var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
     var cars = new RideCars(park, speed: 5f);

@@ -399,6 +399,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       target.AddSystem(parkRating);
       parkRating.Start();
       rideCars = new OpenRCT3.Simulation.RideCars(target.Park);
+      // Broken rides keep their trains standing.
+      rideCars.IsRideBroken = rideIndex => parkRides.IsBroken(rideIndex);
       target.AddSystem(rideCars);
       rideCars.Start();
     }

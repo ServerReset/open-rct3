@@ -76,6 +76,9 @@ public class RideCars : OpenCobra.GDK.Game.System {
   /// <summary>Distance between neighbouring cars in a train, in metres.</summary>
   public float CarSpacing { get; set; } = 5f;
 
+  /// <summary>Whether a ride (index into Park.Rides) is broken down; its train waits then.</summary>
+  public Func<int, bool>? IsRideBroken;
+
   /// <summary>Raised for each car after it moves; hosts use it to update car models.</summary>
   public event Action<RideCar>? CarMoved;
 
@@ -126,7 +129,9 @@ public class RideCars : OpenCobra.GDK.Game.System {
   private void Advance(float step) {
     cars.Clear();
     foreach (var (rideId, circuit) in circuits) {
-      var distance = distances[rideId] + step;
+      // A broken ride's train waits where it is.
+      var running = !(IsRideBroken?.Invoke(park.Rides.FindIndex(ride => ride.ObjectId == rideId)) ?? false);
+      var distance = distances[rideId] + (running ? step : 0);
       distances[rideId] = distance;
       // Use the ride's own train length when the park knows it.
       var carsPerTrain = park.Rides.FirstOrDefault(ride => ride.ObjectId == rideId)?.CarsPerTrain ?? CarsPerRide;
