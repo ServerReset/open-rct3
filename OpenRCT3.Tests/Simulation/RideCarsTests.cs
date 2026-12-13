@@ -46,7 +46,7 @@ public class RideCarsTests {
     cars.Update(TimeSpan.FromSeconds(2));
 
     Assert.That(cars.DistanceFor(7), Is.EqualTo(20f).Within(0.01f));
-    var car = cars.Cars.Single();
+    var car = cars.Cars.First(c => c.Car == 0);
     Assert.That(car.RideId, Is.EqualTo(7uL));
     Assert.That(car.Position.X, Is.EqualTo(20f).Within(0.01f));
   }
@@ -62,7 +62,7 @@ public class RideCarsTests {
 
     Assert.That(cars.DistanceFor(7), Is.EqualTo(110f).Within(0.01f));
     // 110m along a there-and-back path is 10m back from the far end.
-    var car = cars.Cars.Single();
+    var car = cars.Cars.First(c => c.Car == 0);
     Assert.That(car.Position.X, Is.EqualTo(90f).Within(0.01f));
   }
 
@@ -72,7 +72,9 @@ public class RideCarsTests {
     var cars = new RideCars(park);
     cars.Start();
 
-    Assert.That(cars.Cars.Select(c => c.RideId).OrderBy(id => id), Is.EqualTo(new[] { 7uL, 9uL }));
+    // A train of cars per ride, each car belonging to its ride.
+    Assert.That(cars.Cars.Select(c => c.RideId).Distinct().OrderBy(id => id), Is.EqualTo(new[] { 7uL, 9uL }));
+    Assert.That(cars.Cars.Count, Is.EqualTo(2 * cars.CarsPerRide));
   }
 
   [Test]
@@ -81,7 +83,7 @@ public class RideCarsTests {
     var cars = new RideCars(park);
     cars.Start();
 
-    Assert.That(cars.Cars.Select(c => c.RideId), Is.EqualTo(new[] { 7uL }));
+    Assert.That(cars.Cars.Select(c => c.RideId).Distinct(), Is.EqualTo(new[] { 7uL }));
   }
 
   [Test]
@@ -95,12 +97,25 @@ public class RideCarsTests {
   }
 
   [Test]
+  public void TrainSpansTheCircuitBehindTheLeadCar() {
+    var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
+    var cars = new RideCars(park, speed: 10f) { CarsPerRide = 3, CarSpacing = 10f };
+    cars.Update(TimeSpan.FromSeconds(5)); // lead at 50m
+
+    var train = cars.Cars.OrderBy(c => c.Car).ToList();
+    Assert.That(train, Has.Count.EqualTo(3));
+    Assert.That(train[0].Position.X, Is.EqualTo(50f).Within(0.01f));
+    Assert.That(train[1].Position.X, Is.EqualTo(40f).Within(0.01f));
+    Assert.That(train[2].Position.X, Is.EqualTo(30f).Within(0.01f));
+  }
+
+  [Test]
   public void HeadingFollowsTheDirectionOfTravel() {
     var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
     var cars = new RideCars(park, speed: 5f);
     cars.Start();
 
-    var car = cars.Cars.Single();
+    var car = cars.Cars.First(c => c.Car == 0);
     Assert.That(car.Heading, Is.EqualTo(0).Within(0.01)); // travelling along +X
   }
 }

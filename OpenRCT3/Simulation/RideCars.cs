@@ -17,9 +17,10 @@ namespace OpenRCT3.Simulation;
 /// A car travelling around a tracked ride's circuit.
 /// </summary>
 /// <param name="RideId">Object id of the ride the car belongs to.</param>
+/// <param name="Car">Index of the car in its ride's train; 0 is the lead car.</param>
 /// <param name="Position">World position of the car along the track.</param>
 /// <param name="Heading">Direction of travel in radians around the Z axis.</param>
-public sealed record RideCar(ulong RideId, Vector3 Position, float Heading);
+public sealed record RideCar(ulong RideId, int Car, Vector3 Position, float Heading);
 
 /// <summary>
 /// Moves one car per tracked ride around the circuit formed by the ride's track pieces.
@@ -51,7 +52,8 @@ public class RideCars : OpenCobra.GDK.Game.System {
     /// <summary>The position at <paramref name="distance"/> metres around the circuit.</summary>
     public Vector3 PositionAt(float distance) {
       if (Points.Count == 0) return Vector3.Zero;
-      var remaining = Length <= 0 ? 0 : distance % Length;
+      // C# remainder keeps the sign, so wrap negative distances (cars behind the start).
+      var remaining = Length <= 0 ? 0 : ((distance % Length) + Length) % Length;
       for (var i = 0; i < Points.Count; i++) {
         var next = Points[(i + 1) % Points.Count];
         var segment = Vector3.Distance(Points[i], next);
@@ -67,6 +69,12 @@ public class RideCars : OpenCobra.GDK.Game.System {
 
   /// <summary>Car speed along the track, in metres per second.</summary>
   public float Speed { get; set; } = 12f;
+
+  /// <summary>Number of cars in each ride's train.</summary>
+  public int CarsPerRide { get; set; } = 3;
+
+  /// <summary>Distance between neighbouring cars in a train, in metres.</summary>
+  public float CarSpacing { get; set; } = 5f;
 
   /// <summary>Raised for each car after it moves; hosts use it to update car models.</summary>
   public event Action<RideCar>? CarMoved;
@@ -120,14 +128,17 @@ public class RideCars : OpenCobra.GDK.Game.System {
     foreach (var (rideId, circuit) in circuits) {
       var distance = distances[rideId] + step;
       distances[rideId] = distance;
-      var position = circuit.PositionAt(distance);
-      // Heading from a point slightly ahead on the circuit.
-      var ahead = circuit.PositionAt(distance + 1f);
-      var delta = ahead - position;
-      var heading = delta.X == 0 && delta.Y == 0 ? 0 : MathF.Atan2(delta.Y, delta.X);
-      var car = new RideCar(rideId, position, heading);
-      cars.Add(car);
-      CarMoved?.Invoke(car);
+      for (var i = 0; i < CarsPerRide; i++) {
+        var carDistance = distance - i * CarSpacing;
+        var position = circuit.PositionAt(carDistance);
+        // Heading from a point slightly ahead on the circuit.
+        var ahead = circuit.PositionAt(carDistance + 1f);
+        var delta = ahead - position;
+        var heading = delta.X == 0 && delta.Y == 0 ? 0 : MathF.Atan2(delta.Y, delta.X);
+        var car = new RideCar(rideId, i, position, heading);
+        cars.Add(car);
+        CarMoved?.Invoke(car);
+      }
     }
   }
 }
