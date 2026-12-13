@@ -89,6 +89,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
   /// <summary>Raised with the ride index when a guest reaches (boards) its target ride.</summary>
   public event Action<int>? RideBoarded;
+  /// <summary>Whether a ride is broken down; hosts wire this to the rides system.</summary>
+  public Func<int, bool>? IsRideBroken;
   /// <summary>Guests currently in the park.</summary>
   public int Count => inPark.Count;
   /// <summary>Guests that have entered since the park loaded.</summary>
@@ -265,18 +267,20 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         if (best == null) continue;
         // The ride's tile may not be walkable, so standing next to it counts as arriving.
         var reachedTarget = target.X >= 0 && bestDistance <= 1;
-        if (reachedTarget) RideBoarded?.Invoke(guest.TargetRide);
+        // A broken ride serves nobody, so the guest gains nothing from reaching it.
+        var boarded = reachedTarget && !(IsRideBroken?.Invoke(guest.TargetRide) ?? false);
+        if (boarded) RideBoarded?.Invoke(guest.TargetRide);
         // A stall fills the guest up again (food and drink together).
-        var fed = reachedTarget && guest.TargetRide < park.Rides.Count &&
+        var fed = boarded && guest.TargetRide < park.Rides.Count &&
           park.Rides[guest.TargetRide].Kind == "stall";
-        var rode = reachedTarget && !fed;
+        var rode = boarded && !fed;
         inPark[i] = guest with {
           TileX = best.Value.X,
           TileY = best.Value.Y,
           Walked = guest.Walked + 1,
           Energy = Math.Max(0, guest.Energy - EnergyPerTile),
           TargetRide = reachedTarget ? PickRide(guest) : guest.TargetRide,
-          Satisfaction = reachedTarget
+          Satisfaction = boarded
             ? Math.Min(100, guest.Satisfaction + SatisfactionPerRide)
             : guest.Satisfaction,
           Hunger = fed ? 0 : guest.Hunger,
@@ -284,7 +288,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           Nausea = rode
             ? Math.Min(100, guest.Nausea + NauseaPerRide / (1 + guest.NauseaTolerance))
             : guest.Nausea,
-          RidesTaken = reachedTarget ? guest.RidesTaken + 1 : guest.RidesTaken
+          RidesTaken = boarded ? guest.RidesTaken + 1 : guest.RidesTaken
         };
       }
     }

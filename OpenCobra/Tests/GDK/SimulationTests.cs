@@ -220,6 +220,25 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_DoNotBoardBrokenRides() {
+    var park = new Park();
+    park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", TicketPrice: 100, Column: 6, Row: 0));
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    guests.IsRideBroken = _ => true;
+
+    clock.Update(TimeSpan.FromSeconds(600));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(rides.Riders, Is.Zero);
+    Assert.That(rides.Income, Is.Zero);
+    Assert.That(guests.Guests.All(g => g.RidesTaken == 0), Is.True);
+  }
+
+  [Test]
   public void Guests_PayTheEntranceFeeFromTheirWallet() {
     var park = NewPark(rides: 4);
     park.SetEntranceFee(150);
