@@ -261,6 +261,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var wallet = i < park.GuestWallets.Count ? park.GuestWallets[i] : StartingWallet;
         var energy = i < park.GuestEnergy.Count ? Math.Clamp(park.GuestEnergy[i] * 100.0, 0, 100) : 100;
         var happiness = i < park.GuestHappiness.Count ? Math.Clamp(park.GuestHappiness[i] * 100.0, 0, 100) : 100;
+        // An angry guest does not start out happy whatever the stored mood says.
+        if (i < park.GuestAngry.Count && park.GuestAngry[i]) happiness = Math.Min(happiness, 40);
         var nausea = i < park.GuestNausea.Count ? Math.Clamp(park.GuestNausea[i] * 100.0, 0, 100) : 0;
         // A guest who recently ate something bad feels sick.
         if (i < park.GuestBadFood.Count && park.GuestBadFood[i] > 0) nausea = Math.Max(nausea, 30);

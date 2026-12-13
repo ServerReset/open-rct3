@@ -64,6 +64,7 @@ public class ParkSaveTests {
     Assert.That(park.GuestNauseaTolerance.Count, Is.LessThanOrEqualTo(park.Guests));
     Assert.That(park.GuestInPark.Count, Is.LessThanOrEqualTo(park.Guests));
     Assert.That(park.GuestIsAvatar.Count, Is.EqualTo(park.GuestInPark.Count));
+    Assert.That(park.GuestAngry.Count, Is.EqualTo(park.GuestInPark.Count));
     Assert.That(park.GuestTileX.Count, Is.LessThanOrEqualTo(park.Guests));
     Assert.That(park.GuestTileY.Count, Is.EqualTo(park.GuestTileX.Count));
     // HappinessF is normalized (observed 0.0-1.0 on Money Pit), but this archive

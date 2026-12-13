@@ -109,6 +109,8 @@ public class Park {
   public List<bool> GuestInPark { get; } = [];
   /// <summary>Whether each guest is the player's avatar, in file order.</summary>
   public List<bool> GuestIsAvatar { get; } = [];
+  /// <summary>Whether each guest shows an angry face, in file order.</summary>
+  public List<bool> GuestAngry { get; } = [];
   /// <summary>Each guest's group id from the file, in file order (0 when alone).</summary>
   public List<ulong> GuestGroups { get; } = [];
   /// <summary>Each guest's time since bad food, in file order (0 when none).</summary>
