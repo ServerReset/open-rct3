@@ -183,6 +183,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     renderer.Initialize();
     IGame.IoC.RegisterInstance<IRenderer>(renderer);
 
+    // The EGL context is OpenGL ES: the built-in materials must compile ES shaders.
+    OpenCobra.GDK.Materials.Material.UseGlslEs = true;
+
     gameHost = new GameHost();
     gameHost.Start();
     global::Android.Util.Log.Info("OpenRCT3", "original Game started");
