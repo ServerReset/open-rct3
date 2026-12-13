@@ -72,6 +72,31 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsPackedFieldsAsFixedCapacityVectors() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    var parkObject = file.Archive.OfType("Park").First();
+
+    byte[] Buffer(string key) => (byte[])parkObject.Values[key]!;
+    // 12-byte header (sentinel -1, count 64, capacity 64) then 64 floats.
+    foreach (var key in new[] { "GuestsInPark", "ParkRating" }) {
+      var bytes = Buffer(key);
+      Assert.That(bytes, Has.Length.EqualTo(12 + 64 * 4), key);
+      Assert.That(BitConverter.ToInt32(bytes, 0), Is.EqualTo(-1), key);
+      Assert.That(BitConverter.ToInt32(bytes, 4), Is.EqualTo(64), key);
+      Assert.That(BitConverter.ToInt32(bytes, 8), Is.EqualTo(64), key);
+    }
+
+    // Slot 0 is the live value: the guest total matches the file's Guest objects,
+    // and the age groups add up to it.
+    float Slot(byte[] bytes, int index) => BitConverter.ToSingle(bytes, 12 + index * 4);
+    Assert.That(Slot(Buffer("GuestsInPark"), 0), Is.EqualTo(park.Guests));
+    Assert.That(Slot(Buffer("AdultsInPark"), 0) + Slot(Buffer("ChildrenInPark"), 0) +
+      Slot(Buffer("TeenagersInPark"), 0), Is.EqualTo(Slot(Buffer("GuestsInPark"), 0)));
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);
