@@ -54,6 +54,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private int selectedRide = -1;
   private FolderPicker? folderPicker;
   private GameHost? gameHost;
+  // Hosted ImGui window rectangles (min x/y, max x/y), used to tell taps on the
+  // UI from taps on the park. WantCaptureMouse is a frame behind at tap time.
+  private Vector4? editorRect;
+  private Vector4? paletteRect;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -204,8 +208,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       if (uiFrames++ % 120 == 0)
         global::Android.Util.Log.Info("OpenRCT3", $"imgui {lists} lists, {vertices} vertices");
     };
-    OpenRCT3.Scenario.Editor.LayoutChanged = (pos, size) =>
+    OpenRCT3.Scenario.Editor.LayoutChanged = (pos, size) => {
+      editorRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
       global::Android.Util.Log.Info("OpenRCT3", $"Scenario Editor at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    };
     OpenRCT3.Scenario.Editor.BeforeSave = () => {
       if (gameHost?.Game.World.Park is not { } park) return;
       if (parkEconomy != null) park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
@@ -215,8 +221,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
     gameHost = new GameHost();
     // The custom HUD's tools are not drawn while hosting; the palette exposes them.
-    TouchPalette.LayoutChanged = (pos, size) =>
+    TouchPalette.LayoutChanged = (pos, size) => {
+      paletteRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
       global::Android.Util.Log.Info("OpenRCT3", $"Tools palette at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    };
     var paletteRects = new Dictionary<string, string>();
     TouchPalette.ButtonRect = (label, min, max) => {
       var rect = $"{min.X},{min.Y},{max.X},{max.Y}";
@@ -961,6 +969,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     return false;
   }
 
+  // Whether a screen point lies over a hosted ImGui window or (in the custom
+  // path) over the HUD, whose captured state is current at tap time.
+  private bool OverUi(float x, float y) {
+    foreach (var rect in new[] { editorRect, paletteRect })
+      if (rect is { } r && x >= r.X && y >= r.Y && x <= r.Z && y <= r.W) return true;
+    return gameHost == null && gui != null && ImGui.GetIO().WantCaptureMouse;
+  }
+
   // The hosted original game exposes the same scene and world interfaces as the
   // custom path, so tools fall back to it when the custom ones are not running.
   private OpenCobra.GDK.Scene? ActiveScene => scene ?? gameHost?.Game.Scene;
@@ -1061,7 +1077,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           $"tap up at {e.GetX():F0},{e.GetY():F0}: moved={moved} pathTool={pathTool} " +
           $"capture={gui != null && ImGui.GetIO().WantCaptureMouse}");
         // A tap (not a drag) outside the HUD places with the active tool.
-        if (!moved && (gui == null || !ImGui.GetIO().WantCaptureMouse)) {
+        if (!moved && !OverUi(e.GetX(), e.GetY())) {
           if (pathTool) PlacePathAt(e.GetX(), e.GetY());
           else if (sceneryTool) PlaceSceneryAt(e.GetX(), e.GetY());
         }
