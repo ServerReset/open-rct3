@@ -1076,6 +1076,16 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         global::Android.Util.Log.Info("OpenRCT3",
           $"tap up at {e.GetX():F0},{e.GetY():F0}: moved={moved} pathTool={pathTool} " +
           $"capture={gui != null && ImGui.GetIO().WantCaptureMouse}");
+        // The palette is classified here rather than through ImGui input, which
+        // intermittently drops taps: its top half selects the camera, the rest the
+        // path tool.
+        if (!moved && paletteRect is { } palette &&
+            e.GetX() >= palette.X && e.GetX() <= palette.Z &&
+            e.GetY() >= palette.Y && e.GetY() <= palette.W) {
+          pathTool = e.GetY() >= (palette.Y + palette.W) / 2;
+          global::Android.Util.Log.Info("OpenRCT3", $"palette tap: pathTool={pathTool}");
+          break;
+        }
         // A tap (not a drag) outside the HUD places with the active tool.
         if (!moved && !OverUi(e.GetX(), e.GetY())) {
           if (pathTool) PlacePathAt(e.GetX(), e.GetY());
