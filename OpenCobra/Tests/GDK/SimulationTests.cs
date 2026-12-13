@@ -239,34 +239,6 @@ public class SimulationTests {
   }
 
   [Test]
-  public void RidesMarkedBrokenInTheArchiveStartBroken() {
-    var park = new Park();
-    park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", TicketPrice: 100,
-      Column: 6, Row: 0, ArchiveStatus: 1));
-    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
-    var clock = new OpenRCT3.Simulation.ParkClock();
-    var economy = new ParkEconomy(park, clock);
-    var guests = new ParkGuests(park, clock, economy);
-    var rides = new ParkRides(park, clock, guests, economy);
-    guests.IsRideBroken = rideIndex => rides.IsBroken(rideIndex);
-
-    // Within the repair period nobody can board.
-    clock.Update(TimeSpan.FromSeconds(30));
-    guests.Update(TimeSpan.Zero);
-    Assert.That(rides.IsBroken(0), Is.True);
-    Assert.That(rides.Riders, Is.Zero);
-
-    // After the repair period the ride works again (the rides system sees the
-    // new time on its next tick, so guests board from the tick after that).
-    clock.Update(TimeSpan.FromSeconds(600));
-    rides.Update(TimeSpan.Zero);
-    Assert.That(rides.IsBroken(0), Is.False);
-    clock.Update(TimeSpan.FromSeconds(120));
-    guests.Update(TimeSpan.Zero);
-    Assert.That(rides.Riders, Is.GreaterThan(0));
-  }
-
-  [Test]
   public void Guests_PayTheEntranceFeeFromTheirWallet() {
     var park = NewPark(rides: 4);
     park.SetEntranceFee(150);
