@@ -14,6 +14,18 @@ namespace OpenCobra.Tests.GDK;
 [TestFixture]
 public class CameraPickTests {
   [Test]
+  public void ZoomScalesTheEyeDistance() {
+    var camera = new Camera();
+    camera.Frame(new Vector3(90 * 2f, 90 * 2f, 0), 900f);
+
+    camera.Zoom(0.5f);
+    Assert.That(Vector3.Distance(camera.Eye, camera.Target), Is.EqualTo(450f).Within(0.1f));
+
+    camera.Zoom(1000f);
+    Assert.That(Vector3.Distance(camera.Eye, camera.Target), Is.LessThanOrEqualTo(8000f));
+  }
+
+  [Test]
   public void CentreRayHitsTerrainPlane() {
     var camera = new Camera();
     // Same framing as the Android head: park centre at 4 m per tile, distance 900.

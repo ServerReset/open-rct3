@@ -987,6 +987,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     return broken;
   }
 
+  // Distance between the first two touch pointers.
+  private static float PointerDistance(MotionEvent e) =>
+    Vector2.Distance(new Vector2(e.GetX(0), e.GetY(0)), new Vector2(e.GetX(1), e.GetY(1)));
+
   // Whether a screen point lies over a hosted ImGui window or (in the custom
   // path) over the HUD, whose captured state is current at tap time.
   private bool OverUi(float x, float y) {
@@ -1056,6 +1060,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private const float OrbitRadiansPerPixel = 0.005f;
   private const float TapSlopPixels = 20f;
   private bool dragging;
+  // Distance between two touch pointers while pinching, 0 when not pinching.
+  private float pinchDistance;
   private readonly AndroidInputAdapter inputAdapter = new();
   private bool pathTool;
   private bool sceneryTool;
@@ -1071,12 +1077,24 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // Keep the original input State model in step with the touch stream.
     inputAdapter.OnTouch(e);
     switch (e.ActionMasked) {
+      case MotionEventActions.PointerDown:
+        pinchDistance = e.PointerCount >= 2 ? PointerDistance(e) : 0;
+        break;
       case MotionEventActions.Down:
         dragging = true;
         moved = false;
+        pinchDistance = 0;
         downX = lastTouchX = e.GetX();
         downY = lastTouchY = e.GetY();
         gdkWindow?.Mouse.Touch(down: true, e.GetX(), e.GetY());
+        break;
+      case MotionEventActions.Move when dragging && e.PointerCount >= 2:
+        // Two fingers pinch the camera instead of orbiting it.
+        var spread = PointerDistance(e);
+        if (pinchDistance > 0 && spread > 0)
+          ActiveScene?.Camera.Zoom(pinchDistance / spread);
+        pinchDistance = spread;
+        moved = true;
         break;
       case MotionEventActions.Move when dragging:
         gdkWindow?.Mouse.Touch(down: true, e.GetX(), e.GetY());
@@ -1087,6 +1105,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           (e.GetY() - lastTouchY) * OrbitRadiansPerPixel);
         lastTouchX = e.GetX();
         lastTouchY = e.GetY();
+        break;
+      case MotionEventActions.PointerUp:
+        pinchDistance = e.PointerCount >= 2 ? PointerDistance(e) : 0;
         break;
       case MotionEventActions.Up:
         dragging = false;

@@ -89,6 +89,21 @@ public class Camera : Uniform<Matrix4x4> {
     Eye = Target + (direction * distance);
   }
 
+  /// <summary>Closest the eye may get to the target, in meters.</summary>
+  private const float MinDistance = 5f;
+  /// <summary>Farthest the eye may get from the target, in meters.</summary>
+  private const float MaxDistance = 8000f;
+
+  /// <summary>
+  /// Moves the eye toward (a factor below 1) or away from (above 1) the target, keeping the
+  /// viewing direction.
+  /// </summary>
+  /// <param name="factor">Scale applied to the eye-to-target distance.</param>
+  public void Zoom(float factor) {
+    distance = Math.Clamp(distance * factor, MinDistance, MaxDistance);
+    Eye = Target + (Vector3.Normalize(Eye - Target) * distance);
+  }
+
   /// <summary>
   /// Returns the world-space ray through a normalized device point.
   /// </summary>
