@@ -68,6 +68,9 @@ public class RideCars : OpenCobra.GDK.Game.System {
   /// <summary>Car speed along the track, in metres per second.</summary>
   public float Speed { get; set; } = 12f;
 
+  /// <summary>Raised for each car after it moves; hosts use it to update car models.</summary>
+  public event Action<RideCar>? CarMoved;
+
   /// <summary>The cars, one per ride that has a track.</summary>
   public IReadOnlyList<RideCar> Cars => cars;
   private readonly List<RideCar> cars = [];
@@ -122,7 +125,9 @@ public class RideCars : OpenCobra.GDK.Game.System {
       var ahead = circuit.PositionAt(distance + 1f);
       var delta = ahead - position;
       var heading = delta.X == 0 && delta.Y == 0 ? 0 : MathF.Atan2(delta.Y, delta.X);
-      cars.Add(new RideCar(rideId, position, heading));
+      var car = new RideCar(rideId, position, heading);
+      cars.Add(car);
+      CarMoved?.Invoke(car);
     }
   }
 }

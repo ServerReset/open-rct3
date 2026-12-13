@@ -49,6 +49,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkRides? parkRides;
   private OpenRCT3.Simulation.ParkRating? parkRating;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
+  private OpenRCT3.Simulation.RideCars? rideCars;
+  private readonly Dictionary<ulong, Model> carMarkers = [];
   private int selectedRide = -1;
   private FolderPicker? folderPicker;
   private GameHost? gameHost;
@@ -205,6 +207,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
+    AttachRideCarMarkers(gameHost.Game.Scene);
     gameHost.Start();
     global::Android.Util.Log.Info("OpenRCT3", "original Game started");
   }
@@ -342,14 +345,45 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock);
       target.AddSystem(parkRating);
       parkRating.Start();
+      rideCars = new OpenRCT3.Simulation.RideCars(target.Park);
+      target.AddSystem(rideCars);
+      rideCars.Start();
     }
   }
+
+  // One upright marker per ride car; the RideCars system moves it every tick.
+  private void AttachRideCarMarkers(Scene target) {
+    carMarkers.Clear();
+    if (rideCars == null) return;
+    var mesh = BuildMarkerMesh(new Vector4(1f, 0.6f, 0.1f, 1f));
+    var material = new AndroidFlat();
+    foreach (var car in rideCars.Cars) {
+      var marker = new Model(mesh) {
+        Material = material,
+        Transform = new Transform { Matrix = CarMatrix(car) }
+      };
+      target.Models.Add(marker);
+      carMarkers[car.RideId] = marker;
+    }
+    rideCars.CarMoved += car => {
+      if (carMarkers.TryGetValue(car.RideId, out var marker))
+        marker.Transform.Matrix = CarMatrix(car);
+    };
+  }
+
+  // Park positions are in tiles; the terrain mesh is built at TileSize per tile.
+  private static Matrix4x4 CarMatrix(OpenRCT3.Simulation.RideCar car) =>
+    Matrix4x4.CreateTranslation(
+      car.Position.X * OpenRCT3.Simulation.Park.TileSize,
+      car.Position.Y * OpenRCT3.Simulation.Park.TileSize,
+      car.Position.Z + 2f);
 
   // Replaces the test quad with the loaded terrain and frames the camera on it.
   private void AttachWorld(OpenRCT3.Simulation.World loaded) {
     if (gl == null || scene == null || loaded.Terrain == null) return;
     world = loaded;
     StartSimulation(loaded);
+    if (scene != null) AttachRideCarMarkers(scene);
     var terrain = loaded.Terrain;
     global::Android.Util.Log.Info("OpenRCT3",
       $"world loaded: terrain {terrain.Width}x{terrain.Height} park={loaded.Park != null} " +
