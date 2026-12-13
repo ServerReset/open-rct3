@@ -262,7 +262,7 @@ public class Game : IGame {
   /// <param name="interpolation">The interpolation fraction.</param>
   private void Tick(TimeSpan delta, double interpolation) {
     // TODO: Advance the simulation logic by a fixed time step
-    // TODO: Scheduler.Execute(delta);
+    Scheduler.Execute(World.Systems, delta);
   }
 
   [Conditional("DEBUG")]

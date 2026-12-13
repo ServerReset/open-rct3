@@ -192,6 +192,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     OpenCobra.GDK.Materials.Material.UseGlslEs = true;
 
     gameHost = new GameHost();
+    // The hosted Game's own loop drives the simulation: register the systems on
+    // its world before it starts.
+    StartSimulation(gameHost.Game.World);
     gameHost.Start();
     global::Android.Util.Log.Info("OpenRCT3", "original Game started");
   }
@@ -303,33 +306,40 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     }
   }
 
-  // Replaces the test quad with the loaded terrain and frames the camera on it.
-  private void AttachWorld(OpenRCT3.Simulation.World loaded) {
-    if (gl == null || scene == null || loaded.Terrain == null) return;
-    world = loaded;
+  // Creates the simulation systems for a loaded world and registers them on it,
+  // so whichever loop drives that world also advances the simulation.
+  private void StartSimulation(OpenRCT3.Simulation.World target) {
+    if (target.Terrain == null) return;
     // RCT3 saves minutes since midnight; the month/year mapping is not decoded yet.
-    var start = new DateTime(2004, 3, 1).AddMinutes(loaded.Park?.StartTimeMinutes ?? 0);
+    var start = new DateTime(2004, 3, 1).AddMinutes(target.Park?.StartTimeMinutes ?? 0);
     parkClock = new OpenRCT3.Simulation.ParkClock(start);
     // A staged clock_speed.txt fast-forwards the test head; normal speed is 1.
     var speedFile = System.IO.Path.Combine(rct3Install, "clock_speed.txt");
     if (File.Exists(speedFile) && double.TryParse(File.ReadAllText(speedFile).Trim(), out var clockSpeed))
       parkClock.Speed = clockSpeed;
-    loaded.AddSystem(parkClock);
+    target.AddSystem(parkClock);
     parkClock.Start();
-    if (loaded.Park != null) {
-      parkEconomy = new OpenRCT3.Simulation.ParkEconomy(loaded.Park, parkClock);
-      loaded.AddSystem(parkEconomy);
+    if (target.Park != null) {
+      parkEconomy = new OpenRCT3.Simulation.ParkEconomy(target.Park, parkClock);
+      target.AddSystem(parkEconomy);
       parkEconomy.Start();
-      parkGuests = new OpenRCT3.Simulation.ParkGuests(loaded.Park, parkClock, parkEconomy);
-      loaded.AddSystem(parkGuests);
+      parkGuests = new OpenRCT3.Simulation.ParkGuests(target.Park, parkClock, parkEconomy);
+      target.AddSystem(parkGuests);
       parkGuests.Start();
-      parkRides = new OpenRCT3.Simulation.ParkRides(loaded.Park, parkClock, parkGuests, parkEconomy);
-      loaded.AddSystem(parkRides);
+      parkRides = new OpenRCT3.Simulation.ParkRides(target.Park, parkClock, parkGuests, parkEconomy);
+      target.AddSystem(parkRides);
       parkRides.Start();
-      parkRating = new OpenRCT3.Simulation.ParkRating(loaded.Park, parkGuests, parkClock);
-      loaded.AddSystem(parkRating);
+      parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock);
+      target.AddSystem(parkRating);
       parkRating.Start();
     }
+  }
+
+  // Replaces the test quad with the loaded terrain and frames the camera on it.
+  private void AttachWorld(OpenRCT3.Simulation.World loaded) {
+    if (gl == null || scene == null || loaded.Terrain == null) return;
+    world = loaded;
+    StartSimulation(loaded);
     var terrain = loaded.Terrain;
     global::Android.Util.Log.Info("OpenRCT3",
       $"world loaded: terrain {terrain.Width}x{terrain.Height} park={loaded.Park != null} " +
