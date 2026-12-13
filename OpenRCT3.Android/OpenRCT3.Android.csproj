@@ -27,6 +27,7 @@
     <Compile Include="../OpenRCT3/Scenario/Editor.cs" Link="Scenario/Editor.cs" />
     <Compile Include="../OpenRCT3/Game.cs" Link="Game.cs" />
     <Compile Include="../OpenRCT3/Help/Wiki.cs" Link="Help/Wiki.cs" />
+    <Compile Include="../OpenRCT3/OpenGL/ContextAttribute.cs" Link="OpenGL/ContextAttribute.cs" />
     <Compile Include="../OpenRCT3/OpenGL/ColorExtensions.cs" Link="OpenGL/ColorExtensions.cs" />
     <Compile Include="../OpenRCT3/OpenGL/GLExtensions.cs" Link="OpenGL/GLExtensions.cs" />
   </ItemGroup>
