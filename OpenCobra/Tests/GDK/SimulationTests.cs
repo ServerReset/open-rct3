@@ -351,6 +351,30 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Rating_DropsWhenGuestsLeaveUnhappy() {
+    // No paths: guests cannot ride, so their satisfaction drains out.
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rating = new ParkRating(park, guests, clock);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    rating.Update(TimeSpan.Zero);
+    var baseline = rating.Target;
+
+    clock.Update(TimeSpan.FromSeconds(100));
+    guests.Update(TimeSpan.Zero);
+    // 160 more minutes: satisfaction hits zero while the longest stays are active.
+    clock.Update(TimeSpan.FromSeconds(160));
+    guests.Update(TimeSpan.Zero);
+    rating.Update(TimeSpan.Zero);
+
+    Assert.That(guests.UnhappyDepartures, Is.GreaterThan(0));
+    Assert.That(rating.Target, Is.LessThan(baseline));
+  }
+
+  [Test]
   public void Rating_DriftsTowardItsTarget() {
     var park = NewPark(rides: 6);
     var clock = new OpenRCT3.Simulation.ParkClock();
