@@ -340,6 +340,7 @@ public class SimulationTests {
     var eaters = guests.Guests.Where(g => g.RidesTaken > 0).ToList();
     Assert.That(eaters, Is.Not.Empty);
     Assert.That(eaters.All(g => g.Hunger == 0 && g.Thirst == 0), Is.True);
+    Assert.That(eaters.All(g => g.Consuming > 0), Is.True, "eaters should be consuming");
   }
 
   [Test]

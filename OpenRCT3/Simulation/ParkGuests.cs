@@ -31,12 +31,13 @@ namespace OpenRCT3.Simulation;
 /// <param name="FavouriteRide">Object id of the guest's favourite ride, or 0.</param>
 /// <param name="RidesTaken">Rides and stalls the guest has visited.</param>
 /// <param name="GroupId">The group (family, friends) the guest moves with, or 0.</param>
+/// <param name="Consuming">In-game minutes the guest is still eating or drinking.</param>
 /// <param name="NauseaTolerance">How well the guest handles rides; higher gets less sick.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
   double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
-  ulong GroupId = 0) {
+  ulong GroupId = 0, double Consuming = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -74,6 +75,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double NauseaPerRide = 5;
   /// <summary>Nausea recovered per in-game minute.</summary>
   public const double NauseaRecoveryPerMinute = 0.5;
+  /// <summary>In-game minutes a meal or drink keeps a guest sated.</summary>
+  public const double ConsumingMinutes = 10;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -243,6 +246,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       inPark[i] = guest with {
         Hunger = hunger,
         Thirst = thirst,
+        Consuming = Math.Max(0, guest.Consuming - minutes),
         Energy = Math.Min(100, guest.Energy + EnergyRecoveryPerMinute * minutes),
         Nausea = Math.Max(0, guest.Nausea - NauseaRecoveryPerMinute * minutes),
         Satisfaction = Math.Max(0, guest.Satisfaction - decay)
@@ -266,12 +270,14 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var nausea = i < park.GuestNausea.Count ? Math.Clamp(park.GuestNausea[i] * 100.0, 0, 100) : 0;
         // A guest who recently ate something bad feels sick.
         if (i < park.GuestBadFood.Count && park.GuestBadFood[i] > 0) nausea = Math.Max(nausea, 30);
+        // Guests the file has mid-meal keep eating for a while.
+        var consuming = i < park.GuestConsuming.Count && park.GuestConsuming[i] > 0 ? ConsumingMinutes : 0;
         var favourite = i < park.GuestFavouriteRides.Count ? park.GuestFavouriteRides[i] : 0;
         var tolerance = i < park.GuestNauseaTolerance.Count ? park.GuestNauseaTolerance[i] : 0;
         var guest = Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
           with {
             Wallet = wallet, Energy = energy, Satisfaction = happiness, Nausea = nausea,
-            FavouriteRide = favourite, NauseaTolerance = tolerance
+            FavouriteRide = favourite, NauseaTolerance = tolerance, Consuming = consuming
           };
         // Keep the stored position when it is a walkable path tile.
         var column = i < park.GuestTileX.Count ? park.GuestTileX[i] : -1;
@@ -343,6 +349,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
             : guest.Satisfaction,
           Hunger = fed ? 0 : guest.Hunger,
           Thirst = fed ? 0 : guest.Thirst,
+          Consuming = fed ? ConsumingMinutes : guest.Consuming,
           Nausea = rode
             ? Math.Min(100, guest.Nausea + NauseaPerRide / (1 + guest.NauseaTolerance))
             : guest.Nausea,
