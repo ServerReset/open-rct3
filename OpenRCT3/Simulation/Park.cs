@@ -25,6 +25,10 @@ namespace OpenRCT3.Simulation;
 /// </remarks>
 public class Park {
   /// <summary>
+  /// The archive this park was loaded from, kept so it can be saved again.
+  /// </summary>
+  private OpenCobra.OVL.Files.DatArchive? dat;
+  /// <summary>
   /// The size of a single grid square in meters.
   /// </summary>
   public const float TileSize = 4.0f;
@@ -109,6 +113,7 @@ public class Park {
   /// <param name="dat">The parsed park/scenario archive.</param>
   /// <param name="terrain">The terrain the park is laid out on.</param>
   public void LoadFrom(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {
+    this.dat = dat;
     if (dat.OfType("GUI2_DatDesc").FirstOrDefault() is { } desc) {
       ScenarioName = desc.Values.GetValueOrDefault("DatParkName") as string;
       StartYear = Convert.ToInt32(desc.Values.GetValueOrDefault("DatYear") ?? 0);
@@ -138,6 +143,20 @@ public class Park {
 
   // Ground paths, queues and raised path pieces, one sparse tile each.
   private static readonly string[] PathObjectTypes = ["PathTile", "PathGround", "PathQueue", "PathFlying"];
+
+  /// <summary>
+  /// Writes the park back to <paramref name="path"/> in DAT format.
+  /// </summary>
+  /// <remarks>
+  /// Re-encodes the archive the park was loaded from; changes made to the
+  /// in-memory park model are not yet mapped back into the archive.
+  /// </remarks>
+  /// <exception cref="InvalidOperationException">The park was not loaded from a DAT archive.</exception>
+  public void Save(string path) {
+    if (dat == null)
+      throw new InvalidOperationException("The park was not loaded from a DAT archive");
+    dat.Save(path);
+  }
 
   private void LoadPaths(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {
     foreach (var obj in dat.Objects) {

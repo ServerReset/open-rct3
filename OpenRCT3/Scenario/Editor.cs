@@ -7,15 +7,20 @@
 
 using Hexa.NET.ImGui;
 using OpenCobra.GDK.GUI;
+using OpenRCT3.Platforms;
+using OpenRCT3.Simulation;
+using System;
+using System.IO;
 using System.Numerics;
 
 namespace OpenRCT3.Scenario;
 
-public class Editor : IWindow {
+public class Editor(Park? park = null) : IWindow {
   // Wide enough to fit the "Choose Objectives & Challenges" button's label.
   private const float ButtonWidth = 235;
 
   private Vector2 lastPos = new(float.NaN, float.NaN);
+  private string? saveStatus;
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
@@ -40,12 +45,14 @@ public class Editor : IWindow {
     // Row of icon buttons
     if (ImGui.Button("Save")) {
       // TODO: Save scenario
+      saveStatus = TrySave();
     }
     ImGui.SameLine();
     if (ImGui.Button("Quit")) {
       open = false;
       // TODO: Quit the game
     }
+    if (saveStatus != null) ImGui.Text(saveStatus);
 
     ImGui.Separator();
 
@@ -62,5 +69,19 @@ public class Editor : IWindow {
 
     ImGui.End();
     if (open != Open) Open = open;
+  }
+
+  // Writes the park to a timestamped DAT in the install's saves folder; returns a status line.
+  private string TrySave() {
+    if (park == null) return "No park to save";
+    try {
+      var folder = Path.Combine(AppConfig.Instance.InstallPath ?? ".", "saves");
+      Directory.CreateDirectory(folder);
+      var path = Path.Combine(folder, $"save-{DateTime.Now:yyyyMMdd-HHmmss}.dat");
+      park.Save(path);
+      return $"Saved {Path.GetFileName(path)}";
+    } catch (Exception e) {
+      return $"Save failed: {e.Message}";
+    }
   }
 }

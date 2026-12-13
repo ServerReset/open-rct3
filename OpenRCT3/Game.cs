@@ -149,7 +149,7 @@ public class Game : IGame {
     logger.Trace("Framed camera on park");
 
     // Add the scenario editor window
-    Scene.Windows.Add(new Editor());
+    Scene.Windows.Add(new Editor(World.Park));
   }
 
   /// <summary>
