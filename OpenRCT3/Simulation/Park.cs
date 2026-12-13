@@ -168,11 +168,26 @@ public class Park {
     Loan = loan;
   }
 
+  /// <summary>
+  /// Updates the calendar position from the running clock so the next
+  /// <see cref="Save"/> persists it.
+  /// </summary>
+  public void UpdateTime(DateTime now) {
+    StartYear = now.Year;
+    StartMonth = now.Month - 1; // the park file stores months from 0
+    StartTimeMinutes = now.Hour * 60 + now.Minute;
+  }
+
   // Applies the mutable park state onto the archived objects before encoding.
   private void WriteBack() {
     if (dat?.OfType("Money").FirstOrDefault() is { } money) {
       money.Values["Cash"] = Cash;
       money.Values["Loan"] = Loan;
+    }
+    if (dat?.OfType("GUI2_DatDesc").FirstOrDefault() is { } desc) {
+      desc.Values["DatYear"] = StartYear;
+      desc.Values["DatMonth"] = StartMonth;
+      desc.Values["DatMinutesSinceMidnight"] = StartTimeMinutes;
     }
   }
 

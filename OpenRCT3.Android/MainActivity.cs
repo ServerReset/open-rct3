@@ -207,8 +207,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     OpenRCT3.Scenario.Editor.LayoutChanged = (pos, size) =>
       global::Android.Util.Log.Info("OpenRCT3", $"Scenario Editor at {pos.X},{pos.Y} size {size.X},{size.Y}");
     OpenRCT3.Scenario.Editor.BeforeSave = () => {
-      if (gameHost?.Game.World.Park is { } park && parkEconomy != null)
-        park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
+      if (gameHost?.Game.World.Park is not { } park) return;
+      if (parkEconomy != null) park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
+      if (parkClock != null) park.UpdateTime(parkClock.Now);
     };
 
     gameHost = new GameHost();
