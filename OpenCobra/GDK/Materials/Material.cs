@@ -113,6 +113,10 @@ void main() {
 
 public class Flat : Material {
   public Flat() {
+    if (UseGlslEs) {
+      Shaders = new(EsFlatVertex, EsFlatFragment);
+      return;
+    }
     // Core-profile GLSL matching SurfaceSettings' CoreProfileBit | ForwardCompatibleBit context: no
     // `attribute`/`varying`/`gl_FragColor`, all removed from core profile. Mixing #version 120
     // compatibility syntax with a forward-compatible core context is driver-dependent — some drivers
