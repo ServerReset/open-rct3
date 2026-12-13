@@ -21,6 +21,7 @@ public class Editor(Park? park = null) : IWindow {
 
   private Vector2 lastPos = new(float.NaN, float.NaN);
   private string? saveStatus;
+  private bool financesOpen;
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
@@ -66,6 +67,7 @@ public class Editor(Park? park = null) : IWindow {
     }
     if (ImGui.Button("Choose Finances", new Vector2(ButtonWidth, 0))) {
       // TODO: Open finances dialog
+      financesOpen = true;
     }
     if (ImGui.Button("Choose Objectives & Challenges", new Vector2(ButtonWidth, 0))) {
       // TODO: Open objectives dialog
@@ -73,6 +75,16 @@ public class Editor(Park? park = null) : IWindow {
 
     ImGui.End();
     if (open != Open) Open = open;
+
+    if (financesOpen) {
+      ImGui.Begin("Finances", ref financesOpen);
+      if (park != null) {
+        ImGui.Text($"Cash: {park.Cash:N0}    Loan: {park.Loan:N0}");
+        var fee = (int)park.EntranceFee;
+        if (ImGui.InputInt("Entrance fee", ref fee)) park.SetEntranceFee(Math.Max(0, fee));
+      } else ImGui.Text("No park loaded");
+      ImGui.End();
+    }
   }
 
   // Writes the park to a timestamped DAT in the install's saves folder; returns a status line.

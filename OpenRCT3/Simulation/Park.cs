@@ -230,6 +230,7 @@ public class Park {
     if (dat?.OfType("Money").FirstOrDefault() is { } money) {
       money.Values["Cash"] = Cash;
       money.Values["Loan"] = Loan;
+      money.Values["EntranceFee"] = EntranceFee;
     }
     if (dat?.OfType("GUI2_DatDesc").FirstOrDefault() is { } desc) {
       desc.Values["DatYear"] = StartYear;

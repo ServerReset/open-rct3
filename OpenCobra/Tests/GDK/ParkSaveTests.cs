@@ -120,6 +120,25 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackTheEntranceFee() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    park.SetEntranceFee(123);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      using (var saved = DatArchive.Load(path)) {
+        var money = saved.OfType("Money").First();
+        Assert.That(Convert.ToInt64(money.Values["EntranceFee"]), Is.EqualTo(123));
+      }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_WritesBackRideStates() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);
