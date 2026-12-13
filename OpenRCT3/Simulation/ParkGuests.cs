@@ -117,8 +117,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     var placed = park.Rides.Select((ride, index) => (ride, index))
       .Where(pair => pair.ride.Column >= 0 && pair.ride.Row >= 0).ToList();
     if (placed.Count == 0) return -1;
-    // Hungry guests head for a stall when one is placed.
-    if (guest.Hunger > 50) {
+    // Hungry or thirsty guests head for a stall when one is placed.
+    if (guest.Hunger > 50 || guest.Thirst > 50) {
       var stalls = placed.Where(pair => pair.ride.Kind == "stall").ToList();
       if (stalls.Count > 0) return stalls[(int)(NextRandom() % stalls.Count)].index;
     }
