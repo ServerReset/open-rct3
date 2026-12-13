@@ -251,6 +251,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     StartSimulation(gameHost.Game.World);
     AttachRideCarMarkers(gameHost.Game.Scene);
     AttachSceneryMarkers(gameHost.Game.Scene);
+    AttachRideMarkers(gameHost.Game.Scene);
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
@@ -449,6 +450,25 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             scenery.Height)
         }
       });
+  }
+
+  // Warm-red markers at each placed ride, standing in for its model in the hosted scene.
+  private void AttachRideMarkers(Scene target) {
+    if (gameHost?.Game.World.Park is not { } park) return;
+    var mesh = BuildMarkerMesh(new Vector4(1f, 0.25f, 0.2f, 1f));
+    var material = new AndroidFlat();
+    foreach (var ride in park.Rides.Where(ride => ride.Column >= 0)) {
+      var marker = new Model(mesh) {
+        Material = material,
+        Transform = new Transform {
+          Matrix = Matrix4x4.CreateTranslation(
+            ride.Column * OpenRCT3.Simulation.Park.TileSize,
+            ride.Row * OpenRCT3.Simulation.Park.TileSize,
+            ride.Height)
+        }
+      };
+      target.Models.Add(marker);
+    }
   }
 
   // Park positions are in tiles; the terrain mesh is built at TileSize per tile.
