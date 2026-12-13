@@ -89,6 +89,8 @@ public class Editor(Park? park = null) : IWindow {
         if (ImGui.InputInt("Opening (minutes)", ref opening)) park.SetOpeningHours(opening, park.ClosingTimeMinutes);
         var closing = park.ClosingTimeMinutes;
         if (ImGui.InputInt("Closing (minutes)", ref closing)) park.SetOpeningHours(park.OpeningTimeMinutes, closing);
+        var ideal = park.IdealGuests;
+        if (ImGui.InputInt("Ideal guests", ref ideal)) park.SetIdealGuests(ideal);
       } else ImGui.Text("No park loaded");
       ImGui.End();
     }

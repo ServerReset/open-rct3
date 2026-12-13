@@ -405,6 +405,26 @@ public class SimulationTests {
   }
 
   [Test]
+  public void ArrivalsSlowDownAboveTheIdealGuestCount() {
+    // Both runs are deterministic (fixed seed), so only the ideal count differs.
+    static long ArrivalsAfter(int idealGuests) {
+      var park = NewPark(rides: 4);
+      if (idealGuests > 0) park.SetIdealGuests(idealGuests);
+      var clock = new OpenRCT3.Simulation.ParkClock();
+      var economy = new ParkEconomy(park, clock);
+      var guests = new ParkGuests(park, clock, economy);
+      // 600 game minutes in small steps so the intake reacts to the population.
+      for (var i = 0; i < 30; i++) {
+        clock.Update(TimeSpan.FromSeconds(20));
+        guests.Update(TimeSpan.Zero);
+      }
+      return guests.Arrivals;
+    }
+
+    Assert.That(ArrivalsAfter(40), Is.LessThan(ArrivalsAfter(0)));
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.

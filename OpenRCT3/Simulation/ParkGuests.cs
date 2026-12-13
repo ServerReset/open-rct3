@@ -281,7 +281,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       if (park.GuestGroups.Count > 0) nextGroupId = Math.Max(nextGroupId, park.GuestGroups.Max() + 1);
     }
 
-    arrivalCredit += minutes * park.Rides.Count / MinutesPerArrivalPerRide;
+    // Arrivals slow down once the park has more guests than it is designed for.
+    var intake = park.IdealGuests > 0 && inPark.Count >= park.IdealGuests ? 0.25 : 1.0;
+    arrivalCredit += minutes * park.Rides.Count / MinutesPerArrivalPerRide * intake;
     while (arrivalCredit >= 1) {
       arrivalCredit -= 1;
       Arrive();

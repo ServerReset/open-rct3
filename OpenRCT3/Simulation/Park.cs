@@ -132,6 +132,8 @@ public class Park {
   public long EntranceFee { get; private set; }
   /// <summary>Sets the price each entering guest pays.</summary>
   public void SetEntranceFee(long fee) => EntranceFee = fee;
+  /// <summary>Sets the park's ideal guest count; arrivals slow above it.</summary>
+  public void SetIdealGuests(int ideal) => IdealGuests = Math.Max(0, ideal);
   /// <summary>Renames the park.</summary>
   public void SetName(string name) => ScenarioName = name;
   /// <summary>Sets the opening hours, in minutes since midnight.</summary>
@@ -141,6 +143,8 @@ public class Park {
   }
   /// <summary>Minutes since midnight the park opens and closes.</summary>
   public int OpeningTimeMinutes { get; private set; }
+  /// <summary>Guest count the park is designed for (0 means no limit).</summary>
+  public int IdealGuests { get; private set; }
   public int ClosingTimeMinutes { get; private set; }
   /// <summary>Calendar fields from the park file: year and month count from 1 and 0.</summary>
   public int StartYear { get; private set; }
@@ -164,6 +168,8 @@ public class Park {
     if (dat.OfType("Park").FirstOrDefault() is { } park) {
       ScenarioName ??= park.Values.GetValueOrDefault("ScenarioName") as string;
       OpeningTimeMinutes = Convert.ToInt32(park.Values.GetValueOrDefault("OpeningTimeMinutes") ?? 0);
+      if (park.Values.GetValueOrDefault("IdealGuests") is byte[] ideal && ideal.Length >= 16)
+        IdealGuests = Math.Max(0, (int)BitConverter.ToSingle(ideal, 12));
       ClosingTimeMinutes = Convert.ToInt32(park.Values.GetValueOrDefault("ClosingTimeMinutes") ?? 0);
     }
     if (dat.OfType("Money").FirstOrDefault() is { } money) {
@@ -250,6 +256,7 @@ public class Park {
     if (dat?.OfType("Park").FirstOrDefault() is { } park) {
       park.Values["OpeningTimeMinutes"] = OpeningTimeMinutes;
       park.Values["ClosingTimeMinutes"] = ClosingTimeMinutes;
+      SetPackedFloat(park.Values, "IdealGuests", IdealGuests);
       if (guestCount is int count) SetPackedFloat(park.Values, "GuestsInPark", count);
       if (liveRating is float rating) SetPackedFloat(park.Values, "ParkRating", rating);
     }
