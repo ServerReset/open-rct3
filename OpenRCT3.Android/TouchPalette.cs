@@ -18,6 +18,9 @@ public sealed class TouchPalette(Action<string> onTool) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
 
+  /// <summary>Raised for every button with its rectangle; hosts use it to aim touches.</summary>
+  public static Action<string, Vector2, Vector2>? ButtonRect;
+
   private Vector2 lastPos = new(float.NaN, float.NaN);
 
   public bool Open { get; private set; } = true;
@@ -49,6 +52,7 @@ public sealed class TouchPalette(Action<string> onTool) : IWindow {
         Tool = tool;
         onTool(tool);
       }
+      ButtonRect?.Invoke(tool, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
       if (selected) ImGui.PopStyleColor();
     }
 
