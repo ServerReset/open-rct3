@@ -22,8 +22,9 @@ namespace OpenRCT3.Simulation;
 /// <param name="CarsPerTrain">Cars in one train of the ride.</param>
 /// <param name="Trains">Number of trains the ride runs.</param>
 /// <param name="ArchiveStatus">
-/// The raw FixableStatus the archive stored. Not a broken flag: every ride of a working park
-/// was observed non-zero, so its meaning is still undecoded.
+/// The raw FixableStatus the archive stored. It does not encode the ride state: it is constant
+/// per ride type in the observed parks (2 for animated rides, 1 for tracked ones) and every ride
+/// of a working park is non-zero, so it is not written back.
 /// </param>
 public sealed record ParkRide(string Kind, string Name, string Type, int RunningCost = 0,
   int Column = -1, int Row = -1, float Height = 0, int TicketPrice = 0, string ModelSymbol = "",
