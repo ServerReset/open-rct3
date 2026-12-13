@@ -124,10 +124,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"GDK surface: valid={gdkSurface.IsValid} " +
         $"{gdkSurface.FrameBufferSize.Width}x{gdkSurface.FrameBufferSize.Height} " +
         $"aspect={gdkSurface.AspectRatio:F2} api={gdkSurface.Settings.API}");
+      // A fresh surface restarts the host, and the hosted game is the only loop while it runs.
+      gameHost?.Dispose();
+      gameHost = null;
       try {
         StartOriginalGame();
+        global::Android.Util.Log.Info("OpenRCT3", "hosting the original game (custom loop disabled)");
       } catch (Exception e) {
         global::Android.Util.Log.Error("OpenRCT3", "Original game failed, falling back to custom renderer: " + e);
+        global::Android.Util.Log.Error("OpenRCT3", e.ToString());
         gameHost = null;
         try {
           StartGdkRenderer();
@@ -594,6 +599,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
   // The EGL context is current on the UI thread, so the frame loop must also run there.
   private void StartFrameLoop() {
+    if (gameHost != null) {
+      global::Android.Util.Log.Warn("OpenRCT3", "custom loop not started: the original game is hosted");
+      return;
+    }
     loop = new Handler(Looper.MainLooper!);
     void Tick() {
       if (gl == null) return;
