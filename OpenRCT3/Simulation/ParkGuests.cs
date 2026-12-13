@@ -30,10 +30,11 @@ namespace OpenRCT3.Simulation;
 /// <param name="Nausea">How sick the guest feels, 0 (fine) to 100.</param>
 /// <param name="FavouriteRide">Object id of the guest's favourite ride, or 0.</param>
 /// <param name="RidesTaken">Rides and stalls the guest has visited.</param>
+/// <param name="NauseaTolerance">How well the guest handles rides; higher gets less sick.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
-  double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0) {
+  double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -216,8 +217,12 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var happiness = i < park.GuestHappiness.Count ? Math.Clamp(park.GuestHappiness[i] * 100.0, 0, 100) : 100;
         var nausea = i < park.GuestNausea.Count ? Math.Clamp(park.GuestNausea[i] * 100.0, 0, 100) : 0;
         var favourite = i < park.GuestFavouriteRides.Count ? park.GuestFavouriteRides[i] : 0;
+        var tolerance = i < park.GuestNauseaTolerance.Count ? park.GuestNauseaTolerance[i] : 0;
         inPark.Add(Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
-          with { Wallet = wallet, Energy = energy, Satisfaction = happiness, Nausea = nausea, FavouriteRide = favourite });
+          with {
+            Wallet = wallet, Energy = energy, Satisfaction = happiness, Nausea = nausea,
+            FavouriteRide = favourite, NauseaTolerance = tolerance
+          });
       }
     }
 
@@ -274,7 +279,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
             : guest.Satisfaction,
           Hunger = fed ? 0 : guest.Hunger,
           Thirst = fed ? 0 : guest.Thirst,
-          Nausea = rode ? Math.Min(100, guest.Nausea + NauseaPerRide) : guest.Nausea,
+          Nausea = rode
+            ? Math.Min(100, guest.Nausea + NauseaPerRide / (1 + guest.NauseaTolerance))
+            : guest.Nausea,
           RidesTaken = reachedTarget ? guest.RidesTaken + 1 : guest.RidesTaken
         };
       }

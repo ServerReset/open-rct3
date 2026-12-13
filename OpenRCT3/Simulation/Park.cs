@@ -99,6 +99,8 @@ public class Park {
   public List<float> GuestNausea { get; } = [];
   /// <summary>Each guest's favourite ride object id, in file order.</summary>
   public List<ulong> GuestFavouriteRides { get; } = [];
+  /// <summary>Each guest's nausea tolerance, in file order.</summary>
+  public List<int> GuestNauseaTolerance { get; } = [];
 
   /// <summary>The scenario's display name, when loaded from a park file.</summary>
   public string? ScenarioName { get; private set; }
