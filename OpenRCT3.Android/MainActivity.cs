@@ -17,9 +17,11 @@ using OpenCobra.GDK.GUI;
 using Hexa.NET.ImGui;
 using OpenCobra.GDK.Materials;
 using OpenCobra.GDK.Meshes;
+using OpenCobra.GDK.Platform;
 using OpenCobra.GDK.Rendering;
 using OpenCobra.OVL;
 using OpenCobra.OVL.Files;
+using Silk.NET.Core.Contexts;
 using Silk.NET.OpenGL;
 using GdkTexture = OpenCobra.GDK.Materials.Texture;
 using Mesh = OpenCobra.GDK.Meshes.Mesh;
@@ -49,6 +51,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private int selectedRide = -1;
   private FolderPicker? folderPicker;
+  private GameHost? gameHost;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -122,20 +125,67 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"{gdkSurface.FrameBufferSize.Width}x{gdkSurface.FrameBufferSize.Height} " +
         $"aspect={gdkSurface.AspectRatio:F2} api={gdkSurface.Settings.API}");
       try {
-        StartGdkRenderer();
+        StartOriginalGame();
       } catch (Exception e) {
-        global::Android.Util.Log.Error("OpenRCT3", "GDK renderer setup failed, using gradient: " + e);
-        renderer?.Dispose();
-        renderer = null;
-        scene?.Dispose();
-        scene = null;
-        gl.InitQuad();
+        global::Android.Util.Log.Error("OpenRCT3", "Original game failed, falling back to custom renderer: " + e);
+        gameHost = null;
+        try {
+          StartGdkRenderer();
+          StartFrameLoop();
+        } catch (Exception inner) {
+          global::Android.Util.Log.Error("OpenRCT3", "GDK renderer setup failed, using gradient: " + inner);
+          renderer?.Dispose();
+          renderer = null;
+          scene?.Dispose();
+          scene = null;
+          gl.InitQuad();
+          StartFrameLoop();
+        }
       }
-      StartFrameLoop();
     } catch (Exception e) {
       overlay!.Text += $"\nGL failed: {e.Message}";
       global::Android.Util.Log.Error("OpenRCT3", "GL failed: " + e);
     }
+  }
+
+  // Hosts the original OpenRCT3.Game: register the platform services the game
+  // resolves, then run its loop on its own thread.
+  private void StartOriginalGame() {
+    if (gl == null || gdkWindow == null || gdkSurface == null)
+      throw new InvalidOperationException("No graphics surface");
+
+    // GDK is thread-affine to this thread; the game loop runs elsewhere.
+    SynchronizationContext.SetSynchronizationContext(
+      new AndroidSynchronizationContext(new Handler(Looper.MainLooper!)));
+
+    IGame.IoC.RegisterInstance(gl.GL, IfAlreadyRegistered.Replace);
+    IGame.IoC.RegisterInstance<OpenCobra.GDK.Platform.IWindow>(gdkWindow, IfAlreadyRegistered.Replace);
+    IGame.IoC.RegisterInstance<IGraphicsSurface>(gdkSurface, IfAlreadyRegistered.Replace);
+    var glContext = new AndroidGLContext(gl);
+    IGame.IoC.RegisterInstance<IGLContext>(glContext, IfAlreadyRegistered.Replace);
+    var input = gdkWindow.CreateInput(gdkWindow);
+    IGame.IoC.RegisterInstance(input, IfAlreadyRegistered.Replace);
+    gui = new Controller(input);
+    IGame.IoC.RegisterInstance(gui, IfAlreadyRegistered.Replace);
+
+    // The game needs an RCT3 install path; the staged archive tree is one.
+    var install = System.IO.Path.Combine(FilesDir!.AbsolutePath, "rct3");
+    var external = System.IO.Path.Combine(GetExternalFilesDir(null)?.AbsolutePath ?? install, "rct3");
+    if (!Directory.Exists(System.IO.Path.Combine(install, "terrain")) &&
+        Directory.Exists(System.IO.Path.Combine(external, "terrain")))
+      install = external;
+    rct3Install = install;
+    OpenRCT3.Platforms.AppConfig.Initialize(new() { InstallPath = install });
+
+    // The game resolves its renderer from IoC; the EGL-backed one swaps frames
+    // at the end of each render through the GL context.
+    renderer = new Renderer(gl.GL, glContext) { FramebufferSize = new(gl.Width, gl.Height) };
+    renderer.Initialize();
+    IGame.IoC.RegisterInstance<IRenderer>(renderer);
+
+    gameHost = new GameHost();
+    gameHost.Start();
+    global::Android.Util.Log.Info("OpenRCT3", "original Game started");
   }
 
   // Builds a GDK scene holding one textured quad whose albedo comes from a decoded
@@ -146,6 +196,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     IGame.IoC.RegisterInstance<OpenCobra.GDK.Platform.IWindow>(gdkWindow!, IfAlreadyRegistered.Replace);
 
     // Dispose any renderer left over from a previous surface in this process.
+    gameHost?.Dispose();
+    gameHost = null;
     renderer?.Dispose();
     renderer = null;
     scene?.Dispose();
@@ -921,6 +973,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   public void SurfaceDestroyed(ISurfaceHolder holder) {
     loop?.RemoveCallbacksAndMessages(null);
     loop = null;
+    gameHost?.Dispose();
+    gameHost = null;
     renderer?.Dispose();
     renderer = null;
     gui?.Dispose();
