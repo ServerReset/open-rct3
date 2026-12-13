@@ -230,7 +230,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       if (gameHost == null) return;
       global::Android.Util.Log.Info("OpenRCT3",
         $"sim: clock={parkClock?.Now:HH:mm} guests={parkGuests?.Count ?? 0} " +
-        $"unhappy={parkGuests?.UnhappyDepartures ?? 0} cash={parkEconomy?.Cash ?? 0}");
+        $"unhappy={parkGuests?.UnhappyDepartures ?? 0} riders={parkRides?.Riders ?? 0} " +
+        $"cash={parkEconomy?.Cash ?? 0}");
       summary.PostDelayed(LogSummary, 30000);
     }
     summary.PostDelayed(LogSummary, 30000);

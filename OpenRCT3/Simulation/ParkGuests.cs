@@ -185,7 +185,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           best = next;
         }
         if (best == null) continue;
-        var reachedTarget = target.X >= 0 && bestDistance == 0;
+        // The ride's tile may not be walkable, so standing next to it counts as arriving.
+        var reachedTarget = target.X >= 0 && bestDistance <= 1;
         if (reachedTarget) RideBoarded?.Invoke(guest.TargetRide);
         inPark[i] = guest with {
           TileX = best.Value.X,
