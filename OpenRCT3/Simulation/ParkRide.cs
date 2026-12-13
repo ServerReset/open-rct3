@@ -22,9 +22,9 @@ namespace OpenRCT3.Simulation;
 /// <param name="CarsPerTrain">Cars in one train of the ride.</param>
 /// <param name="Trains">Number of trains the ride runs.</param>
 /// <param name="ArchiveStatus">
-/// The raw FixableStatus the archive stored. It does not encode the ride state: it is constant
-/// per ride type in the observed parks (2 for animated rides, 1 for tracked ones) and every ride
-/// of a working park is non-zero, so it is not written back.
+/// The raw FixableStatus the archive stored. It does not encode the ride state: one park stores
+/// 0 for every ride (tracked or animated, down or operating) while another stores 2/1 by ride
+/// type, so it is not written back.
 /// </param>
 /// <param name="ArchiveState">
 /// The ride's stored State: 0 for operating, 2 for down (the down rides of the observed save
