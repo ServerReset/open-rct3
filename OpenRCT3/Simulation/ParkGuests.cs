@@ -22,8 +22,9 @@ namespace OpenRCT3.Simulation;
 /// <param name="TileY">Path tile row the guest is on, or -1.</param>
 /// <param name="Walked">Path tiles the guest has walked.</param>
 /// <param name="TargetRide">Index into Park.Rides the guest is heading for, or -1.</param>
+/// <param name="Satisfaction">How happy the guest is; at 0 the guest leaves immediately (100 is fully satisfied).</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
-  int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1) {
+  int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -43,6 +44,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double MinutesPerArrivalPerRide = 30;
   /// <summary>In-game minutes a guest takes to walk from one path tile to the next.</summary>
   public const double MinutesPerTile = 2;
+  /// <summary>Satisfaction lost per in-game minute in the park (fully drained over a four-hour visit).</summary>
+  public const double SatisfactionDecayPerMinute = 100.0 / 240;
+  /// <summary>Satisfaction gained by reaching a ride.</summary>
+  public const double SatisfactionPerRide = 40;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -63,6 +68,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public long Arrivals { get; private set; }
   /// <summary>Guests that have left since the park loaded.</summary>
   public long Departures { get; private set; }
+  /// <summary>Guests who left before their stay ended because they were unhappy.</summary>
+  public long UnhappyDepartures { get; private set; }
   /// <summary>Entrance fees collected since the park loaded.</summary>
   public long EntranceIncome { get; private set; }
   /// <summary>Money the guests in the park have spent since the park loaded.</summary>
@@ -127,6 +134,12 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     if (minutes <= 0) return;
     gameMinutes += minutes;
 
+    // Satisfaction decays with time; reaching rides replenishes it.
+    for (var i = 0; i < inPark.Count; i++)
+      inPark[i] = inPark[i] with {
+        Satisfaction = Math.Max(0, inPark[i].Satisfaction - SatisfactionDecayPerMinute * minutes)
+      };
+
     if (!seeded) {
       seeded = true;
       // Spread the guests the park file starts with across the stay window.
@@ -174,15 +187,22 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           TileX = best.Value.X,
           TileY = best.Value.Y,
           Walked = guest.Walked + 1,
-          TargetRide = reachedTarget ? PickRide() : guest.TargetRide
+          TargetRide = reachedTarget ? PickRide() : guest.TargetRide,
+          Satisfaction = reachedTarget
+            ? Math.Min(100, guest.Satisfaction + SatisfactionPerRide)
+            : guest.Satisfaction
         };
       }
     }
 
     for (var i = inPark.Count - 1; i >= 0; i--) {
-      if (inPark[i].LeavesAt > gameMinutes) continue;
+      var guest = inPark[i];
+      // Unhappy guests give up early; everyone else leaves when the stay ends.
+      var unhappy = guest.Satisfaction <= 0;
+      if (guest.LeavesAt > gameMinutes && !unhappy) continue;
       inPark.RemoveAt(i);
       Departures++;
+      if (unhappy && guest.LeavesAt > gameMinutes) UnhappyDepartures++;
     }
   }
 }
