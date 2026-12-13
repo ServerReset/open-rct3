@@ -250,6 +250,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
     AttachRideCarMarkers(gameHost.Game.Scene);
+    AttachSceneryMarkers(gameHost.Game.Scene);
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
@@ -431,6 +432,23 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       if (carMarkers.TryGetValue(car.RideId, out var marker))
         marker.Transform.Matrix = CarMatrix(car);
     };
+  }
+
+  // Upright markers at the park's scenery positions, so the hosted park reads as populated.
+  private void AttachSceneryMarkers(Scene target) {
+    if (gameHost?.Game.World.Park is not { } park) return;
+    var mesh = BuildMarkerMesh(new Vector4(0.9f, 0.9f, 0.9f, 1f));
+    var material = new AndroidFlat();
+    foreach (var scenery in park.Scenery.Take(MaxMarkers))
+      target.Models.Add(new Model(mesh) {
+        Material = material,
+        Transform = new Transform {
+          Matrix = Matrix4x4.CreateTranslation(
+            scenery.Column * OpenRCT3.Simulation.Park.TileSize,
+            scenery.Row * OpenRCT3.Simulation.Park.TileSize,
+            scenery.Height)
+        }
+      });
   }
 
   // Park positions are in tiles; the terrain mesh is built at TileSize per tile.
