@@ -94,6 +94,29 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackRideStates() {
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
+    var park = new Park();
+    park.LoadFrom(file.Archive, terrain);
+    Assert.That(park.Rides, Is.Not.Empty);
+    var states = new int[park.Rides.Count];
+    states[0] = 2;
+    park.UpdateRideStates(states);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      using (var saved = DatArchive.Load(path)) {
+        var ride = saved.Objects.First(o => o.TypeName.EndsWith("RideInstance"));
+        Assert.That(Convert.ToInt32(ride.Values["State"]), Is.EqualTo(2));
+      }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_KeepsTheArchiveValuesUntilTheyAreUpdated() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);

@@ -42,6 +42,9 @@ public class ParkRides : OpenCobra.GDK.Game.System {
     rideIncome = new long[park.Rides.Count];
     brokenUntil = new double[park.Rides.Count];
     rideBreakdowns = new long[park.Rides.Count];
+    // Rides the archive stored as down start out broken for one repair period.
+    for (var i = 0; i < park.Rides.Count; i++)
+      if (park.Rides[i].ArchiveState != 0) brokenUntil[i] = RepairMinutes;
     // Guests board rides when they reach them; that is what fills the rides.
     guests.RideBoarded += OnBoarded;
   }

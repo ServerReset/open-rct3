@@ -217,6 +217,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       if (parkEconomy != null) park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
       if (parkClock != null) park.UpdateTime(parkClock.Now);
       park.UpdateGuests(parkGuests?.Count ?? 0, parkRating?.Rating ?? 0);
+      if (parkRides != null) {
+        var states = new int[park.Rides.Count];
+        for (var i = 0; i < states.Length; i++) states[i] = parkRides.IsBroken(i) ? 2 : 0;
+        park.UpdateRideStates(states);
+      }
     };
 
     gameHost = new GameHost();

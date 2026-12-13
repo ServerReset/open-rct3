@@ -26,6 +26,11 @@ namespace OpenRCT3.Simulation;
 /// per ride type in the observed parks (2 for animated rides, 1 for tracked ones) and every ride
 /// of a working park is non-zero, so it is not written back.
 /// </param>
+/// <param name="ArchiveState">
+/// The ride's stored State: 0 for operating, 2 for down (the down rides of the observed save
+/// also report 48-96% downtime).
+/// </param>
 public sealed record ParkRide(string Kind, string Name, string Type, int RunningCost = 0,
   int Column = -1, int Row = -1, float Height = 0, int TicketPrice = 0, string ModelSymbol = "",
-  ulong ObjectId = 0, int CarsPerTrain = 3, int Trains = 1, int ArchiveStatus = 0);
+  ulong ObjectId = 0, int CarsPerTrain = 3, int Trains = 1, int ArchiveStatus = 0,
+  int ArchiveState = 0);

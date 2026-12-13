@@ -32,6 +32,10 @@ public class Park {
   private int? guestCount;
   /// <summary>Live park rating to write back on save, or null to keep the archive's.</summary>
   private float? liveRating;
+  /// <summary>Ride instance objects in Park.Rides order, for write-back.</summary>
+  private readonly List<OpenCobra.OVL.Files.DatObject> rideObjects = [];
+  /// <summary>Live ride states to write back on save, or null to keep the archive's.</summary>
+  private int[]? rideStates;
   /// <summary>
   /// The size of a single grid square in meters.
   /// </summary>
@@ -202,6 +206,12 @@ public class Park {
   }
 
   /// <summary>
+  /// Records the live ride states (0 operating, 2 down, indexed like <see cref="Rides"/>)
+  /// so the next <see cref="Save"/> persists them.
+  /// </summary>
+  public void UpdateRideStates(int[] states) => rideStates = states;
+
+  /// <summary>
   /// Updates the calendar position from the running clock so the next
   /// <see cref="Save"/> persists it.
   /// </summary>
@@ -226,6 +236,9 @@ public class Park {
       if (guestCount is int count) SetPackedFloat(park.Values, "GuestsInPark", count);
       if (liveRating is float rating) SetPackedFloat(park.Values, "ParkRating", rating);
     }
+    if (rideStates != null)
+      for (var i = 0; i < Math.Min(rideStates.Length, rideObjects.Count); i++)
+        rideObjects[i].Values["State"] = rideStates[i];
   }
 
   // Packed Park fields are fixed-capacity float vectors: a 12-byte header
@@ -376,7 +389,9 @@ public class Park {
         obj.Id,
         Convert.ToInt32(obj.Values.GetValueOrDefault("NCarsPerTrain") ?? 3),
         Convert.ToInt32(obj.Values.GetValueOrDefault("NTrains") ?? 1),
-        Convert.ToInt32(obj.Values.GetValueOrDefault("FixableStatus") ?? 0)));
+        Convert.ToInt32(obj.Values.GetValueOrDefault("FixableStatus") ?? 0),
+        Convert.ToInt32(obj.Values.GetValueOrDefault("State") ?? 0)));
+      rideObjects.Add(obj);
     }
   }
 
