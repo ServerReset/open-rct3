@@ -16,17 +16,30 @@ namespace OpenCobra.Tests.GDK;
 [TestFixture]
 public class ParkSaveTests {
   // The Fun Valley park starts with an 80-byte preamble before the DAT schema.
-  private static DatArchive LoadFunValley() {
+  // Windows cannot delete a file while it is open, so the archive and its
+  // backing temp file are released together.
+  private sealed class ParkFile : IDisposable {
+    public DatArchive Archive { get; }
+    private readonly string path;
+
+    public ParkFile(string path) {
+      this.path = path;
+      Archive = DatArchive.Load(path);
+    }
+
+    public void Dispose() {
+      Archive.Dispose();
+      File.Delete(path);
+    }
+  }
+
+  private static ParkFile LoadFunValley() {
     var assembly = typeof(ParkSaveTests).Assembly;
     var resource = assembly.GetManifestResourceNames()
       .First(name => name.EndsWith("Fun Valley Amusment park.dat"));
     var path = Path.GetTempFileName();
     using (var file = File.Create(path)) assembly.GetManifestResourceStream(resource)!.CopyTo(file);
-    try {
-      return DatArchive.Load(path);
-    } finally {
-      File.Delete(path);
-    }
+    return new ParkFile(path);
   }
 
   // Packed Park fields: 12-byte header then 64 floats; slot 0 is the live value.
@@ -35,16 +48,17 @@ public class ParkSaveTests {
 
   [Test]
   public void Load_ReadsGuestWallets() {
-    using var dat = LoadFunValley();
+    using var file = LoadFunValley();
     var park = new Park();
-    park.LoadFrom(dat, Terrain.FromDat(dat));
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
 
     Assert.That(park.GuestWallets, Is.Not.Empty);
     Assert.That(park.GuestWallets.Count, Is.LessThanOrEqualTo(park.Guests));
+    Assert.That(park.GuestEnergy.Count, Is.LessThanOrEqualTo(park.Guests));
     // Energy is optional per guest (some archives lack CurrentHealth), and the
     // stored scale is not pinned down yet: only finiteness is required, and
     // ParkGuests clamps the value when seeding energy.
-    Assert.That(park.GuestEnergy.Count, Is.LessThanOrEqualTo(park.Guests));
+    Assert.That(park.GuestEnergy.Where(v => !float.IsFinite(v)), Is.Empty);
     Assert.That(park.GuestFavouriteRides.Count, Is.LessThanOrEqualTo(park.Guests));
     Assert.That(park.GuestNauseaTolerance.Count, Is.LessThanOrEqualTo(park.Guests));
     // HappinessF is normalized (observed 0.0-1.0 on Money Pit), but this archive
@@ -52,25 +66,25 @@ public class ParkSaveTests {
     // ParkGuests clamps the value when seeding satisfaction.
     Assert.That(park.GuestHappiness.Where(v => !float.IsFinite(v)), Is.Empty);
     Assert.That(park.GuestNausea.Where(v => !float.IsFinite(v)), Is.Empty);
-    Assert.That(park.GuestEnergy.Where(v => !float.IsFinite(v)), Is.Empty);
   }
 
   [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
-    using var dat = LoadFunValley();
-    var terrain = Terrain.FromDat(dat);
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
     var park = new Park();
-    park.LoadFrom(dat, terrain);
+    park.LoadFrom(file.Archive, terrain);
 
     park.UpdateGuests(1234, 777f);
 
     var path = Path.GetTempFileName();
     try {
       park.Save(path);
-      using var saved = DatArchive.Load(path);
-      var parkObject = saved.OfType("Park").First();
-      Assert.That(Slot0(parkObject, "GuestsInPark"), Is.EqualTo(1234f));
-      Assert.That(Slot0(parkObject, "ParkRating"), Is.EqualTo(777f));
+      using (var saved = DatArchive.Load(path)) {
+        var parkObject = saved.OfType("Park").First();
+        Assert.That(Slot0(parkObject, "GuestsInPark"), Is.EqualTo(1234f));
+        Assert.That(Slot0(parkObject, "ParkRating"), Is.EqualTo(777f));
+      }
     } finally {
       File.Delete(path);
     }
@@ -78,17 +92,17 @@ public class ParkSaveTests {
 
   [Test]
   public void Save_KeepsTheArchiveValuesUntilTheyAreUpdated() {
-    using var dat = LoadFunValley();
-    var terrain = Terrain.FromDat(dat);
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
     var park = new Park();
-    park.LoadFrom(dat, terrain);
-    var originalGuests = Slot0(dat.OfType("Park").First(), "GuestsInPark");
+    park.LoadFrom(file.Archive, terrain);
+    var originalGuests = Slot0(file.Archive.OfType("Park").First(), "GuestsInPark");
 
     var path = Path.GetTempFileName();
     try {
       park.Save(path);
-      using var saved = DatArchive.Load(path);
-      Assert.That(Slot0(saved.OfType("Park").First(), "GuestsInPark"), Is.EqualTo(originalGuests));
+      using (var saved = DatArchive.Load(path))
+        Assert.That(Slot0(saved.OfType("Park").First(), "GuestsInPark"), Is.EqualTo(originalGuests));
     } finally {
       File.Delete(path);
     }
