@@ -67,6 +67,9 @@ public sealed class DatObject(string typeName, ulong id) {
 /// </remarks>
 public sealed class DatArchive : IDisposable {
   private const uint StringUtf16Marker = 0xEFEFEFEF;
+  // Magic and length of the optional archive preamble some DAT variants start with.
+  private const uint PreambleMagic = 0xF11EDA2A;
+  private const int PreambleLength = 80;
   private readonly BinaryReader reader;
 
   public List<DatType> Types { get; } = [];
@@ -121,6 +124,14 @@ public sealed class DatArchive : IDisposable {
 
   private void Parse() {
     var typeCount = ReadU32();
+    if (typeCount == 0) {
+      // Some archives start with an 80-byte preamble (magic 0xF11EDA2A at offset 8)
+      // before the usual schema.
+      Position = 8;
+      if (ReadU32() != PreambleMagic) throw new InvalidDataException("Not a DAT archive");
+      Position = PreambleLength;
+      typeCount = ReadU32();
+    }
     if (typeCount == 0 || typeCount >= 400)
       throw new InvalidDataException($"Not a DAT archive: {typeCount} types");
 

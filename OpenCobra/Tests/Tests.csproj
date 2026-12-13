@@ -78,5 +78,6 @@
   <ItemGroup>
     <None Remove="Fixtures\OVL\**\*.ovl" />
     <EmbeddedResource Include="Fixtures\OVL\**\*.ovl" />
+    <EmbeddedResource Include="Fixtures\Parks\**\*.dat" />
   </ItemGroup>
 </Project>

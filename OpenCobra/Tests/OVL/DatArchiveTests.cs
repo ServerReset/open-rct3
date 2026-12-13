@@ -110,6 +110,25 @@ public class DatArchiveTests {
   }
 
   [Test]
+  public void Load_ReadsArchivesWithAPreamble() {
+    // The Fun Valley park starts with an 80-byte preamble before the schema.
+    var assembly = typeof(DatArchiveTests).Assembly;
+    var resource = assembly.GetManifestResourceNames()
+      .First(name => name.EndsWith("Fun Valley Amusment park.dat"));
+    using var stream = assembly.GetManifestResourceStream(resource)!;
+    var path = Path.GetTempFileName();
+    using (var file = File.Create(path)) stream.CopyTo(file);
+    try {
+      using var dat = DatArchive.Load(path);
+      Assert.That(dat.Types, Is.Not.Empty);
+      Assert.That(dat.Types.Select(t => t.Name), Does.Contain("GUI2_DatDesc"));
+      Assert.That(dat.Objects, Is.Not.Empty);
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Load_RejectsNonArchive() {
     var data = new byte[16];
     var path = Path.GetTempFileName();
