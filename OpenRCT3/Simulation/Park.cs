@@ -103,6 +103,10 @@ public class Park {
   public List<int> GuestNauseaTolerance { get; } = [];
   /// <summary>Whether each guest is physically in the park, in file order.</summary>
   public List<bool> GuestInPark { get; } = [];
+  /// <summary>Each guest's tile column from the file, in file order (-1 when unknown).</summary>
+  public List<int> GuestTileX { get; } = [];
+  /// <summary>Each guest's tile row from the file, in file order (-1 when unknown).</summary>
+  public List<int> GuestTileY { get; } = [];
 
   /// <summary>The scenario's display name, when loaded from a park file.</summary>
   public string? ScenarioName { get; private set; }

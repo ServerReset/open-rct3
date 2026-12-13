@@ -222,11 +222,16 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var nausea = i < park.GuestNausea.Count ? Math.Clamp(park.GuestNausea[i] * 100.0, 0, 100) : 0;
         var favourite = i < park.GuestFavouriteRides.Count ? park.GuestFavouriteRides[i] : 0;
         var tolerance = i < park.GuestNauseaTolerance.Count ? park.GuestNauseaTolerance[i] : 0;
-        inPark.Add(Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
+        var guest = Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
           with {
             Wallet = wallet, Energy = energy, Satisfaction = happiness, Nausea = nausea,
             FavouriteRide = favourite, NauseaTolerance = tolerance
-          });
+          };
+        // Keep the stored position when it is a walkable path tile.
+        var column = i < park.GuestTileX.Count ? park.GuestTileX[i] : -1;
+        var row = i < park.GuestTileY.Count ? park.GuestTileY[i] : -1;
+        if (park.Paths.ContainsKey((column, row))) guest = guest with { TileX = column, TileY = row };
+        inPark.Add(guest);
       }
     }
 
