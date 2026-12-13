@@ -13,7 +13,7 @@ namespace OpenCobra.Tests.OVL;
 [TestFixture]
 public class DatArchiveTests {
   // Builds a minimal archive: one type "Test" with an int32 "A" and a string "B", one object.
-  private static byte[] Fixture(bool utf16String = false) {
+  private static byte[] Fixture(bool utf16String = false, string text = "hi") {
     var bytes = new List<byte>();
     void U16(int value) => bytes.AddRange(BitConverter.GetBytes((ushort)value));
     void U32(uint value) => bytes.AddRange(BitConverter.GetBytes(value));
@@ -32,11 +32,11 @@ public class DatArchiveTests {
     bytes.AddRange(BitConverter.GetBytes(42UL));
     bytes.AddRange(BitConverter.GetBytes(7));
     if (utf16String) {
-      var raw = new byte[] { 0xEF, 0xEF, 0xEF, 0xEF }.Concat(System.Text.Encoding.Unicode.GetBytes("hi")).ToArray();
+      var raw = new byte[] { 0xEF, 0xEF, 0xEF, 0xEF }.Concat(System.Text.Encoding.Unicode.GetBytes(text)).ToArray();
       U32((uint)raw.Length);
       bytes.AddRange(raw);
     } else {
-      var raw = System.Text.Encoding.Latin1.GetBytes("hi");
+      var raw = System.Text.Encoding.Latin1.GetBytes(text);
       U32((uint)raw.Length);
       bytes.AddRange(raw);
     }
@@ -71,6 +71,43 @@ public class DatArchiveTests {
   public void Load_DecodesUtf16Strings() => WithArchive(Fixture(utf16String: true), dat => {
     Assert.That(dat.Objects[0].Values["B"], Is.EqualTo("hi"));
   });
+
+  [Test]
+  public void Save_RoundTripsThroughLoad() {
+    var source = Path.GetTempFileName();
+    var saved = Path.GetTempFileName();
+    File.WriteAllBytes(source, Fixture());
+    try {
+      using (var dat = DatArchive.Load(source)) dat.Save(saved);
+      using var reloaded = DatArchive.Load(saved);
+      Assert.That(reloaded.Types.Select(t => t.Name), Is.EqualTo(new[] { "Test" }));
+      Assert.That(reloaded.Types[0].Fields.Select(f => (f.Name, f.Type, f.Size)),
+        Is.EqualTo(new[] { ("A", "int32", 4u), ("B", "string", 0u) }));
+      Assert.That(reloaded.Objects, Has.Count.EqualTo(1));
+      Assert.That(reloaded.Objects[0].Id, Is.EqualTo(42UL));
+      Assert.That(reloaded.Objects[0].TypeName, Is.EqualTo("Test"));
+      Assert.That(reloaded.Objects[0].Values["A"], Is.EqualTo(7));
+      Assert.That(reloaded.Objects[0].Values["B"], Is.EqualTo("hi"));
+    } finally {
+      File.Delete(source);
+      File.Delete(saved);
+    }
+  }
+
+  [Test]
+  public void Save_RoundTripsNonLatin1Strings() {
+    var source = Path.GetTempFileName();
+    var saved = Path.GetTempFileName();
+    File.WriteAllBytes(source, Fixture(utf16String: true, text: "snow \u2603"));
+    try {
+      using (var dat = DatArchive.Load(source)) dat.Save(saved);
+      using var reloaded = DatArchive.Load(saved);
+      Assert.That(reloaded.Objects[0].Values["B"], Is.EqualTo("snow \u2603"));
+    } finally {
+      File.Delete(source);
+      File.Delete(saved);
+    }
+  }
 
   [Test]
   public void Load_RejectsNonArchive() {

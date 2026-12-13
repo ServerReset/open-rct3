@@ -221,6 +221,129 @@ public sealed class DatArchive : IDisposable {
   }
 
   /// <summary>
+  /// Writes the archive to <paramref name="path"/> in DAT format.
+  /// </summary>
+  /// <remarks>
+  /// The schema and every object are written in file order, mirroring <see cref="Load"/>.
+  /// Length-prefixed blocks are recomputed from their contents, so a reloaded archive
+  /// matches this one semantically even when the source had padding.
+  /// </remarks>
+  public void Save(string path) {
+    using var writer = new BinaryWriter(File.Create(path), Encoding.Latin1);
+    writer.Write((uint)Types.Count);
+    foreach (var type in Types) {
+      WriteShortString(writer, type.Name);
+      writer.Write((uint)type.Fields.Count);
+      foreach (var field in type.Fields) WriteField(writer, field);
+    }
+    writer.Write((uint)Objects.Count);
+    foreach (var obj in Objects) {
+      var typeIndex = Types.FindIndex(t => t.Name == obj.TypeName);
+      if (typeIndex < 0)
+        throw new InvalidDataException($"Object {obj.Id} has unknown type '{obj.TypeName}'");
+      writer.Write((uint)typeIndex);
+      writer.Write(obj.Id);
+      foreach (var field in Types[typeIndex].Fields)
+        WriteValue(writer, field, obj.Values.TryGetValue(field.Name, out var value) ? value : null);
+    }
+  }
+
+  private static void WriteShortString(BinaryWriter writer, string text) {
+    var raw = Encoding.Latin1.GetBytes(text);
+    writer.Write((ushort)raw.Length);
+    writer.Write(raw);
+  }
+
+  private static void WriteField(BinaryWriter writer, DatField field) {
+    WriteShortString(writer, field.Name);
+    WriteShortString(writer, field.Type);
+    writer.Write(field.Size);
+    writer.Write((uint)field.Children.Count);
+    foreach (var child in field.Children) WriteField(writer, child);
+  }
+
+  private static void WriteFields(BinaryWriter writer, List<DatField> fields,
+    Dictionary<string, object?> values) {
+    foreach (var field in fields)
+      WriteValue(writer, field, values.TryGetValue(field.Name, out var value) ? value : null);
+  }
+
+  private static void WriteValue(BinaryWriter writer, DatField field, object? value) {
+    switch (field.Type) {
+      case "int32": writer.Write(Convert.ToInt32(value)); break;
+      case "uint32": writer.Write(Convert.ToUInt32(value)); break;
+      case "float32": writer.Write(Convert.ToSingle(value)); break;
+      case "bool":
+      case "uint8": writer.Write(Convert.ToByte(value)); break;
+      case "vector3": {
+        var vector = value is Vector3 v ? v : default;
+        writer.Write(vector.X);
+        writer.Write(vector.Y);
+        writer.Write(vector.Z);
+        break;
+      }
+      case "managedobjectptr":
+      case "reference": writer.Write(Convert.ToUInt64(value)); break;
+      case "string": {
+        var text = value as string ?? "";
+        // Latin1 when it can represent every character, else the UTF-16 form the reader understands.
+        byte[] raw;
+        if (text.Any(c => c > 0xFF)) {
+          var utf16 = new List<byte>(BitConverter.GetBytes(StringUtf16Marker));
+          utf16.AddRange(Encoding.Unicode.GetBytes(text));
+          raw = utf16.ToArray();
+        } else raw = Encoding.Latin1.GetBytes(text);
+        writer.Write((uint)raw.Length);
+        writer.Write(raw);
+        break;
+      }
+      case "struct":
+      case "struct4": {
+        var values = value as Dictionary<string, object?> ?? [];
+        if (field.Size > 0) {
+          WriteFields(writer, field.Children, values);
+          break;
+        }
+        WriteBlock(writer, inner => WriteFields(inner, field.Children, values));
+        break;
+      }
+      case "array":
+      case "list": {
+        WriteBlock(writer, inner => {
+          if (field.Children.Count == 1 && field.Children[0].Type is "uint8" or "bool") {
+            var bytes = value as byte[] ?? [];
+            inner.Write((uint)bytes.Length);
+            inner.Write(bytes);
+            return;
+          }
+          var items = value as List<object?> ?? [];
+          inner.Write((uint)items.Count);
+          foreach (var item in items) {
+            if (field.Children.Count == 1) WriteValue(inner, field.Children[0], item);
+            else WriteFields(inner, field.Children, item as Dictionary<string, object?> ?? []);
+          }
+        });
+        break;
+      }
+      default: {
+        var bytes = value as byte[] ?? [];
+        if (field.Size > 0 && field.Children.Count == 0) writer.Write(bytes);
+        else WriteBlock(writer, inner => inner.Write(bytes));
+        break;
+      }
+    }
+  }
+
+  // Writes a u32 byte length followed by the block's payload.
+  private static void WriteBlock(BinaryWriter writer, Action<BinaryWriter> writePayload) {
+    using var buffer = new MemoryStream();
+    using (var inner = new BinaryWriter(buffer, Encoding.Latin1, leaveOpen: true))
+      writePayload(inner);
+    writer.Write((uint)buffer.Length);
+    writer.Write(buffer.ToArray());
+  }
+
+  /// <summary>
   /// Returns every object whose type name equals <paramref name="typeName"/>.
   /// </summary>
   public IEnumerable<DatObject> OfType(string typeName) =>

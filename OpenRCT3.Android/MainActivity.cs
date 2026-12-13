@@ -212,6 +212,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
     AttachRideCarMarkers(gameHost.Game.Scene);
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"hosted world: park={gameHost.Game.World.Park != null} " +
+      $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
+      $"tracks={gameHost.Game.World.Park?.TrackPieces.Count} cars={rideCars?.Cars.Count}");
     gameHost.Start();
     global::Android.Util.Log.Info("OpenRCT3", "original Game started");
   }
