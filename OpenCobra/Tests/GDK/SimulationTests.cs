@@ -383,6 +383,28 @@ public class SimulationTests {
   }
 
   [Test]
+  public void GuestsWalkAroundCornersToTheirRide() {
+    // A U-shaped path: greedy walking toward the ride would oscillate on the near arm.
+    var park = new Park();
+    park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", TicketPrice: 100, Column: 0, Row: 0));
+    for (var y = 0; y <= 4; y++) {
+      park.Paths[(0, y)] = new OpenRCT3.Simulation.PathTile();
+      park.Paths[(4, y)] = new OpenRCT3.Simulation.PathTile();
+    }
+    for (var x = 1; x < 4; x++) park.Paths[(x, 4)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    new ParkRides(park, clock, guests, economy);
+
+    clock.Update(TimeSpan.FromSeconds(600));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Guests.Sum(g => g.RidesTaken), Is.GreaterThan(0),
+      "guests should reach the ride around the U");
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.

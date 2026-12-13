@@ -86,6 +86,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   private TimeSpan lastGameTime;
   private double walkCredit;
   private readonly (int X, int Y)[] steps = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+  // Path distance to each ride, rebuilt when the path network changes.
+  private readonly Dictionary<int, (int PathCount, Dictionary<(int X, int Y), int> Field)> distanceFields = [];
 
   /// <summary>Guests currently in the park.</summary>
   public IReadOnlyList<ParkGuest> Guests => inPark;
@@ -132,6 +134,37 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   }
 
   // A random ride that has a placement, or -1.
+  // Breadth-first walking distance from every path tile to the ride, so guests
+  // follow the path around corners instead of walking into dead ends.
+  private Dictionary<(int X, int Y), int> DistanceField(int rideIndex) {
+    if (distanceFields.TryGetValue(rideIndex, out var cached) && cached.PathCount == park.Paths.Count)
+      return cached.Field;
+    var field = new Dictionary<(int X, int Y), int>();
+    var ride = rideIndex >= 0 && rideIndex < park.Rides.Count ? park.Rides[rideIndex] : null;
+    if (ride != null && ride.Column >= 0 && ride.Row >= 0 && park.Paths.Count > 0) {
+      // Start from the ride tile when it is walkable, else the nearest path tile.
+      var start = park.Paths.ContainsKey((ride.Column, ride.Row))
+        ? (X: ride.Column, Y: ride.Row)
+        : park.Paths.Keys.OrderBy(tile =>
+            Math.Abs(tile.X - ride.Column) + Math.Abs(tile.Y - ride.Row)).First();
+      var queue = new Queue<(int X, int Y)>();
+      field[start] = 0;
+      queue.Enqueue(start);
+      while (queue.Count > 0) {
+        var tile = queue.Dequeue();
+        var next = field[tile] + 1;
+        foreach (var step in steps) {
+          var neighbour = (X: tile.X + step.X, Y: tile.Y + step.Y);
+          if (!park.Paths.ContainsKey(neighbour) || field.ContainsKey(neighbour)) continue;
+          field[neighbour] = next;
+          queue.Enqueue(neighbour);
+        }
+      }
+    }
+    distanceFields[rideIndex] = (park.Paths.Count, field);
+    return field;
+  }
+
   private int PickRide(ParkGuest guest) {
     var placed = park.Rides.Select((ride, index) => (ride, index))
       .Where(pair => pair.ride.Column >= 0 && pair.ride.Row >= 0)
@@ -268,6 +301,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           var ride = park.Rides[guest.TargetRide];
           if (ride.Column >= 0 && ride.Row >= 0) target = (ride.Column, ride.Row);
         }
+        var field = target.X < 0 ? null : DistanceField(guest.TargetRide);
         var start = (int)(NextRandom() % 4);
         (int X, int Y)? best = null;
         var bestDistance = int.MaxValue;
@@ -277,7 +311,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           if (!park.Paths.ContainsKey(next)) continue;
           var distance = target.X < 0
             ? 0
-            : Math.Abs(next.X - target.X) + Math.Abs(next.Y - target.Y);
+            : field != null && field.TryGetValue(next, out var pathDistance)
+              ? pathDistance
+              : Math.Abs(next.X - target.X) + Math.Abs(next.Y - target.Y);
           if (distance >= bestDistance) continue;
           bestDistance = distance;
           best = next;
