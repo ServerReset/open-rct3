@@ -119,6 +119,19 @@ public class RideCarsTests {
   }
 
   [Test]
+  public void TrainWrapsBehindTheStart() {
+    // A 200 m there-and-back circuit; the lead car has only moved 2 m, so the
+    // trailing car sits "behind" the start and must wrap to the far end.
+    var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
+    var cars = new RideCars(park, speed: 1f) { CarsPerRide = 2, CarSpacing = 10f };
+    cars.Update(TimeSpan.FromSeconds(2));
+
+    var trail = cars.Cars.Single(car => car.Car == 1);
+    // 8 m behind the start on a 200 m circuit = 192 m along: 8 m back from the far end.
+    Assert.That(trail.Position.X, Is.EqualTo(8f).Within(0.01f));
+  }
+
+  [Test]
   public void HeadingFollowsTheDirectionOfTravel() {
     var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
     var cars = new RideCars(park, speed: 5f);
