@@ -28,6 +28,10 @@ public record AppConfig {
   /// </summary>
   public string[]? ExtraPaths { get; init; }
   /// <summary>
+  /// Scenario or save file to open at startup instead of the default park.
+  /// </summary>
+  public string? ParkFile { get; set; }
+  /// <summary>
   /// Whether to suppress unhandled exception alert modals.
   /// </summary>
   public bool SuppressCrashAlerts { get; set; }

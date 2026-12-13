@@ -182,7 +182,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         Directory.Exists(System.IO.Path.Combine(external, "terrain")))
       install = external;
     rct3Install = install;
-    OpenRCT3.Platforms.AppConfig.Initialize(new() { InstallPath = install });
+    // Prefer a staged scenario/save file over the procedural default.
+    var parkFile = Directory.Exists(install)
+      ? Directory.GetFiles(install, "*.dat", SearchOption.AllDirectories).FirstOrDefault()
+      : null;
+    OpenRCT3.Platforms.AppConfig.Initialize(new() { InstallPath = install, ParkFile = parkFile });
 
     // The game resolves its renderer from IoC; the EGL-backed one swaps frames
     // at the end of each render through the GL context. The GUI controller draws

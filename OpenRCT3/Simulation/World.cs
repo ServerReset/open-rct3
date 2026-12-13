@@ -6,6 +6,8 @@
 // Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
 
 using OpenCobra.GDK.Streaming;
+using System;
+using System.IO;
 using GDK = OpenCobra.GDK;
 
 namespace OpenRCT3.Simulation;
@@ -23,12 +25,28 @@ public class World : GDK.Game.World {
   // null when the caller reads them. Revisit once a progress bar actually consumes Progress
   // asynchronously (see the TODO in Game.cs) instead of blocking here.
   public override void Load() {
+    // A configured scenario or save file replaces the procedural default.
+    var parkFile = StartupParkFile();
+    if (parkFile != null) {
+      LoadPark(parkFile);
+      return;
+    }
     var measurement = Progress.MeasureTasks([
       new(() => Park = new Park(), "Loading park"),
       new(() => Terrain = Terrain.Load(), "Loading terrain"),
     ]);
     Progress = measurement.Progress;
     measurement.Task.Wait();
+  }
+
+  // The configured startup park, when the configuration is initialized and the file exists.
+  private static string? StartupParkFile() {
+    try {
+      var parkFile = Platforms.AppConfig.Instance.ParkFile;
+      return !string.IsNullOrEmpty(parkFile) && File.Exists(parkFile) ? parkFile : null;
+    } catch (InvalidOperationException) {
+      return null; // configuration is not initialized on this platform
+    }
   }
 
   /// <summary>
