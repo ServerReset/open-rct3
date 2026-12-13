@@ -252,7 +252,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3",
         $"sim: clock={parkClock?.Now:HH:mm} guests={parkGuests?.Count ?? 0} " +
         $"unhappy={parkGuests?.UnhappyDepartures ?? 0} riders={parkRides?.Riders ?? 0} " +
-        $"cash={parkEconomy?.Cash ?? 0}");
+        $"broken={BrokenRideCount()} cash={parkEconomy?.Cash ?? 0}");
       summary.PostDelayed(LogSummary, 30000);
     }
     summary.PostDelayed(LogSummary, 30000);
@@ -969,6 +969,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       return true;
     }
     return false;
+  }
+
+  // How many rides are currently broken down.
+  private int BrokenRideCount() {
+    if (parkRides == null || gameHost?.Game.World.Park is not { } park) return 0;
+    var broken = 0;
+    for (var i = 0; i < park.Rides.Count; i++)
+      if (parkRides.IsBroken(i)) broken++;
+    return broken;
   }
 
   // Whether a screen point lies over a hosted ImGui window or (in the custom
