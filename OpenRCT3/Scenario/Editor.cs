@@ -25,6 +25,9 @@ public class Editor(Park? park = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
 
+  /// <summary>Raised just before saving, so the host can copy live system state into the park.</summary>
+  public static Action? BeforeSave;
+
   public bool Open { get; private set; } = true;
 
   public void Render() {
@@ -45,6 +48,7 @@ public class Editor(Park? park = null) : IWindow {
     // Row of icon buttons
     if (ImGui.Button("Save")) {
       // TODO: Save scenario
+      BeforeSave?.Invoke();
       saveStatus = TrySave();
     }
     ImGui.SameLine();

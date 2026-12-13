@@ -206,6 +206,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     };
     OpenRCT3.Scenario.Editor.LayoutChanged = (pos, size) =>
       global::Android.Util.Log.Info("OpenRCT3", $"Scenario Editor at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    OpenRCT3.Scenario.Editor.BeforeSave = () => {
+      if (gameHost?.Game.World.Park is { } park && parkEconomy != null)
+        park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
+    };
 
     gameHost = new GameHost();
     // The hosted Game's own loop drives the simulation: register the systems on

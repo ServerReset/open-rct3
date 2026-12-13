@@ -155,7 +155,25 @@ public class Park {
   public void Save(string path) {
     if (dat == null)
       throw new InvalidOperationException("The park was not loaded from a DAT archive");
+    WriteBack();
     dat.Save(path);
+  }
+
+  /// <summary>
+  /// Updates the spendable cash and loan from the running economy so the next
+  /// <see cref="Save"/> persists them.
+  /// </summary>
+  public void UpdateMoney(long cash, long loan) {
+    Cash = cash;
+    Loan = loan;
+  }
+
+  // Applies the mutable park state onto the archived objects before encoding.
+  private void WriteBack() {
+    if (dat?.OfType("Money").FirstOrDefault() is { } money) {
+      money.Values["Cash"] = Cash;
+      money.Values["Loan"] = Loan;
+    }
   }
 
   private void LoadPaths(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {
