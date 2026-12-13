@@ -113,12 +113,19 @@ public class Controller : ThreadAffine, IDisposable {
     ImGui.NewFrame();
   });
 
+  private int renderedFrames;
+
   public void Render() => Invoke(() => {
     Debug.Assert(!disposed);
     Debug.Assert(context is not null);
 
     ImGui.Render();
-    ImGuiImplOpenGL3.RenderDrawData(ImGui.GetDrawData());
+    var drawData = ImGui.GetDrawData();
+    // Numbers only: the count of draw lists and vertices identifies which UI
+    // the hosted game actually produced (visible in logcat as "imgui window").
+    if (renderedFrames++ % 120 == 0)
+      logger.Info($"imgui window {drawData.CmdListsCount} lists, {drawData.TotalVtxCount} vertices");
+    ImGuiImplOpenGL3.RenderDrawData(drawData);
   });
 
   public void Dispose() => Invoke(() => {
