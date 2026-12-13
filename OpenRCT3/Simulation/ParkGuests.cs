@@ -23,8 +23,10 @@ namespace OpenRCT3.Simulation;
 /// <param name="Walked">Path tiles the guest has walked.</param>
 /// <param name="TargetRide">Index into Park.Rides the guest is heading for, or -1.</param>
 /// <param name="Satisfaction">How happy the guest is; at 0 the guest leaves immediately (100 is fully satisfied).</param>
+/// <param name="Hunger">How hungry the guest is, 0 (full) to 100 (starving).</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
-  int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100) {
+  int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
+  double Hunger = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -48,6 +50,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double SatisfactionDecayPerMinute = 100.0 / 150;
   /// <summary>Satisfaction gained by reaching a ride.</summary>
   public const double SatisfactionPerRide = 40;
+  /// <summary>Hunger gained per in-game minute (starving over a four-hour visit).</summary>
+  public const double HungerPerMinute = 100.0 / 240;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -137,11 +141,13 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     if (minutes <= 0) return;
     gameMinutes += minutes;
 
-    // Satisfaction decays with time; reaching rides replenishes it.
-    for (var i = 0; i < inPark.Count; i++)
-      inPark[i] = inPark[i] with {
-        Satisfaction = Math.Max(0, inPark[i].Satisfaction - SatisfactionDecayPerMinute * minutes)
-      };
+    // Satisfaction decays with time (faster when hungry); reaching rides replenishes it.
+    for (var i = 0; i < inPark.Count; i++) {
+      var guest = inPark[i];
+      var hunger = Math.Min(100, guest.Hunger + HungerPerMinute * minutes);
+      var decay = SatisfactionDecayPerMinute * minutes * (1 + hunger / 100);
+      inPark[i] = guest with { Hunger = hunger, Satisfaction = Math.Max(0, guest.Satisfaction - decay) };
+    }
 
     if (!seeded) {
       seeded = true;
@@ -188,6 +194,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         // The ride's tile may not be walkable, so standing next to it counts as arriving.
         var reachedTarget = target.X >= 0 && bestDistance <= 1;
         if (reachedTarget) RideBoarded?.Invoke(guest.TargetRide);
+        // Eating at a stall stall fills the guest up again.
+        var fed = reachedTarget && guest.TargetRide < park.Rides.Count &&
+          park.Rides[guest.TargetRide].Kind == "stall";
         inPark[i] = guest with {
           TileX = best.Value.X,
           TileY = best.Value.Y,
@@ -195,7 +204,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           TargetRide = reachedTarget ? PickRide() : guest.TargetRide,
           Satisfaction = reachedTarget
             ? Math.Min(100, guest.Satisfaction + SatisfactionPerRide)
-            : guest.Satisfaction
+            : guest.Satisfaction,
+          Hunger = fed ? 0 : guest.Hunger
         };
       }
     }

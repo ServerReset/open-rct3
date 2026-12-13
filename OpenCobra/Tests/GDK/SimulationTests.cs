@@ -126,6 +126,23 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_GetHungrierOverTime() {
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(100));
+    guests.Update(TimeSpan.Zero);
+    var before = guests.Guests.Max(g => g.Hunger);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Guests.Max(g => g.Hunger), Is.GreaterThan(before));
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.
