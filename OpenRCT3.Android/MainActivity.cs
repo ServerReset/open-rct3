@@ -1053,6 +1053,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       case MotionEventActions.Up:
         dragging = false;
         gdkWindow?.Mouse.Touch(down: false, e.GetX(), e.GetY());
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"tap up at {e.GetX():F0},{e.GetY():F0}: moved={moved} pathTool={pathTool} " +
+          $"capture={gui != null && ImGui.GetIO().WantCaptureMouse}");
         // A tap (not a drag) outside the HUD places with the active tool.
         if (!moved && (gui == null || !ImGui.GetIO().WantCaptureMouse)) {
           if (pathTool) PlacePathAt(e.GetX(), e.GetY());
