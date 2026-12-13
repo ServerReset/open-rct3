@@ -29,10 +29,11 @@ namespace OpenRCT3.Simulation;
 /// <param name="Energy">How rested the guest is, 0 (exhausted) to 100.</param>
 /// <param name="Nausea">How sick the guest feels, 0 (fine) to 100.</param>
 /// <param name="FavouriteRide">Object id of the guest's favourite ride, or 0.</param>
+/// <param name="RidesTaken">Rides and stalls the guest has visited.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
-  double Nausea = 0, ulong FavouriteRide = 0) {
+  double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -273,7 +274,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
             : guest.Satisfaction,
           Hunger = fed ? 0 : guest.Hunger,
           Thirst = fed ? 0 : guest.Thirst,
-          Nausea = rode ? Math.Min(100, guest.Nausea + NauseaPerRide) : guest.Nausea
+          Nausea = rode ? Math.Min(100, guest.Nausea + NauseaPerRide) : guest.Nausea,
+          RidesTaken = reachedTarget ? guest.RidesTaken + 1 : guest.RidesTaken
         };
       }
     }
