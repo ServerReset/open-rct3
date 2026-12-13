@@ -215,6 +215,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
     gameHost = new GameHost();
     // The custom HUD's tools are not drawn while hosting; the palette exposes them.
+    TouchPalette.LayoutChanged = (pos, size) =>
+      global::Android.Util.Log.Info("OpenRCT3", $"Tools palette at {pos.X},{pos.Y} size {size.X},{size.Y}");
     gameHost.Game.Scene.Windows.Add(new TouchPalette(tool => pathTool = tool == "Path"));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.

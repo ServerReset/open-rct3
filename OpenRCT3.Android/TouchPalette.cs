@@ -15,6 +15,11 @@ public sealed class TouchPalette(Action<string> onTool) : IWindow {
   /// <summary>The tools in display order; "Camera" is the plain look-around mode.</summary>
   public static readonly string[] Tools = ["Camera", "Path"];
 
+  /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
+  public static Action<Vector2, Vector2>? LayoutChanged;
+
+  private Vector2 lastPos = new(float.NaN, float.NaN);
+
   public bool Open { get; private set; } = true;
 
   /// <summary>The selected tool.</summary>
@@ -24,16 +29,29 @@ public sealed class TouchPalette(Action<string> onTool) : IWindow {
     if (!Open) return;
     var open = Open;
     var size = ImGui.GetIO().DisplaySize;
-    ImGui.SetNextWindowPos(new Vector2(24, size.Y - 140), ImGuiCond.Once);
-    ImGui.SetNextWindowSize(new Vector2(320, 0), ImGuiCond.Once);
+    ImGui.SetNextWindowPos(new Vector2(24, size.Y - 260), ImGuiCond.Once);
+    ImGui.SetNextWindowSize(new Vector2(360, 0), ImGuiCond.Once);
     ImGui.Begin("Tools", ref open, ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse);
+
+    // Report the on-screen rectangle once per position change so device tests can
+    // target the buttons with exact coordinates.
+    var pos = ImGui.GetWindowPos();
+    if (pos != lastPos) {
+      lastPos = pos;
+      LayoutChanged?.Invoke(pos, ImGui.GetWindowSize());
+    }
+
     foreach (var tool in Tools) {
-      if (ImGui.RadioButton(tool, Tool == tool)) {
+      var selected = Tool == tool;
+      // Highlight the active tool; full-width rows are easy touch targets.
+      if (selected) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.26f, 0.59f, 0.98f, 1f));
+      if (ImGui.Button(tool, new Vector2(ImGui.GetContentRegionAvail().X, 64))) {
         Tool = tool;
         onTool(tool);
       }
-      ImGui.SameLine();
+      if (selected) ImGui.PopStyleColor();
     }
+
     ImGui.End();
     if (open != Open) Open = open;
   }
