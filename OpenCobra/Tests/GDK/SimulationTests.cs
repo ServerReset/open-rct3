@@ -140,6 +140,7 @@ public class SimulationTests {
     guests.Update(TimeSpan.Zero);
 
     Assert.That(guests.Guests.Max(g => g.Hunger), Is.GreaterThan(before));
+    Assert.That(guests.Guests.Max(g => g.Thirst), Is.GreaterThan(0));
   }
 
   [Test]
