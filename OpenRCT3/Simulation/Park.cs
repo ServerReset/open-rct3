@@ -375,7 +375,8 @@ public class Park {
         placement.Item1, placement.Item2, placement.Item3, ticketPrice, modelSymbol,
         obj.Id,
         Convert.ToInt32(obj.Values.GetValueOrDefault("NCarsPerTrain") ?? 3),
-        Convert.ToInt32(obj.Values.GetValueOrDefault("NTrains") ?? 1)));
+        Convert.ToInt32(obj.Values.GetValueOrDefault("NTrains") ?? 1),
+        Convert.ToInt32(obj.Values.GetValueOrDefault("FixableStatus") ?? 0)));
     }
   }
 
