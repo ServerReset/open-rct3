@@ -25,9 +25,10 @@ namespace OpenRCT3.Simulation;
 /// <param name="Satisfaction">How happy the guest is; at 0 the guest leaves immediately (100 is fully satisfied).</param>
 /// <param name="Hunger">How hungry the guest is, 0 (full) to 100 (starving).</param>
 /// <param name="Thirst">How thirsty the guest is, 0 (sated) to 100 (parched).</param>
+/// <param name="Wallet">Money the guest can still spend in the park.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
-  double Hunger = 0, double Thirst = 0) {
+  double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -55,6 +56,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double HungerPerMinute = 100.0 / 240;
   /// <summary>Thirst gained per in-game minute (parched faster than hungry).</summary>
   public const double ThirstPerMinute = 100.0 / 180;
+  /// <summary>Money each guest brings into the park.</summary>
+  public const long StartingWallet = 2000;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -133,14 +136,19 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   /// </summary>
   /// <returns>False when the park has no guests.</returns>
   public bool TrySpend(long amount, out ParkGuest guest) {
-    if (inPark.Count == 0) {
-      guest = null!;
-      return false;
+    // Cycle through the guests until one can afford it.
+    for (var i = 0; i < inPark.Count; i++) {
+      var index = nextSpender++ % inPark.Count;
+      if (inPark[index].Wallet < amount) continue;
+      guest = inPark[index] = inPark[index] with {
+        Spent = inPark[index].Spent + amount,
+        Wallet = inPark[index].Wallet - amount
+      };
+      GuestSpending += amount;
+      return true;
     }
-    var index = nextSpender++ % inPark.Count;
-    guest = inPark[index] = inPark[index] with { Spent = inPark[index].Spent + amount };
-    GuestSpending += amount;
-    return true;
+    guest = null!;
+    return false;
   }
 
   public override void Update(TimeSpan delta) {
