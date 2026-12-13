@@ -62,6 +62,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
   /// <summary>Guests currently in the park.</summary>
   public IReadOnlyList<ParkGuest> Guests => inPark;
+
+  /// <summary>Raised with the ride index when a guest reaches (boards) its target ride.</summary>
+  public event Action<int>? RideBoarded;
   /// <summary>Guests currently in the park.</summary>
   public int Count => inPark.Count;
   /// <summary>Guests that have entered since the park loaded.</summary>
@@ -183,6 +186,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         }
         if (best == null) continue;
         var reachedTarget = target.X >= 0 && bestDistance == 0;
+        if (reachedTarget) RideBoarded?.Invoke(guest.TargetRide);
         inPark[i] = guest with {
           TileX = best.Value.X,
           TileY = best.Value.Y,

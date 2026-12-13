@@ -10,7 +10,7 @@ using System.Numerics;
 using NUnit.Framework;
 using OpenRCT3.Simulation;
 
-namespace OpenRCT3.Tests.Simulation;
+namespace OpenCobra.Tests.GDK;
 
 [TestFixture]
 public class RideCarsTests {

@@ -17,21 +17,34 @@ namespace OpenRCT3.Simulation;
 /// <see cref="MinutesPerGuestRide"/> in-game minutes, spread round-robin across the park's
 /// rides so each ride's own ticket price applies.
 /// </remarks>
-public class ParkRides(Park park, ParkClock clock, ParkGuests guests, ParkEconomy economy)
-  : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
-  /// <summary>In-game minutes between one guest's rides.</summary>
-  public const double MinutesPerGuestRide = 120;
+public class ParkRides : OpenCobra.GDK.Game.System {
+  private readonly Park park;
+  private readonly ParkClock clock;
+  private readonly ParkGuests guests;
+  private readonly ParkEconomy economy;
 
   private TimeSpan lastGameTime;
-  private double riderCredit;
-  private int nextRide;
   // Per-ride counters, aligned with Park.Rides order.
-  private readonly long[] rideRiders = new long[park.Rides.Count];
-  private readonly long[] rideIncome = new long[park.Rides.Count];
-  private readonly double[] brokenUntil = new double[park.Rides.Count];
-  private readonly long[] rideBreakdowns = new long[park.Rides.Count];
+  private readonly long[] rideRiders;
+  private readonly long[] rideIncome;
+  private readonly double[] brokenUntil;
+  private readonly long[] rideBreakdowns;
   private double gameMinutes;
   private uint random = 0x2545F491;
+
+  public ParkRides(Park park, ParkClock clock, ParkGuests guests, ParkEconomy economy)
+    : base(PipelinePhase.Update) {
+    this.park = park;
+    this.clock = clock;
+    this.guests = guests;
+    this.economy = economy;
+    rideRiders = new long[park.Rides.Count];
+    rideIncome = new long[park.Rides.Count];
+    brokenUntil = new double[park.Rides.Count];
+    rideBreakdowns = new long[park.Rides.Count];
+    // Guests board rides when they reach them; that is what fills the rides.
+    guests.RideBoarded += OnBoarded;
+  }
 
   /// <summary>In-game minutes a ride stays broken after a breakdown.</summary>
   public const double RepairMinutes = 60;
@@ -72,31 +85,29 @@ public class ParkRides(Park park, ParkClock clock, ParkGuests guests, ParkEconom
   public override void Update(TimeSpan delta) {
     var minutes = (clock.GameTime - lastGameTime).TotalMinutes;
     lastGameTime = clock.GameTime;
-    if (minutes <= 0 || park.Rides.Count == 0) return;
+    if (minutes <= 0) return;
 
     gameMinutes += minutes;
-    riderCredit += minutes * guests.Count / MinutesPerGuestRide;
-    while (riderCredit >= 1) {
-      riderCredit -= 1;
-      var rideIndex = nextRide % park.Rides.Count;
-      var ride = park.Rides[rideIndex];
-      nextRide++;
-      // A broken ride serves nobody until it is repaired.
-      if (gameMinutes < brokenUntil[rideIndex]) continue;
-      Riders++;
-      rideRiders[rideIndex]++;
-      if (rideRiders[rideIndex] % RidersPerBreakdownRoll == 0 &&
-          NextRandom() % 1000 < BreakdownChancePerMille) {
-        brokenUntil[rideIndex] = gameMinutes + RepairMinutes;
-        rideBreakdowns[rideIndex]++;
-      }
-      var income = (long)ride.TicketPrice;
-      if (income <= 0) continue;
-      // Only guests in the park can pay; the ride income is their spending.
-      if (!guests.TrySpend(income, out _)) continue;
-      economy.Collect(income);
-      Income += income;
-      rideIncome[rideIndex] += income;
+  }
+
+  // One guest boarded a ride: count it, maybe break the ride, and charge the ticket.
+  private void OnBoarded(int rideIndex) {
+    if (rideIndex < 0 || rideIndex >= park.Rides.Count) return;
+    // A broken ride serves nobody until it is repaired.
+    if (gameMinutes < brokenUntil[rideIndex]) return;
+    Riders++;
+    rideRiders[rideIndex]++;
+    if (rideRiders[rideIndex] % RidersPerBreakdownRoll == 0 &&
+        NextRandom() % 1000 < BreakdownChancePerMille) {
+      brokenUntil[rideIndex] = gameMinutes + RepairMinutes;
+      rideBreakdowns[rideIndex]++;
     }
+    var income = (long)park.Rides[rideIndex].TicketPrice;
+    if (income <= 0) return;
+    // Only guests in the park can pay; the ride income is their spending.
+    if (!guests.TrySpend(income, out _)) return;
+    economy.Collect(income);
+    Income += income;
+    rideIncome[rideIndex] += income;
   }
 }

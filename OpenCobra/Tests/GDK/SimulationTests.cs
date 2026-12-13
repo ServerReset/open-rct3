@@ -15,7 +15,8 @@ public class SimulationTests {
   private static Park NewPark(int rides = 0) {
     var park = new Park();
     for (var i = 0; i < rides; i++)
-      park.Rides.Add(new ParkRide("ride", $"Ride {i}", "test:anr", RunningCost: 80, TicketPrice: 100));
+      park.Rides.Add(new ParkRide("ride", $"Ride {i}", "test:anr", RunningCost: 80,
+        Column: 6, Row: 0, TicketPrice: 100));
     return park;
   }
 
@@ -70,6 +71,7 @@ public class SimulationTests {
   [Test]
   public void Rides_OnlyEarnWhenGuestsCanPay() {
     var park = NewPark(rides: 2);
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
     var clock = new OpenRCT3.Simulation.ParkClock();
     var economy = new ParkEconomy(park, clock);
     var guests = new ParkGuests(park, clock, economy);
@@ -79,9 +81,11 @@ public class SimulationTests {
     rides.Update(TimeSpan.Zero);
     Assert.That(rides.Income, Is.Zero, "No guests, no ticket income");
 
+    // Guests walk to the placed rides and board them, paying the ticket price.
     clock.Update(TimeSpan.FromSeconds(600));
     guests.Update(TimeSpan.Zero);
     rides.Update(TimeSpan.Zero);
+    Assert.That(rides.Riders, Is.GreaterThan(0));
     Assert.That(rides.Income, Is.GreaterThan(0));
   }
 
@@ -100,6 +104,30 @@ public class SimulationTests {
 
     Assert.That(economy.MonthsProcessed, Is.GreaterThan(0));
     Assert.That(economy.Cash, Is.LessThan(before));
+  }
+
+  [Test]
+  public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
+    // Rides exist so guests arrive, but there are no paths, so they never ride
+    // and their satisfaction can only decay.
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    // One real second is one game minute: 100 s = 100 game minutes.
+    clock.Update(TimeSpan.FromSeconds(100));
+    guests.Update(TimeSpan.Zero);
+    Assert.That(guests.Count, Is.GreaterThan(0));
+
+    // After 160 minutes in the park the satisfaction budget (150) is exhausted
+    // while guests with the longest stays are still present.
+    clock.Update(TimeSpan.FromSeconds(100));
+    guests.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.UnhappyDepartures, Is.GreaterThan(0));
   }
 
   [Test]
