@@ -183,7 +183,7 @@ public class SimulationTests {
     // A ticket above every guest's wallet earns nothing.
     var park = new Park();
     park.Rides.Add(new ParkRide("ride", "Gold", "test:anr",
-      TicketPrice: OpenRCT3.Simulation.ParkGuests.StartingWallet + 1, Column: 6, Row: 0));
+      TicketPrice: (int)OpenRCT3.Simulation.ParkGuests.StartingWallet + 1, Column: 6, Row: 0));
     for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
     var clock = new OpenRCT3.Simulation.ParkClock();
     var economy = new ParkEconomy(park, clock);
