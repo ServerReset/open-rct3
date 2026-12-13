@@ -60,6 +60,7 @@ public class ParkSaveTests {
     // ParkGuests clamps the value when seeding energy.
     Assert.That(park.GuestEnergy.Where(v => !float.IsFinite(v)), Is.Empty);
     Assert.That(park.GuestFavouriteRides.Count, Is.LessThanOrEqualTo(park.Guests));
+    Assert.That(park.GuestBadFood.Count, Is.LessThanOrEqualTo(park.Guests));
     Assert.That(park.GuestNauseaTolerance.Count, Is.LessThanOrEqualTo(park.Guests));
     Assert.That(park.GuestInPark.Count, Is.LessThanOrEqualTo(park.Guests));
     Assert.That(park.GuestTileX.Count, Is.LessThanOrEqualTo(park.Guests));

@@ -109,6 +109,8 @@ public class Park {
   public List<bool> GuestInPark { get; } = [];
   /// <summary>Each guest's group id from the file, in file order (0 when alone).</summary>
   public List<ulong> GuestGroups { get; } = [];
+  /// <summary>Each guest's time since bad food, in file order (0 when none).</summary>
+  public List<float> GuestBadFood { get; } = [];
   /// <summary>Each guest's tile column from the file, in file order (-1 when unknown).</summary>
   public List<int> GuestTileX { get; } = [];
   /// <summary>Each guest's tile row from the file, in file order (-1 when unknown).</summary>

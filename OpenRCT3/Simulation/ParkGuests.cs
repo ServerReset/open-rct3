@@ -227,6 +227,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var energy = i < park.GuestEnergy.Count ? Math.Clamp(park.GuestEnergy[i] * 100.0, 0, 100) : 100;
         var happiness = i < park.GuestHappiness.Count ? Math.Clamp(park.GuestHappiness[i] * 100.0, 0, 100) : 100;
         var nausea = i < park.GuestNausea.Count ? Math.Clamp(park.GuestNausea[i] * 100.0, 0, 100) : 0;
+        // A guest who recently ate something bad feels sick.
+        if (i < park.GuestBadFood.Count && park.GuestBadFood[i] > 0) nausea = Math.Max(nausea, 30);
         var favourite = i < park.GuestFavouriteRides.Count ? park.GuestFavouriteRides[i] : 0;
         var tolerance = i < park.GuestNauseaTolerance.Count ? park.GuestNauseaTolerance[i] : 0;
         var guest = Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
