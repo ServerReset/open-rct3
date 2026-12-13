@@ -19,6 +19,8 @@ namespace OpenRCT3.Simulation;
 /// </remarks>
 public class ParkRating(Park park, ParkGuests guests, ParkClock clock) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
   private TimeSpan lastGameTime;
+  private long lastUnhappyDepartures;
+  private double unhappyPenalty;
 
   /// <summary>The current rating, 0-1000.</summary>
   public float Rating { get; private set; } = 500;
@@ -30,9 +32,14 @@ public class ParkRating(Park park, ParkGuests guests, ParkClock clock) : OpenCob
     lastGameTime = clock.GameTime;
     if (minutes <= 0) return;
 
+    // Guests who left unhappy drag the rating down; the penalty fades over an hour.
+    var unhappy = guests.UnhappyDepartures - lastUnhappyDepartures;
+    lastUnhappyDepartures = guests.UnhappyDepartures;
+    unhappyPenalty = unhappyPenalty * Math.Exp(-minutes / 60.0) + unhappy * 20;
+
     var capacity = park.Rides.Count * 20;
     var crowding = Math.Max(0, guests.Count - capacity);
-    Target = Math.Clamp(500 + (park.Rides.Count * 15) - (crowding * 2), 0, 1000);
+    Target = Math.Clamp(500 + (park.Rides.Count * 15) - (crowding * 2) - (float)unhappyPenalty, 0, 1000);
     // Drift toward the target: about half the gap closes every in-game hour.
     var blend = 1 - Math.Exp(-minutes / 60.0);
     Rating += (Target - Rating) * (float)blend;
