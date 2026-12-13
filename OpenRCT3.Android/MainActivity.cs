@@ -183,8 +183,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     OpenRCT3.Platforms.AppConfig.Initialize(new() { InstallPath = install });
 
     // The game resolves its renderer from IoC; the EGL-backed one swaps frames
-    // at the end of each render through the GL context.
-    renderer = new Renderer(gl.GL, glContext) { FramebufferSize = new(gl.Width, gl.Height) };
+    // at the end of each render through the GL context. The GUI controller draws
+    // the scene's windows (Scenario Editor) during the render.
+    renderer = new Renderer(gl.GL, glContext, gui) { FramebufferSize = new(gl.Width, gl.Height) };
     renderer.Initialize();
     IGame.IoC.RegisterInstance<IRenderer>(renderer);
 
