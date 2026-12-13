@@ -927,7 +927,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     surface = 0;
     var scene = ActiveScene;
     var world = ActiveWorld;
-    if (scene == null || world?.Terrain == null || gl == null) return false;
+    if (scene == null || world?.Terrain == null || gl == null) {
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"pick: unavailable scene={scene != null} terrain={world?.Terrain != null} gl={gl != null}");
+      return false;
+    }
     var ndc = new Vector2((screenX / gl.Width) * 2f - 1f, 1f - (screenY / gl.Height) * 2f);
     var (origin, direction) = scene.Camera.RayThrough(ndc);
     var terrain = world.Terrain;
