@@ -163,7 +163,8 @@ public class SimulationTests {
   [Test]
   public void Guests_SpendFromTheirWallet() {
     var park = new Park();
-    park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", TicketPrice: 100, Column: 6, Row: 0));
+    // Cheap enough that no guest empties their wallet and leaves.
+    park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", TicketPrice: 10, Column: 6, Row: 0));
     for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
     var clock = new OpenRCT3.Simulation.ParkClock();
     var economy = new ParkEconomy(park, clock);
@@ -194,6 +195,27 @@ public class SimulationTests {
     guests.Update(TimeSpan.Zero);
 
     Assert.That(rides.Income, Is.Zero);
+  }
+
+  [Test]
+  public void BrokeGuestsLeaveThePark() {
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    clock.Update(TimeSpan.FromSeconds(100));
+    guests.Update(TimeSpan.Zero);
+    Assert.That(guests.Count, Is.GreaterThan(0));
+
+    // Empty every wallet.
+    for (var i = 0; i < guests.Count; i++)
+      guests.TrySpend(OpenRCT3.Simulation.ParkGuests.StartingWallet, out _);
+    Assert.That(guests.TrySpend(1, out _), Is.False);
+
+    clock.Update(TimeSpan.FromSeconds(1));
+    guests.Update(TimeSpan.Zero);
+    Assert.That(guests.Count, Is.Zero);
+    Assert.That(guests.BrokeDepartures, Is.GreaterThan(0));
   }
 
   [Test]

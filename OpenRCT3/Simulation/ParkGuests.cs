@@ -83,6 +83,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public long Departures { get; private set; }
   /// <summary>Guests who left before their stay ended because they were unhappy.</summary>
   public long UnhappyDepartures { get; private set; }
+  /// <summary>Guests who left before their stay ended because their wallet was empty.</summary>
+  public long BrokeDepartures { get; private set; }
   /// <summary>Entrance fees collected since the park loaded.</summary>
   public long EntranceIncome { get; private set; }
   /// <summary>Money the guests in the park have spent since the park loaded.</summary>
@@ -235,12 +237,14 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
     for (var i = inPark.Count - 1; i >= 0; i--) {
       var guest = inPark[i];
-      // Unhappy guests give up early; everyone else leaves when the stay ends.
+      // Unhappy or broke guests give up early; everyone else leaves when the stay ends.
       var unhappy = guest.Satisfaction <= 0;
-      if (guest.LeavesAt > gameMinutes && !unhappy) continue;
+      var broke = guest.Wallet <= 0;
+      if (guest.LeavesAt > gameMinutes && !unhappy && !broke) continue;
       inPark.RemoveAt(i);
       Departures++;
       if (unhappy && guest.LeavesAt > gameMinutes) UnhappyDepartures++;
+      if (broke && guest.LeavesAt > gameMinutes) BrokeDepartures++;
     }
   }
 }
