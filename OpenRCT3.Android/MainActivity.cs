@@ -191,6 +191,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // The EGL context is OpenGL ES: the built-in materials must compile ES shaders.
     OpenCobra.GDK.Materials.Material.UseGlslEs = true;
 
+    // Route the shared diagnostics to logcat: NLog has no target on Android.
+    var uiFrames = 0;
+    OpenCobra.GDK.GUI.Controller.Rendered = (lists, vertices) => {
+      if (uiFrames++ % 120 == 0)
+        global::Android.Util.Log.Info("OpenRCT3", $"imgui {lists} lists, {vertices} vertices");
+    };
+    OpenRCT3.Scenario.Editor.LayoutChanged = (pos, size) =>
+      global::Android.Util.Log.Info("OpenRCT3", $"Scenario Editor at {pos.X},{pos.Y} size {size.X},{size.Y}");
+
     gameHost = new GameHost();
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
