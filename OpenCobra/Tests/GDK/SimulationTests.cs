@@ -49,7 +49,8 @@ public class SimulationTests {
     guests.Update(TimeSpan.Zero);
 
     Assert.That(guests.Arrivals, Is.EqualTo(80));
-    Assert.That(guests.Count, Is.EqualTo(80));
+    // Guests arrive in groups, so the population is at least the arrival count.
+    Assert.That(guests.Count, Is.GreaterThanOrEqualTo(80));
   }
 
   [Test]
@@ -216,6 +217,19 @@ public class SimulationTests {
     guests.Update(TimeSpan.Zero);
     Assert.That(guests.Count, Is.Zero);
     Assert.That(guests.BrokeDepartures, Is.GreaterThan(0));
+  }
+
+  [Test]
+  public void Guests_ArriveInGroups() {
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(600));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Count, Is.GreaterThan(guests.Arrivals));
   }
 
   [Test]
