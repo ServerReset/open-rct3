@@ -89,6 +89,8 @@ public class Park {
 
   /// <summary>Number of guest objects in the park file.</summary>
   public int Guests { get; private set; }
+  /// <summary>Guest wallets in file order, as stored in the archive's CashInfo.</summary>
+  public List<long> GuestWallets { get; } = [];
 
   /// <summary>The scenario's display name, when loaded from a park file.</summary>
   public string? ScenarioName { get; private set; }
@@ -374,7 +376,12 @@ public class Park {
         Convert.ToSingle(placement.GetValueOrDefault("HEIGHT") ?? 0f),
         Convert.ToInt32(placement.GetValueOrDefault("DIRECTION") ?? 0)));
     }
-    Guests = dat.OfType("Guest").Count();
+    // Each guest's money lives in its CashInfo dictionary.
+    foreach (var guest in dat.OfType("Guest")) {
+      Guests++;
+      if (guest.Values.GetValueOrDefault("CashInfo") is Dictionary<string, object?> cash)
+        GuestWallets.Add(Convert.ToInt64(cash.GetValueOrDefault("CurrentCash") ?? 0));
+    }
   }
 
   private static string ResolveSymbol(OpenCobra.OVL.Files.DatArchive dat, object? reference) =>

@@ -34,6 +34,16 @@ public class ParkSaveTests {
     BitConverter.ToSingle((byte[])park.Values[key]!, 12);
 
   [Test]
+  public void Load_ReadsGuestWallets() {
+    using var dat = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(dat, Terrain.FromDat(dat));
+
+    Assert.That(park.GuestWallets, Is.Not.Empty);
+    Assert.That(park.GuestWallets.Count, Is.LessThanOrEqualTo(park.Guests));
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var dat = LoadFunValley();
     var terrain = Terrain.FromDat(dat);

@@ -190,9 +190,13 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
     if (!seeded) {
       seeded = true;
-      // Spread the guests the park file starts with across the stay window.
-      for (var i = 0; i < park.Guests; i++)
-        inPark.Add(Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay()));
+      // Spread the guests the park file starts with across the stay window,
+      // keeping the wallets the archive stored for them.
+      for (var i = 0; i < park.Guests; i++) {
+        var wallet = i < park.GuestWallets.Count ? park.GuestWallets[i] : StartingWallet;
+        inPark.Add(Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
+          with { Wallet = wallet });
+      }
     }
 
     arrivalCredit += minutes * park.Rides.Count / MinutesPerArrivalPerRide;
