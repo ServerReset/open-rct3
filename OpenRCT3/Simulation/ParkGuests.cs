@@ -30,11 +30,13 @@ namespace OpenRCT3.Simulation;
 /// <param name="Nausea">How sick the guest feels, 0 (fine) to 100.</param>
 /// <param name="FavouriteRide">Object id of the guest's favourite ride, or 0.</param>
 /// <param name="RidesTaken">Rides and stalls the guest has visited.</param>
+/// <param name="GroupId">The group (family, friends) the guest moves with, or 0.</param>
 /// <param name="NauseaTolerance">How well the guest handles rides; higher gets less sick.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
-  double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0) {
+  double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
+  ulong GroupId = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -77,6 +79,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   private double gameMinutes;
   private double arrivalCredit;
   private long nextId;
+  private ulong nextGroupId = 1;
   private int nextSpender;
   private uint random = 0x9E3779B9;
   private bool seeded;
@@ -149,10 +152,12 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   }
 
   private void Arrive() {
-    // Guests enter in small groups (families, friends).
+    // Guests enter in small groups (families, friends) that move together.
     var group = 1 + (int)(NextRandom() % 4);
+    var groupId = nextGroupId++;
     var first = inPark.Count;
-    for (var i = 0; i < group; i++) inPark.Add(Enter(nextId++, gameMinutes, NextStay()));
+    for (var i = 0; i < group; i++)
+      inPark.Add(Enter(nextId++, gameMinutes, NextStay()) with { GroupId = groupId });
     Arrivals++;
     if (park.EntranceFee <= 0) return;
     // Every guest in the group pays the entrance fee from their wallet.
@@ -235,6 +240,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         if (park.Paths.ContainsKey((column, row))) guest = guest with { TileX = column, TileY = row };
         inPark.Add(guest);
       }
+      // Arrival groups get ids past the ones the archive already uses.
+      if (park.GuestGroups.Count > 0) nextGroupId = Math.Max(nextGroupId, park.GuestGroups.Max() + 1);
     }
 
     arrivalCredit += minutes * park.Rides.Count / MinutesPerArrivalPerRide;
@@ -297,6 +304,15 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
             : guest.Nausea,
           RidesTaken = boarded ? guest.RidesTaken + 1 : guest.RidesTaken
         };
+      }
+    }
+
+    // Group members stay together: everyone follows the group's lead target.
+    foreach (var group in inPark.Where(guest => guest.GroupId != 0).GroupBy(guest => guest.GroupId)) {
+      var lead = group.First();
+      foreach (var member in group.Where(member => member.TargetRide != lead.TargetRide).ToList()) {
+        var index = inPark.IndexOf(member);
+        if (index >= 0) inPark[index] = member with { TargetRide = lead.TargetRide };
       }
     }
 

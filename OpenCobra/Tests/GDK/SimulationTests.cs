@@ -343,6 +343,24 @@ public class SimulationTests {
   }
 
   [Test]
+  public void GroupMembersShareTheirTarget() {
+    var park = NewPark(rides: 4);
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(120));
+    guests.Update(TimeSpan.Zero);
+
+    var groups = guests.Guests.Where(g => g.GroupId != 0).GroupBy(g => g.GroupId).ToList();
+    Assert.That(groups, Is.Not.Empty);
+    foreach (var group in groups)
+      Assert.That(group.Select(g => g.TargetRide).Distinct().Count(), Is.EqualTo(1),
+        $"group {group.Key} should share one target");
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.
