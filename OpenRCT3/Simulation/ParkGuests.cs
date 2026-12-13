@@ -63,6 +63,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const long StartingWallet = 2000;
   /// <summary>Energy lost per path tile walked.</summary>
   public const double EnergyPerTile = 0.5;
+  /// <summary>Energy recovered per in-game minute while resting.</summary>
+  public const double EnergyRecoveryPerMinute = 0.2;
   /// <summary>Nausea gained per ride taken.</summary>
   public const double NauseaPerRide = 5;
   /// <summary>Nausea recovered per in-game minute.</summary>
@@ -191,6 +193,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       inPark[i] = guest with {
         Hunger = hunger,
         Thirst = thirst,
+        Energy = Math.Min(100, guest.Energy + EnergyRecoveryPerMinute * minutes),
         Nausea = Math.Max(0, guest.Nausea - NauseaRecoveryPerMinute * minutes),
         Satisfaction = Math.Max(0, guest.Satisfaction - decay)
       };

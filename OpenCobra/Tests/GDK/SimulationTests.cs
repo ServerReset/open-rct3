@@ -263,6 +263,33 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_RecoverEnergyWhenTheyStopWalking() {
+    var park = NewPark(rides: 4);
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(120));
+    guests.Update(TimeSpan.Zero);
+    var tired = guests.Guests.Where(g => g.Walked > 0).ToDictionary(g => g.Id, g => g.Energy);
+    Assert.That(tired, Is.Not.Empty);
+
+    // Without paths nobody walks, so energy only recovers.
+    park.Paths.Clear();
+    clock.Update(TimeSpan.FromSeconds(10));
+    guests.Update(TimeSpan.Zero);
+
+    var compared = 0;
+    foreach (var guest in guests.Guests)
+      if (tired.TryGetValue(guest.Id, out var before)) {
+        Assert.That(guest.Energy, Is.GreaterThan(before));
+        compared++;
+      }
+    Assert.That(compared, Is.GreaterThan(0));
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.
