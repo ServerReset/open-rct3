@@ -91,6 +91,8 @@ public class Park {
   public int Guests { get; private set; }
   /// <summary>Guest wallets in file order, as stored in the archive's CashInfo.</summary>
   public List<long> GuestWallets { get; } = [];
+  /// <summary>Guest energy (0-1) in file order, as stored in CurrentHealth.</summary>
+  public List<float> GuestEnergy { get; } = [];
 
   /// <summary>The scenario's display name, when loaded from a park file.</summary>
   public string? ScenarioName { get; private set; }

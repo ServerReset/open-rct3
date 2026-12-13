@@ -194,8 +194,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       // keeping the wallets the archive stored for them.
       for (var i = 0; i < park.Guests; i++) {
         var wallet = i < park.GuestWallets.Count ? park.GuestWallets[i] : StartingWallet;
+        var energy = i < park.GuestEnergy.Count ? Math.Clamp(park.GuestEnergy[i] * 100.0, 0, 100) : 100;
         inPark.Add(Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
-          with { Wallet = wallet });
+          with { Wallet = wallet, Energy = energy });
       }
     }
 

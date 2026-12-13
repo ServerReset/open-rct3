@@ -41,6 +41,11 @@ public class ParkSaveTests {
 
     Assert.That(park.GuestWallets, Is.Not.Empty);
     Assert.That(park.GuestWallets.Count, Is.LessThanOrEqualTo(park.Guests));
+    // Energy is optional per guest (some archives lack CurrentHealth), and the
+    // stored scale is not pinned down yet: only finiteness is required, and
+    // ParkGuests clamps the value when seeding energy.
+    Assert.That(park.GuestEnergy.Count, Is.LessThanOrEqualTo(park.Guests));
+    Assert.That(park.GuestEnergy.Where(v => !float.IsFinite(v)), Is.Empty);
   }
 
   [Test]
