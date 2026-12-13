@@ -44,8 +44,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double MinutesPerArrivalPerRide = 30;
   /// <summary>In-game minutes a guest takes to walk from one path tile to the next.</summary>
   public const double MinutesPerTile = 2;
-  /// <summary>Satisfaction lost per in-game minute in the park (fully drained over a four-hour visit).</summary>
-  public const double SatisfactionDecayPerMinute = 100.0 / 240;
+  /// <summary>Satisfaction lost per in-game minute in the park (fully drained over a 2.5-hour visit).</summary>
+  public const double SatisfactionDecayPerMinute = 100.0 / 150;
   /// <summary>Satisfaction gained by reaching a ride.</summary>
   public const double SatisfactionPerRide = 40;
 
