@@ -244,7 +244,24 @@ public class Park {
         Convert.ToInt32(field.GetValueOrDefault("DIRECTION") ?? 0),
         Convert.ToInt32(field.GetValueOrDefault("CORNER") ?? 0)));
     }
+
+    // Some track pieces reference segment objects that are not in the archive.
+    // Attach them to the nearest resolved ride so its circuit stays complete.
+    var resolved = TrackPieces.Where(piece => piece.RideId != 0).ToList();
+    if (resolved.Count == 0) return;
+    for (var i = 0; i < TrackPieces.Count; i++) {
+      var piece = TrackPieces[i];
+      if (piece.RideId != 0) continue;
+      var nearest = resolved
+        .OrderBy(r => Math.Abs(r.Column - piece.Column) + Math.Abs(r.Row - piece.Row))
+        .First();
+      if (Math.Abs(nearest.Column - piece.Column) + Math.Abs(nearest.Row - piece.Row) <= MaxOrphanDistance)
+        TrackPieces[i] = piece with { RideId = nearest.RideId };
+    }
   }
+
+  /// <summary>How far (in tiles) an orphaned track piece may be from a ride to join it.</summary>
+  private const int MaxOrphanDistance = 10;
 
   // Ride, stall and attraction instances, with their names and type symbols.
   private string SymbolOf(OpenCobra.OVL.Files.DatArchive dat, object? sceneryId) =>
