@@ -66,6 +66,10 @@ public readonly struct GLState : IDisposable {
   private readonly bool stencilTestEnabled;
   private readonly bool scissorTestEnabled;
   private readonly int frontAndBackPolygonMode;
+  /// <summary>
+  /// Whether the context is OpenGL ES, which has no <c>glPolygonMode</c>.
+  /// </summary>
+  private readonly bool isEs;
 
   // FIXME: This feels incorrect. See
   public readonly bool IsCoreProfile =>
@@ -74,7 +78,9 @@ public readonly struct GLState : IDisposable {
 
   private GLState(GL gl) {
     this.gl = gl;
-    if (Version.TryParse(gl.GetStringS(StringName.Version), out var version))
+    var versionString = gl.GetStringS(StringName.Version);
+    isEs = versionString.Contains("OpenGL ES");
+    if (Version.TryParse(versionString, out var version))
       this.version = version;
     else this.version = new();
     contextFlags = (ContextFlagMask)gl.GetInteger(GetPName.ContextFlags);
@@ -106,8 +112,11 @@ public readonly struct GLState : IDisposable {
     scissorTestEnabled = gl.IsEnabled(EnableCap.ScissorTest);
 
     Span<int> polyMode = stackalloc int[2];
-    gl.GetInteger(GLEnum.PolygonMode, polyMode);
-    frontAndBackPolygonMode = polyMode[0];
+    // OpenGL ES has no polygon mode state to capture.
+    if (!isEs) {
+      gl.GetInteger(GLEnum.PolygonMode, polyMode);
+      frontAndBackPolygonMode = polyMode[0];
+    }
   }
 
   /// <summary>
@@ -158,8 +167,11 @@ public readonly struct GLState : IDisposable {
       (BlendingFactor)blendDstAlpha);
     gl.CheckError("GLState restore BlendFunc");
 
-    gl.PolygonMode(TriangleFace.FrontAndBack, (PolygonMode)frontAndBackPolygonMode);
-    gl.CheckError("GLState restore PolygonMode");
+    // OpenGL ES has no glPolygonMode to restore.
+    if (!isEs) {
+      gl.PolygonMode(TriangleFace.FrontAndBack, (PolygonMode)frontAndBackPolygonMode);
+      gl.CheckError("GLState restore PolygonMode");
+    }
 
     gl.Scissor(scissorBoxX, scissorBoxY, scissorBoxWidth, scissorBoxHeight);
     gl.CheckError("GLState restore ScissorBox");
