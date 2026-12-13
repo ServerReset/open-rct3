@@ -18,5 +18,9 @@ namespace OpenRCT3.Simulation;
 /// <param name="Height">Placement height in metres.</param>
 /// <param name="TicketPrice">Price per rider, in the units the game stores.</param>
 /// <param name="ModelSymbol">A scenery symbol standing in for the ride's model (platform, else entrance), or empty.</param>
+/// <param name="ObjectId">Archive object id of the ride instance, matching <see cref="ParkTrackPiece.RideId"/>.</param>
+/// <param name="CarsPerTrain">Cars in one train of the ride.</param>
+/// <param name="Trains">Number of trains the ride runs.</param>
 public sealed record ParkRide(string Kind, string Name, string Type, int RunningCost = 0,
-  int Column = -1, int Row = -1, float Height = 0, int TicketPrice = 0, string ModelSymbol = "");
+  int Column = -1, int Row = -1, float Height = 0, int TicketPrice = 0, string ModelSymbol = "",
+  ulong ObjectId = 0, int CarsPerTrain = 3, int Trains = 1);

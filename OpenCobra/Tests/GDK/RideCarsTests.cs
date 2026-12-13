@@ -52,6 +52,15 @@ public class RideCarsTests {
   }
 
   [Test]
+  public void TrainLengthComesFromTheRide() {
+    var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
+    park.Rides.Add(new ParkRide("coaster", "Coaster", "test:anr", ObjectId: 7, CarsPerTrain: 2));
+    var cars = new RideCars(park);
+
+    Assert.That(cars.Cars.Count(car => car.RideId == 7), Is.EqualTo(2));
+  }
+
+  [Test]
   public void CarWrapsAroundTheClosedCircuit() {
     // A 3-4-5 style loop: circuit length is 100 out and 100 back.
     var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));

@@ -354,7 +354,10 @@ public class Park {
       var modelSymbol = platformSymbols.GetValueOrDefault(obj.Id)
         ?? entranceSymbols.GetValueOrDefault(obj.Id, string.Empty);
       Rides.Add(new ParkRide(kind, name, type, runningCost,
-        placement.Item1, placement.Item2, placement.Item3, ticketPrice, modelSymbol));
+        placement.Item1, placement.Item2, placement.Item3, ticketPrice, modelSymbol,
+        obj.Id,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("NCarsPerTrain") ?? 3),
+        Convert.ToInt32(obj.Values.GetValueOrDefault("NTrains") ?? 1)));
     }
   }
 

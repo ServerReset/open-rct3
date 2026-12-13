@@ -128,7 +128,9 @@ public class RideCars : OpenCobra.GDK.Game.System {
     foreach (var (rideId, circuit) in circuits) {
       var distance = distances[rideId] + step;
       distances[rideId] = distance;
-      for (var i = 0; i < CarsPerRide; i++) {
+      // Use the ride's own train length when the park knows it.
+      var carsPerTrain = park.Rides.FirstOrDefault(ride => ride.ObjectId == rideId)?.CarsPerTrain ?? CarsPerRide;
+      for (var i = 0; i < carsPerTrain; i++) {
         var carDistance = distance - i * CarSpacing;
         var position = circuit.PositionAt(carDistance);
         // Heading from a point slightly ahead on the circuit.
