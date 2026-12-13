@@ -128,6 +128,64 @@ public class DatArchiveTests {
     }
   }
 
+  // Builds an archive exercising structured values: vector, reference, struct and list.
+  private static byte[] StructuredFixture() {
+    var bytes = new List<byte>();
+    void U16(int value) => bytes.AddRange(BitConverter.GetBytes((ushort)value));
+    void U32(uint value) => bytes.AddRange(BitConverter.GetBytes(value));
+    void Str(string value) {
+      U16(value.Length);
+      bytes.AddRange(System.Text.Encoding.Latin1.GetBytes(value));
+    }
+    void Field(string name, string type, uint size, int children = 0) {
+      Str(name); Str(type); U32(size); U32((uint)children);
+    }
+
+    U32(1);                                  // one type
+    Str("Structured");
+    U32(4);                                  // four fields
+    Field("V", "vector3", 12);
+    Field("R", "reference", 8);
+    Field("S", "struct", 0, children: 1);
+    Str("X"); Str("int32"); U32(4); U32(0);
+    Field("L", "list", 0, children: 1);
+    Str("Y"); Str("int32"); U32(4); U32(0);
+
+    U32(1);                                  // one object
+    U32(0);                                  // type index
+    bytes.AddRange(BitConverter.GetBytes(5UL));
+    bytes.AddRange(BitConverter.GetBytes(1.5f));
+    bytes.AddRange(BitConverter.GetBytes(-2f));
+    bytes.AddRange(BitConverter.GetBytes(3f));
+    bytes.AddRange(BitConverter.GetBytes(9UL));
+    U32(4);                                  // struct payload length
+    bytes.AddRange(BitConverter.GetBytes(7));
+    U32(12);                                 // list payload length (count included)
+    U32(2);                                  // two items
+    bytes.AddRange(BitConverter.GetBytes(11));
+    bytes.AddRange(BitConverter.GetBytes(13));
+    return [.. bytes];
+  }
+
+  [Test]
+  public void Save_RoundTripsStructuredValues() {
+    var source = Path.GetTempFileName();
+    var saved = Path.GetTempFileName();
+    File.WriteAllBytes(source, StructuredFixture());
+    try {
+      using (var dat = DatArchive.Load(source)) dat.Save(saved);
+      using var reloaded = DatArchive.Load(saved);
+      var values = reloaded.Objects[0].Values;
+      Assert.That(values["V"], Is.EqualTo(new System.Numerics.Vector3(1.5f, -2f, 3f)));
+      Assert.That(values["R"], Is.EqualTo(9UL));
+      Assert.That((Dictionary<string, object?>)values["S"]!, Does.ContainKey("X").WithValue(7));
+      Assert.That(values["L"], Is.EqualTo(new List<object?> { 11, 13 }));
+    } finally {
+      File.Delete(source);
+      File.Delete(saved);
+    }
+  }
+
   [Test]
   public void Load_RejectsNonArchive() {
     var data = new byte[16];
