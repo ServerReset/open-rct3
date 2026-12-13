@@ -906,6 +906,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private const float OrbitRadiansPerPixel = 0.005f;
   private const float TapSlopPixels = 20f;
   private bool dragging;
+  private readonly AndroidInputAdapter inputAdapter = new();
   private bool pathTool;
   private bool sceneryTool;
   private string sceneryToolSymbol = "";
@@ -917,6 +918,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
   public override bool OnTouchEvent(MotionEvent? e) {
     if (e == null) return base.OnTouchEvent(e);
+    // Keep the original input State model in step with the touch stream.
+    inputAdapter.OnTouch(e);
     switch (e.ActionMasked) {
       case MotionEventActions.Down:
         dragging = true;
