@@ -32,7 +32,7 @@ public sealed class TouchPalette(Action<string> onTool) : IWindow {
     if (!Open) return;
     var open = Open;
     var size = ImGui.GetIO().DisplaySize;
-    ImGui.SetNextWindowPos(new Vector2(24, 400), ImGuiCond.Once);
+    ImGui.SetNextWindowPos(new Vector2(size.X - 400, 400), ImGuiCond.Once);
     ImGui.SetNextWindowSize(new Vector2(360, 0), ImGuiCond.Once);
     ImGui.Begin("Tools", ref open, ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse);
 
