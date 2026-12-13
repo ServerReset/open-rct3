@@ -22,6 +22,7 @@ public class Editor(Park? park = null) : IWindow {
   private Vector2 lastPos = new(float.NaN, float.NaN);
   private string? saveStatus;
   private bool financesOpen;
+  private bool objectivesOpen;
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
@@ -71,10 +72,25 @@ public class Editor(Park? park = null) : IWindow {
     }
     if (ImGui.Button("Choose Objectives & Challenges", new Vector2(ButtonWidth, 0))) {
       // TODO: Open objectives dialog
+      objectivesOpen = true;
     }
 
     ImGui.End();
     if (open != Open) Open = open;
+
+    if (objectivesOpen) {
+      ImGui.Begin("Objectives & Challenges", ref objectivesOpen);
+      if (park == null) ImGui.Text("No park loaded");
+      else if (park.Objectives.Count == 0) ImGui.Text("This park has no objectives.");
+      else foreach (var objective in park.Objectives) {
+        ImGui.Separator();
+        ImGui.Text($"Objective - prize {objective.Prize}");
+        foreach (var condition in objective.Conditions)
+          ImGui.Text($"  {condition.Type}: {condition.Value} " +
+            (condition.HeldMonths > 0 ? $"(held {condition.HeldMonths} months)" : ""));
+      }
+      ImGui.End();
+    }
 
     if (financesOpen) {
       ImGui.Begin("Finances", ref financesOpen);
