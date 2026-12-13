@@ -361,6 +361,28 @@ public class SimulationTests {
   }
 
   [Test]
+  public void GroupsLeaveTogether() {
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+    var sizes = guests.Guests.Where(g => g.GroupId != 0)
+      .GroupBy(g => g.GroupId).ToDictionary(g => g.Key, g => g.Count());
+    Assert.That(sizes, Is.Not.Empty);
+
+    // A long jump ends every scheduled stay.
+    clock.Update(TimeSpan.FromSeconds(1000));
+    guests.Update(TimeSpan.Zero);
+
+    foreach (var (id, size) in sizes) {
+      var now = guests.Guests.Count(g => g.GroupId == id);
+      Assert.That(now, Is.Zero.Or.EqualTo(size), $"group {id} should leave whole");
+    }
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.

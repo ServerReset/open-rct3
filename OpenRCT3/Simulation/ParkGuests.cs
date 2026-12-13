@@ -320,16 +320,21 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       }
     }
 
+    // Guests leave when the stay ends, or early when unhappy or broke, and a
+    // group leaves as a whole.
+    var leavingGroups = inPark
+      .Where(guest => guest.GroupId != 0 &&
+        (guest.LeavesAt <= gameMinutes || guest.Satisfaction <= 0 || guest.Wallet <= 0))
+      .Select(guest => guest.GroupId).ToHashSet();
     for (var i = inPark.Count - 1; i >= 0; i--) {
       var guest = inPark[i];
-      // Unhappy or broke guests give up early; everyone else leaves when the stay ends.
-      var unhappy = guest.Satisfaction <= 0;
-      var broke = guest.Wallet <= 0;
-      if (guest.LeavesAt > gameMinutes && !unhappy && !broke) continue;
+      if (guest.LeavesAt > gameMinutes && guest.Satisfaction > 0 && guest.Wallet > 0 &&
+          !leavingGroups.Contains(guest.GroupId)) continue;
       inPark.RemoveAt(i);
       Departures++;
-      if (unhappy && guest.LeavesAt > gameMinutes) UnhappyDepartures++;
-      if (broke && guest.LeavesAt > gameMinutes) BrokeDepartures++;
+      var early = guest.LeavesAt > gameMinutes;
+      if (early && guest.Satisfaction <= 0) UnhappyDepartures++;
+      if (early && guest.Wallet <= 0) BrokeDepartures++;
     }
   }
 }
