@@ -61,6 +61,7 @@ public class ParkSaveTests {
     Assert.That(park.GuestEnergy.Where(v => !float.IsFinite(v)), Is.Empty);
     Assert.That(park.GuestFavouriteRides.Count, Is.LessThanOrEqualTo(park.Guests));
     Assert.That(park.GuestNauseaTolerance.Count, Is.LessThanOrEqualTo(park.Guests));
+    Assert.That(park.GuestInPark.Count, Is.LessThanOrEqualTo(park.Guests));
     // HappinessF is normalized (observed 0.0-1.0 on Money Pit), but this archive
     // may not store it per guest, so only finiteness of what is present is required;
     // ParkGuests clamps the value when seeding satisfaction.

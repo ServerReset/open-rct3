@@ -212,6 +212,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       // Spread the guests the park file starts with across the stay window,
       // keeping the wallets the archive stored for them.
       for (var i = 0; i < park.Guests; i++) {
+        // Guests the file has on their way in or out are not in the park yet.
+        if (i < park.GuestInPark.Count && !park.GuestInPark[i]) continue;
         var wallet = i < park.GuestWallets.Count ? park.GuestWallets[i] : StartingWallet;
         var energy = i < park.GuestEnergy.Count ? Math.Clamp(park.GuestEnergy[i] * 100.0, 0, 100) : 100;
         var happiness = i < park.GuestHappiness.Count ? Math.Clamp(park.GuestHappiness[i] * 100.0, 0, 100) : 100;

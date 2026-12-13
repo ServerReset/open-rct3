@@ -101,6 +101,8 @@ public class Park {
   public List<ulong> GuestFavouriteRides { get; } = [];
   /// <summary>Each guest's nausea tolerance, in file order.</summary>
   public List<int> GuestNauseaTolerance { get; } = [];
+  /// <summary>Whether each guest is physically in the park, in file order.</summary>
+  public List<bool> GuestInPark { get; } = [];
 
   /// <summary>The scenario's display name, when loaded from a park file.</summary>
   public string? ScenarioName { get; private set; }
