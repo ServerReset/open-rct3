@@ -17,7 +17,14 @@ public sealed class AndroidGLContext(AndroidGLSurface gl) : IGLContext {
 
   public void Clear() { }
   public void MakeCurrent() { }
-  public void SwapBuffers() => gl.SwapBuffers();
+  private int swaps;
+
+  public void SwapBuffers() {
+    gl.SwapBuffers();
+    // Visible in logcat as evidence that the hosted game's render path runs.
+    if (++swaps % 120 == 0)
+      global::Android.Util.Log.Info("OpenRCT3", $"host frame {swaps} swapped");
+  }
   public void SwapInterval(int interval) { }
 
   public nint GetProcAddress(string proc, int? slot = null) => gl.GetProcAddress(proc);
