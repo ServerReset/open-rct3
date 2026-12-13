@@ -913,6 +913,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private bool TryPickTile(float screenX, float screenY, out int column, out int row, out float surface) {
     column = row = -1;
     surface = 0;
+    var scene = ActiveScene;
+    var world = ActiveWorld;
     if (scene == null || world?.Terrain == null || gl == null) return false;
     var ndc = new Vector2((screenX / gl.Width) * 2f - 1f, 1f - (screenY / gl.Height) * 2f);
     var (origin, direction) = scene.Camera.RayThrough(ndc);
@@ -943,7 +945,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     return false;
   }
 
+  // The hosted original game exposes the same scene and world interfaces as the
+  // custom path, so tools fall back to it when the custom ones are not running.
+  private OpenCobra.GDK.Scene? ActiveScene => scene ?? gameHost?.Game.Scene;
+  private OpenRCT3.Simulation.World? ActiveWorld => world ?? gameHost?.Game.World;
+
   private void PlacePathAt(float screenX, float screenY) {
+    var world = ActiveWorld;
     if (!TryPickTile(screenX, screenY, out var column, out var row, out var surface) || world?.Park == null) {
       global::Android.Util.Log.Info("OpenRCT3", "place path: no terrain hit");
       return;
@@ -1024,7 +1032,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         gdkWindow?.Mouse.Touch(down: true, e.GetX(), e.GetY());
         if (MathF.Abs(e.GetX() - downX) > TapSlopPixels || MathF.Abs(e.GetY() - downY) > TapSlopPixels)
           moved = true;
-        scene?.Camera.Orbit(
+        ActiveScene?.Camera.Orbit(
           -(e.GetX() - lastTouchX) * OrbitRadiansPerPixel,
           (e.GetY() - lastTouchY) * OrbitRadiansPerPixel);
         lastTouchX = e.GetX();
