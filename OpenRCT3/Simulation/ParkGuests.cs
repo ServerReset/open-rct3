@@ -26,9 +26,10 @@ namespace OpenRCT3.Simulation;
 /// <param name="Hunger">How hungry the guest is, 0 (full) to 100 (starving).</param>
 /// <param name="Thirst">How thirsty the guest is, 0 (sated) to 100 (parched).</param>
 /// <param name="Wallet">Money the guest can still spend in the park.</param>
+/// <param name="Energy">How rested the guest is, 0 (exhausted) to 100.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
-  double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet) {
+  double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -58,6 +59,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double ThirstPerMinute = 100.0 / 180;
   /// <summary>Money each guest brings into the park.</summary>
   public const long StartingWallet = 2000;
+  /// <summary>Energy lost per path tile walked.</summary>
+  public const double EnergyPerTile = 0.5;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -176,7 +179,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       var guest = inPark[i];
       var hunger = Math.Min(100, guest.Hunger + HungerPerMinute * minutes);
       var thirst = Math.Min(100, guest.Thirst + ThirstPerMinute * minutes);
-      var decay = SatisfactionDecayPerMinute * minutes * (1 + (hunger + thirst) / 200);
+      // Hunger, thirst and tiredness all make the stay less enjoyable.
+      var decay = SatisfactionDecayPerMinute * minutes * (1 + (hunger + thirst) / 200 + (100 - guest.Energy) / 200);
       inPark[i] = guest with {
         Hunger = hunger,
         Thirst = thirst,
@@ -236,6 +240,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           TileX = best.Value.X,
           TileY = best.Value.Y,
           Walked = guest.Walked + 1,
+          Energy = Math.Max(0, guest.Energy - EnergyPerTile),
           TargetRide = reachedTarget ? PickRide(guest) : guest.TargetRide,
           Satisfaction = reachedTarget
             ? Math.Min(100, guest.Satisfaction + SatisfactionPerRide)
