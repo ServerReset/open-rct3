@@ -139,6 +139,28 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackTheParkNameAndHours() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    park.SetName("Renamed Park");
+    park.SetOpeningHours(600, 1200);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      using (var saved = DatArchive.Load(path)) {
+        Assert.That(saved.OfType("GUI2_DatDesc").First().Values["DatParkName"], Is.EqualTo("Renamed Park"));
+        var parkObject = saved.OfType("Park").First();
+        Assert.That(Convert.ToInt32(parkObject.Values["OpeningTimeMinutes"]), Is.EqualTo(600));
+        Assert.That(Convert.ToInt32(parkObject.Values["ClosingTimeMinutes"]), Is.EqualTo(1200));
+      }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_WritesBackRideStates() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);

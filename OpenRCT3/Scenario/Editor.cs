@@ -23,6 +23,7 @@ public class Editor(Park? park = null) : IWindow {
   private string? saveStatus;
   private bool financesOpen;
   private bool objectivesOpen;
+  private bool setupOpen;
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
@@ -65,6 +66,7 @@ public class Editor(Park? park = null) : IWindow {
     // Column of labeled buttons
     if (ImGui.Button("Setup Park", new Vector2(ButtonWidth, 0))) {
       // TODO: Open park dialog
+      setupOpen = true;
     }
     if (ImGui.Button("Choose Finances", new Vector2(ButtonWidth, 0))) {
       // TODO: Open finances dialog
@@ -77,6 +79,19 @@ public class Editor(Park? park = null) : IWindow {
 
     ImGui.End();
     if (open != Open) Open = open;
+
+    if (setupOpen) {
+      ImGui.Begin("Setup Park", ref setupOpen);
+      if (park != null) {
+        var name = park.ScenarioName ?? "";
+        if (ImGui.InputText("Park name", ref name, 64)) park.SetName(name);
+        var opening = park.OpeningTimeMinutes;
+        if (ImGui.InputInt("Opening (minutes)", ref opening)) park.SetOpeningHours(opening, park.ClosingTimeMinutes);
+        var closing = park.ClosingTimeMinutes;
+        if (ImGui.InputInt("Closing (minutes)", ref closing)) park.SetOpeningHours(park.OpeningTimeMinutes, closing);
+      } else ImGui.Text("No park loaded");
+      ImGui.End();
+    }
 
     if (objectivesOpen) {
       ImGui.Begin("Objectives & Challenges", ref objectivesOpen);

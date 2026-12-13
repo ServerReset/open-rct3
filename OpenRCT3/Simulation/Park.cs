@@ -130,6 +130,13 @@ public class Park {
   public long EntranceFee { get; private set; }
   /// <summary>Sets the price each entering guest pays.</summary>
   public void SetEntranceFee(long fee) => EntranceFee = fee;
+  /// <summary>Renames the park.</summary>
+  public void SetName(string name) => ScenarioName = name;
+  /// <summary>Sets the opening hours, in minutes since midnight.</summary>
+  public void SetOpeningHours(int opening, int closing) {
+    OpeningTimeMinutes = Math.Clamp(opening, 0, 24 * 60 - 1);
+    ClosingTimeMinutes = Math.Clamp(closing, 0, 24 * 60 - 1);
+  }
   /// <summary>Minutes since midnight the park opens and closes.</summary>
   public int OpeningTimeMinutes { get; private set; }
   public int ClosingTimeMinutes { get; private set; }
@@ -236,8 +243,11 @@ public class Park {
       desc.Values["DatYear"] = StartYear;
       desc.Values["DatMonth"] = StartMonth;
       desc.Values["DatMinutesSinceMidnight"] = StartTimeMinutes;
+      if (ScenarioName != null) desc.Values["DatParkName"] = ScenarioName;
     }
     if (dat?.OfType("Park").FirstOrDefault() is { } park) {
+      park.Values["OpeningTimeMinutes"] = OpeningTimeMinutes;
+      park.Values["ClosingTimeMinutes"] = ClosingTimeMinutes;
       if (guestCount is int count) SetPackedFloat(park.Values, "GuestsInPark", count);
       if (liveRating is float rating) SetPackedFloat(park.Values, "ParkRating", rating);
     }
