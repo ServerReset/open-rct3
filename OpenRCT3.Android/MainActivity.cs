@@ -214,6 +214,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     };
 
     gameHost = new GameHost();
+    // The custom HUD's tools are not drawn while hosting; the palette exposes them.
+    gameHost.Game.Scene.Windows.Add(new TouchPalette(tool => pathTool = tool == "Path"));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
