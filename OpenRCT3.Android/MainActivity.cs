@@ -222,6 +222,17 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       $"tracks={gameHost.Game.World.Park?.TrackPieces.Count} cars={rideCars?.Cars.Count}");
     gameHost.Start();
     global::Android.Util.Log.Info("OpenRCT3", "original Game started");
+
+    // Periodic simulation summary: proves the original loop advances the systems.
+    var summary = new Handler(Looper.MainLooper!);
+    void LogSummary() {
+      if (gameHost == null) return;
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"sim: clock={parkClock?.Now:HH:mm} guests={parkGuests?.Count ?? 0} " +
+        $"unhappy={parkGuests?.UnhappyDepartures ?? 0} cash={parkEconomy?.Cash ?? 0}");
+      summary.PostDelayed(LogSummary, 30000);
+    }
+    summary.PostDelayed(LogSummary, 30000);
   }
 
   // Builds a GDK scene holding one textured quad whose albedo comes from a decoded
