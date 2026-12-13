@@ -131,7 +131,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   // A random ride that has a placement, or -1.
   private int PickRide(ParkGuest guest) {
     var placed = park.Rides.Select((ride, index) => (ride, index))
-      .Where(pair => pair.ride.Column >= 0 && pair.ride.Row >= 0).ToList();
+      .Where(pair => pair.ride.Column >= 0 && pair.ride.Row >= 0)
+      // A broken ride attracts nobody while it is down.
+      .Where(pair => !(IsRideBroken?.Invoke(pair.index) ?? false)).ToList();
     if (placed.Count == 0) return -1;
     // Hungry or thirsty guests head for a stall when one is placed.
     if (guest.Hunger > 50 || guest.Thirst > 50) {

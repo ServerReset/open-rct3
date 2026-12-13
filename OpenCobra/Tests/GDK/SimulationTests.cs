@@ -220,6 +220,22 @@ public class SimulationTests {
   }
 
   [Test]
+  public void GuestsAvoidBrokenRides() {
+    var park = NewPark(rides: 2);
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    guests.IsRideBroken = rideIndex => rideIndex == 0;
+
+    clock.Update(TimeSpan.FromSeconds(120));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Guests, Is.Not.Empty);
+    Assert.That(guests.Guests.All(g => g.TargetRide == 1), Is.True);
+  }
+
+  [Test]
   public void Guests_DoNotBoardBrokenRides() {
     var park = new Park();
     park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", TicketPrice: 100, Column: 6, Row: 0));
