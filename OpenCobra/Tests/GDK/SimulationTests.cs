@@ -220,6 +220,22 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_PayTheEntranceFeeFromTheirWallet() {
+    var park = NewPark(rides: 4);
+    park.SetEntranceFee(150);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Count, Is.GreaterThan(0));
+    Assert.That(guests.EntranceIncome, Is.EqualTo(150 * guests.Count));
+    Assert.That(guests.Guests.All(g => g.Wallet == OpenRCT3.Simulation.ParkGuests.StartingWallet - 150), Is.True);
+  }
+
+  [Test]
   public void Guests_ArriveInGroups() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();

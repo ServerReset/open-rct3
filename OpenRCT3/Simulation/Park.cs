@@ -102,6 +102,8 @@ public class Park {
   public float InterestRate { get; private set; }
   /// <summary>Entrance fee per guest.</summary>
   public long EntranceFee { get; private set; }
+  /// <summary>Sets the price each entering guest pays.</summary>
+  public void SetEntranceFee(long fee) => EntranceFee = fee;
   /// <summary>Minutes since midnight the park opens and closes.</summary>
   public int OpeningTimeMinutes { get; private set; }
   public int ClosingTimeMinutes { get; private set; }

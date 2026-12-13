@@ -128,11 +128,20 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   private void Arrive() {
     // Guests enter in small groups (families, friends).
     var group = 1 + (int)(NextRandom() % 4);
+    var first = inPark.Count;
     for (var i = 0; i < group; i++) inPark.Add(Enter(nextId++, gameMinutes, NextStay()));
     Arrivals++;
     if (park.EntranceFee <= 0) return;
-    economy.Collect(park.EntranceFee);
-    EntranceIncome += park.EntranceFee;
+    // Every guest in the group pays the entrance fee from their wallet.
+    for (var i = first; i < inPark.Count; i++) {
+      if (inPark[i].Wallet < park.EntranceFee) continue;
+      inPark[i] = inPark[i] with {
+        Wallet = inPark[i].Wallet - park.EntranceFee,
+        Spent = inPark[i].Spent + park.EntranceFee
+      };
+      economy.Collect(park.EntranceFee);
+      EntranceIncome += park.EntranceFee;
+    }
   }
 
   /// <summary>
