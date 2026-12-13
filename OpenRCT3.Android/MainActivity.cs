@@ -239,6 +239,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"palette button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
     };
     gameHost.Game.Scene.Windows.Add(new TouchPalette(tool => pathTool = tool == "Path"));
+    ParkHud.LayoutChanged = (pos, size) =>
+      global::Android.Util.Log.Info("OpenRCT3", $"Park HUD at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    gameHost.Game.Scene.Windows.Add(new ParkHud(
+      () => $"{parkClock?.Now:MMM d HH:mm}   ${(parkEconomy?.CashDollars ?? 0):N0}   " +
+        $"Rating {(parkRating?.Rating ?? 0):F0}",
+      () => $"Guests {parkGuests?.Count ?? 0}   Riders {parkRides?.Riders ?? 0}   " +
+        $"Broken {BrokenRideCount()}"));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
