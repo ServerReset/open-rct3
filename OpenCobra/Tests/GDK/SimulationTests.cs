@@ -143,6 +143,23 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_EatAtStalls() {
+    var park = new Park();
+    park.Rides.Add(new ParkRide("stall", "Fries", "test:anr", TicketPrice: 50, Column: 6, Row: 0));
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+
+    clock.Update(TimeSpan.FromSeconds(600));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(rides.StatsFor(0).Riders, Is.GreaterThan(0), "guests should buy at the stall");
+    Assert.That(rides.Income, Is.GreaterThan(0));
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.

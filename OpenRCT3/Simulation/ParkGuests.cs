@@ -101,14 +101,20 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     var guest = new ParkGuest(id, arrivedAt, stay);
     if (park.Paths.Count == 0) return guest;
     var tile = park.Paths.Keys.ElementAt((int)(NextRandom() % park.Paths.Count));
-    return guest with { TileX = tile.X, TileY = tile.Y, TargetRide = PickRide() };
+    return guest with { TileX = tile.X, TileY = tile.Y, TargetRide = PickRide(guest) };
   }
 
   // A random ride that has a placement, or -1.
-  private int PickRide() {
+  private int PickRide(ParkGuest guest) {
     var placed = park.Rides.Select((ride, index) => (ride, index))
       .Where(pair => pair.ride.Column >= 0 && pair.ride.Row >= 0).ToList();
-    return placed.Count == 0 ? -1 : placed[(int)(NextRandom() % placed.Count)].index;
+    if (placed.Count == 0) return -1;
+    // Hungry guests head for a stall when one is placed.
+    if (guest.Hunger > 50) {
+      var stalls = placed.Where(pair => pair.ride.Kind == "stall").ToList();
+      if (stalls.Count > 0) return stalls[(int)(NextRandom() % stalls.Count)].index;
+    }
+    return placed[(int)(NextRandom() % placed.Count)].index;
   }
 
   private void Arrive() {
@@ -201,7 +207,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           TileX = best.Value.X,
           TileY = best.Value.Y,
           Walked = guest.Walked + 1,
-          TargetRide = reachedTarget ? PickRide() : guest.TargetRide,
+          TargetRide = reachedTarget ? PickRide(guest) : guest.TargetRide,
           Satisfaction = reachedTarget
             ? Math.Min(100, guest.Satisfaction + SatisfactionPerRide)
             : guest.Satisfaction,
