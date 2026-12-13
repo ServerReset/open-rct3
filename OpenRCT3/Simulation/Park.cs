@@ -28,6 +28,10 @@ public class Park {
   /// The archive this park was loaded from, kept so it can be saved again.
   /// </summary>
   private OpenCobra.OVL.Files.DatArchive? dat;
+  /// <summary>Live guest population to write back on save, or null to keep the archive's.</summary>
+  private int? guestCount;
+  /// <summary>Live park rating to write back on save, or null to keep the archive's.</summary>
+  private float? liveRating;
   /// <summary>
   /// The size of a single grid square in meters.
   /// </summary>
@@ -169,6 +173,15 @@ public class Park {
   }
 
   /// <summary>
+  /// Updates the guest population and rating from the running simulation so the
+  /// next <see cref="Save"/> persists them.
+  /// </summary>
+  public void UpdateGuests(int count, float rating) {
+    guestCount = count;
+    liveRating = rating;
+  }
+
+  /// <summary>
   /// Updates the calendar position from the running clock so the next
   /// <see cref="Save"/> persists it.
   /// </summary>
@@ -189,6 +202,17 @@ public class Park {
       desc.Values["DatMonth"] = StartMonth;
       desc.Values["DatMinutesSinceMidnight"] = StartTimeMinutes;
     }
+    if (dat?.OfType("Park").FirstOrDefault() is { } park) {
+      if (guestCount is int count) SetPackedFloat(park.Values, "GuestsInPark", count);
+      if (liveRating is float rating) SetPackedFloat(park.Values, "ParkRating", rating);
+    }
+  }
+
+  // Packed Park fields are fixed-capacity float vectors: a 12-byte header
+  // (sentinel, count, capacity) followed by 64 floats, whose slot 0 is the live value.
+  private static void SetPackedFloat(Dictionary<string, object?> values, string key, float value) {
+    if (values.GetValueOrDefault(key) is not byte[] bytes || bytes.Length < 16) return;
+    BitConverter.GetBytes(value).CopyTo(bytes, 12);
   }
 
   private void LoadPaths(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {

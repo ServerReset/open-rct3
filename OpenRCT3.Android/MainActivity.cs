@@ -210,6 +210,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       if (gameHost?.Game.World.Park is not { } park) return;
       if (parkEconomy != null) park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
       if (parkClock != null) park.UpdateTime(parkClock.Now);
+      park.UpdateGuests(parkGuests?.Count ?? 0, parkRating?.Rating ?? 0);
     };
 
     gameHost = new GameHost();

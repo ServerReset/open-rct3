@@ -1,0 +1,74 @@
+// ParkSaveTests
+//
+// Authors:
+//   - Chance Snow <git@chancesnow.me>
+//
+// Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
+using System;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using OpenCobra.OVL.Files;
+using OpenRCT3.Simulation;
+
+namespace OpenCobra.Tests.GDK;
+
+[TestFixture]
+public class ParkSaveTests {
+  // The Fun Valley park starts with an 80-byte preamble before the DAT schema.
+  private static DatArchive LoadFunValley() {
+    var assembly = typeof(ParkSaveTests).Assembly;
+    var resource = assembly.GetManifestResourceNames()
+      .First(name => name.EndsWith("Fun Valley Amusment park.dat"));
+    var path = Path.GetTempFileName();
+    using (var file = File.Create(path)) assembly.GetManifestResourceStream(resource)!.CopyTo(file);
+    try {
+      return DatArchive.Load(path);
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  // Packed Park fields: 12-byte header then 64 floats; slot 0 is the live value.
+  private static float Slot0(DatObject park, string key) =>
+    BitConverter.ToSingle((byte[])park.Values[key]!, 12);
+
+  [Test]
+  public void Save_WritesBackTheGuestPopulationAndRating() {
+    using var dat = LoadFunValley();
+    var terrain = Terrain.FromDat(dat);
+    var park = new Park();
+    park.LoadFrom(dat, terrain);
+
+    park.UpdateGuests(1234, 777f);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      using var saved = DatArchive.Load(path);
+      var parkObject = saved.OfType("Park").First();
+      Assert.That(Slot0(parkObject, "GuestsInPark"), Is.EqualTo(1234f));
+      Assert.That(Slot0(parkObject, "ParkRating"), Is.EqualTo(777f));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  public void Save_KeepsTheArchiveValuesUntilTheyAreUpdated() {
+    using var dat = LoadFunValley();
+    var terrain = Terrain.FromDat(dat);
+    var park = new Park();
+    park.LoadFrom(dat, terrain);
+    var originalGuests = Slot0(dat.OfType("Park").First(), "GuestsInPark");
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      using var saved = DatArchive.Load(path);
+      Assert.That(Slot0(saved.OfType("Park").First(), "GuestsInPark"), Is.EqualTo(originalGuests));
+    } finally {
+      File.Delete(path);
+    }
+  }
+}
