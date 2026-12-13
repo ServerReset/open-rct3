@@ -45,6 +45,7 @@ public class ParkSaveTests {
     // stored scale is not pinned down yet: only finiteness is required, and
     // ParkGuests clamps the value when seeding energy.
     Assert.That(park.GuestEnergy.Count, Is.LessThanOrEqualTo(park.Guests));
+    Assert.That(park.GuestFavouriteRides.Count, Is.LessThanOrEqualTo(park.Guests));
     // HappinessF is normalized (observed 0.0-1.0 on Money Pit), but this archive
     // may not store it per guest, so only finiteness of what is present is required;
     // ParkGuests clamps the value when seeding satisfaction.

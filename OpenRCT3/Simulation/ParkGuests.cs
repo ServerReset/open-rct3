@@ -28,10 +28,11 @@ namespace OpenRCT3.Simulation;
 /// <param name="Wallet">Money the guest can still spend in the park.</param>
 /// <param name="Energy">How rested the guest is, 0 (exhausted) to 100.</param>
 /// <param name="Nausea">How sick the guest feels, 0 (fine) to 100.</param>
+/// <param name="FavouriteRide">Object id of the guest's favourite ride, or 0.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
-  double Nausea = 0) {
+  double Nausea = 0, ulong FavouriteRide = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -133,6 +134,11 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       var stalls = placed.Where(pair => pair.ride.Kind == "stall").ToList();
       if (stalls.Count > 0) return stalls[(int)(NextRandom() % stalls.Count)].index;
     }
+    // Otherwise the favourite ride wins when it is placed.
+    if (guest.FavouriteRide != 0) {
+      var favourite = placed.FirstOrDefault(pair => pair.ride.ObjectId == guest.FavouriteRide);
+      if (favourite.ride != null) return favourite.index;
+    }
     return placed[(int)(NextRandom() % placed.Count)].index;
   }
 
@@ -208,8 +214,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var energy = i < park.GuestEnergy.Count ? Math.Clamp(park.GuestEnergy[i] * 100.0, 0, 100) : 100;
         var happiness = i < park.GuestHappiness.Count ? Math.Clamp(park.GuestHappiness[i] * 100.0, 0, 100) : 100;
         var nausea = i < park.GuestNausea.Count ? Math.Clamp(park.GuestNausea[i] * 100.0, 0, 100) : 0;
+        var favourite = i < park.GuestFavouriteRides.Count ? park.GuestFavouriteRides[i] : 0;
         inPark.Add(Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
-          with { Wallet = wallet, Energy = energy, Satisfaction = happiness, Nausea = nausea });
+          with { Wallet = wallet, Energy = energy, Satisfaction = happiness, Nausea = nausea, FavouriteRide = favourite });
       }
     }
 
