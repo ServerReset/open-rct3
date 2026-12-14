@@ -506,6 +506,20 @@ public class SimulationTests {
   }
 
   [Test]
+  public void PlacedPathsAndRidesCanBeRemoved() {
+    var park = NewPark(rides: 0);
+    park.Paths[(2, 3)] = new OpenRCT3.Simulation.PathTile();
+    Assert.That(park.TryRemovePath(2, 3), Is.True);
+    Assert.That(park.TryRemovePath(2, 3), Is.False);
+    Assert.That(park.Paths, Is.Empty);
+
+    Assert.That(park.TryPlaceRide(4, 6), Is.True);
+    Assert.That(park.TryRemoveRide(4, 6), Is.True);
+    Assert.That(park.TryRemoveRide(4, 6), Is.False);
+    Assert.That(park.Rides, Is.Empty);
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.

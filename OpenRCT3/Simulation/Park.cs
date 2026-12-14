@@ -404,6 +404,23 @@ public class Park {
       : string.Empty;
 
   /// <summary>
+  /// Removes the path on the given tile.
+  /// </summary>
+  /// <returns>False when the tile has no path.</returns>
+  public bool TryRemovePath(int column, int row) => Paths.Remove((column, row));
+
+  /// <summary>
+  /// Removes the ride standing on the given tile.
+  /// </summary>
+  /// <returns>False when the tile has no ride.</returns>
+  public bool TryRemoveRide(int column, int row) {
+    var index = Rides.FindIndex(ride => ride.Column == column && ride.Row == row);
+    if (index < 0) return false;
+    Rides.RemoveAt(index);
+    return true;
+  }
+
+  /// <summary>
   /// Places a generic ride on the given tile.
   /// </summary>
   /// <returns>False when the tile is outside the buildable area or already holds a ride.</returns>
