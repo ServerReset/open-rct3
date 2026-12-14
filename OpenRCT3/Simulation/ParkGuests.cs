@@ -99,6 +99,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public event Action<int>? RideBoarded;
   /// <summary>Whether a ride is broken down; hosts wire this to the rides system.</summary>
   public Func<int, bool>? IsRideBroken;
+  /// <summary>Raised after each update with a snapshot of the guests; hosts use it for rendering.</summary>
+  public event Action<IReadOnlyList<ParkGuest>>? Updated;
   /// <summary>Guests currently in the park.</summary>
   public int Count => inPark.Count;
   /// <summary>Guests that have entered since the park loaded.</summary>
@@ -383,5 +385,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       if (early && guest.Satisfaction <= 0) UnhappyDepartures++;
       if (early && guest.Wallet <= 0) BrokeDepartures++;
     }
+
+    // A copy, so hosts can read it from another thread.
+    Updated?.Invoke(inPark.ToArray());
   }
 }

@@ -252,6 +252,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     AttachRideCarMarkers(gameHost.Game.Scene);
     AttachSceneryMarkers(gameHost.Game.Scene);
     AttachRideMarkers(gameHost.Game.Scene);
+    AttachGuestMarkers(gameHost.Game.Scene);
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
@@ -496,6 +497,42 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       }
     }
     global::Android.Util.Log.Info("OpenRCT3", $"hosted rides: {models} models, {park.Rides.Count} rides");
+  }
+
+  private readonly Dictionary<long, Model> guestMarkers = [];
+  /// <summary>Most guest markers drawn at once.</summary>
+  private const int MaxGuestMarkers = 250;
+
+  // One marker per guest, moved from the snapshots the guests system publishes.
+  private void AttachGuestMarkers(Scene target) {
+    if (parkGuests == null) return;
+    var mesh = BuildMarkerMesh(new Vector4(0.3f, 0.7f, 1f, 1f));
+    var material = new AndroidFlat();
+    var main = new Handler(Looper.MainLooper!);
+    parkGuests.Updated += snapshot => main.Post(() => {
+      var seen = new HashSet<long>();
+      foreach (var guest in snapshot.Where(g => g.TileX >= 0).Take(MaxGuestMarkers)) {
+        seen.Add(guest.Id);
+        var position = Matrix4x4.CreateTranslation(
+          guest.TileX * OpenRCT3.Simulation.Park.TileSize,
+          guest.TileY * OpenRCT3.Simulation.Park.TileSize,
+          1f);
+        if (guestMarkers.TryGetValue(guest.Id, out var model)) {
+          model.Transform.Matrix = position;
+        } else {
+          var marker = new Model(mesh) {
+            Material = material,
+            Transform = new Transform { Matrix = position }
+          };
+          target.Models.Add(marker);
+          guestMarkers[guest.Id] = marker;
+        }
+      }
+      foreach (var id in guestMarkers.Keys.Where(id => !seen.Contains(id)).ToList()) {
+        target.Models.Remove(guestMarkers[id]);
+        guestMarkers.Remove(id);
+      }
+    });
   }
 
   // Park positions are in tiles; the terrain mesh is built at TileSize per tile.
