@@ -394,8 +394,12 @@ public class Park {
   /// <summary>
   /// Places a generic ride on the given tile.
   /// </summary>
-  /// <returns>False when a ride already stands on that tile.</returns>
+  /// <returns>False when the tile is outside the buildable area or already holds a ride.</returns>
   public bool TryPlaceRide(int column, int row, string name = "New Ride") {
+    var x = (column + 0.5f) * TileSize;
+    var y = (row + 0.5f) * TileSize;
+    if (x < BuildableBounds.Min.X || y < BuildableBounds.Min.Y ||
+        x > BuildableBounds.Max.X || y > BuildableBounds.Max.Y) return false;
     if (Rides.Any(ride => ride.Column == column && ride.Row == row)) return false;
     Rides.Add(new ParkRide("ride", name, "test:anr", Column: column, Row: row));
     return true;

@@ -435,6 +435,7 @@ public class SimulationTests {
     Assert.That(park.Rides[0].Row, Is.EqualTo(4));
 
     Assert.That(park.TryPlaceRide(3, 4), Is.False, "a tile holds one ride");
+    Assert.That(park.TryPlaceRide(1000, 1000), Is.False, "outside the buildable area");
     Assert.That(park.Rides, Has.Count.EqualTo(1));
   }
 
