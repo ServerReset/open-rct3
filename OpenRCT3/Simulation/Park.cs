@@ -268,7 +268,11 @@ public class Park {
       park.Values["OpeningTimeMinutes"] = OpeningTimeMinutes;
       park.Values["ClosingTimeMinutes"] = ClosingTimeMinutes;
       SetPackedFloat(park.Values, "IdealGuests", IdealGuests);
-      if (guestCount is int count) SetPackedFloat(park.Values, "GuestsInPark", count);
+      if (guestCount is int count) {
+        SetPackedFloat(park.Values, "GuestsInPark", count);
+        // Everyone the archive lists as on the way has arrived once the park runs.
+        SetPackedFloat(park.Values, "GuestsOnWayToPark", 0);
+      }
       if (liveRating is float rating) SetPackedFloat(park.Values, "ParkRating", rating);
     }
     if (rideStates != null)
