@@ -60,7 +60,7 @@ public class Park {
   /// <summary>
   /// The rectangular boundary of the buildable area.
   /// </summary>
-  public (Vector2 Min, Vector2 Max) BuildableBounds { get; }
+  public (Vector2 Min, Vector2 Max) BuildableBounds { get; private set; }
 
   /// <summary>
   /// The maximum corner-height rise across a single tile permitted for an at-grade path placement, in
@@ -163,6 +163,13 @@ public class Park {
   /// <param name="terrain">The terrain the park is laid out on.</param>
   public void LoadFrom(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {
     this.dat = dat;
+    // The loaded terrain defines the map: its tiles start at the origin, so the
+    // buildable area is (0,0) to (width*TileSize, height*TileSize), not the
+    // centered default of the parameterless constructor.
+    BuildableBounds = (
+      Vector2.Zero,
+      new Vector2(terrain.Width * TileSize, terrain.Height * TileSize)
+    );
     if (dat.OfType("GUI2_DatDesc").FirstOrDefault() is { } desc) {
       ScenarioName = desc.Values.GetValueOrDefault("DatParkName") as string;
       StartYear = Convert.ToInt32(desc.Values.GetValueOrDefault("DatYear") ?? 0);

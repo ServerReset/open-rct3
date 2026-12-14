@@ -69,7 +69,8 @@ public sealed class TouchPalette(Action<string, string?> onTool, IReadOnlyList<s
       ImGui.BeginChild("symbols", new Vector2(0, 240));
       var row = 0;
       foreach (var symbol in symbols) {
-        if (ImGui.Selectable(symbol, symbol == SelectedSymbol)) {
+        // Full-width buttons are reliable touch targets; a plain Selectable was not.
+        if (ImGui.Button(symbol, new Vector2(ImGui.GetContentRegionAvail().X, 48))) {
           SelectedSymbol = symbol;
           onTool("Scenery", symbol);
         }
