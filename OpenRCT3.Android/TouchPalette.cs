@@ -14,7 +14,7 @@ namespace OpenRCT3.Android;
 public sealed class TouchPalette(Action<string, string?> onTool, IReadOnlyList<string>? symbols = null)
   : IWindow {
   /// <summary>The tools in display order; "Camera" is the plain look-around mode.</summary>
-  public static readonly string[] Tools = ["Camera", "Path", "Ride", "Scenery"];
+  public static readonly string[] Tools = ["Camera", "Path", "Ride", "Scenery", "Bulldoze"];
 
   /// <summary>The scenery symbol chosen in the picker.</summary>
   public string? SelectedSymbol { get; private set; }

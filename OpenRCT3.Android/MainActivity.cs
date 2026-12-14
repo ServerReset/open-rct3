@@ -255,6 +255,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     gameHost.Game.Scene.Windows.Add(new TouchPalette((tool, symbol) => {
       pathTool = tool == "Path";
       rideTool = tool == "Ride";
+      bulldozeTool = tool == "Bulldoze";
       sceneryTool = tool == "Scenery";
       if (symbol != null) {
         sceneryToolSymbol = symbol;
@@ -1173,6 +1174,20 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       $"place ride at {column},{row}: {(placed ? "ok" : "rejected")} (rides {world.Park.Rides.Count})");
   }
 
+  // Removes the ride or path on the tapped tile.
+  private void BulldozeAt(float screenX, float screenY) {
+    var world = ActiveWorld;
+    if (!TryPickTile(screenX, screenY, out var column, out var row, out _) || world?.Park == null) {
+      global::Android.Util.Log.Info("OpenRCT3", "bulldoze: no terrain hit");
+      return;
+    }
+    var removed = world.Park.TryRemoveRide(column, row)
+      ? "ride"
+      : world.Park.TryRemovePath(column, row) ? "path" : "nothing";
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"bulldoze at {column},{row}: {removed} (rides {world.Park.Rides.Count}, paths {world.Park.Paths.Count})");
+  }
+
   private void PlaceSceneryAt(float screenX, float screenY) {
     var world = ActiveWorld;
     var scene = ActiveScene;
@@ -1224,6 +1239,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private readonly AndroidInputAdapter inputAdapter = new();
   private bool pathTool;
   private bool rideTool;
+  private bool bulldozeTool;
   private bool sceneryTool;
   private string sceneryToolSymbol = "";
   private bool moved;
@@ -1289,6 +1305,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         if (!moved && !OverUi(e.GetX(), e.GetY())) {
           if (pathTool) PlacePathAt(e.GetX(), e.GetY());
           else if (rideTool) PlaceRideAt(e.GetX(), e.GetY());
+          else if (bulldozeTool) BulldozeAt(e.GetX(), e.GetY());
           else if (sceneryTool) PlaceSceneryAt(e.GetX(), e.GetY());
         }
         break;
