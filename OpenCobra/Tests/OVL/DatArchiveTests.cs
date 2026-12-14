@@ -123,6 +123,16 @@ public class DatArchiveTests {
       Assert.That(dat.Types, Is.Not.Empty);
       Assert.That(dat.Types.Select(t => t.Name), Does.Contain("GUI2_DatDesc"));
       Assert.That(dat.Objects, Is.Not.Empty);
+
+      // Saving keeps the preamble, so the file stays in its original format.
+      var saved = Path.GetTempFileName();
+      try {
+        dat.Save(saved);
+        Assert.That(File.ReadAllBytes(saved).Take(80),
+          Is.EqualTo(File.ReadAllBytes(path).Take(80)));
+      } finally {
+        File.Delete(saved);
+      }
     } finally {
       File.Delete(path);
     }

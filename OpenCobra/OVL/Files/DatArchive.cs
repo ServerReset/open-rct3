@@ -70,6 +70,8 @@ public sealed class DatArchive : IDisposable {
   // Magic and length of the optional archive preamble some DAT variants start with.
   private const uint PreambleMagic = 0xF11EDA2A;
   private const int PreambleLength = 80;
+  /// <summary>The original preamble bytes, written back verbatim by <see cref="Save"/>.</summary>
+  private byte[]? preamble;
   private readonly BinaryReader reader;
 
   public List<DatType> Types { get; } = [];
@@ -129,7 +131,8 @@ public sealed class DatArchive : IDisposable {
       // before the usual schema.
       Position = 8;
       if (ReadU32() != PreambleMagic) throw new InvalidDataException("Not a DAT archive");
-      Position = PreambleLength;
+      Position = 0;
+      preamble = reader.ReadBytes(PreambleLength);
       typeCount = ReadU32();
     }
     if (typeCount == 0 || typeCount >= 400)
@@ -241,6 +244,8 @@ public sealed class DatArchive : IDisposable {
   /// </remarks>
   public void Save(string path) {
     using var writer = new BinaryWriter(File.Create(path), Encoding.Latin1);
+    // Keep the source's format version: the preamble belongs to the archive.
+    if (preamble != null) writer.Write(preamble);
     writer.Write((uint)Types.Count);
     foreach (var type in Types) {
       WriteShortString(writer, type.Name);
