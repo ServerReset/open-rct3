@@ -50,6 +50,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkRating? parkRating;
   private OpenRCT3.Simulation.ParkLitter? parkLitter;
   private OpenRCT3.Simulation.ParkStaff? parkStaff;
+  private OpenRCT3.Simulation.ParkMechanics? parkMechanics;
   private OpenRCT3.Simulation.ParkGoals? parkGoals;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private OpenRCT3.Simulation.RideCars? rideCars;
@@ -286,7 +287,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Broke {parkGuests?.BrokeDepartures ?? 0}",
       () => { parkStaff?.Hire(); },
       () => { parkStaff?.Fire(); },
+      () => { parkMechanics?.Hire(); },
+      () => { parkMechanics?.Fire(); },
       () => $"Handymen {parkStaff?.Handymen ?? 0}   Litter {parkLitter?.Total ?? 0}   " +
+        $"Mechanics {parkMechanics?.Mechanics ?? 0}   Repairs {parkMechanics?.Repaired ?? 0}   " +
         $"Goals {parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}"));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
@@ -456,6 +460,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkStaff = new OpenRCT3.Simulation.ParkStaff(target.Park, parkClock, parkEconomy, parkLitter);
       target.AddSystem(parkStaff);
       parkStaff.Start();
+      parkMechanics = new OpenRCT3.Simulation.ParkMechanics(target.Park, parkClock, parkEconomy, parkRides);
+      target.AddSystem(parkMechanics);
+      parkMechanics.Start();
       parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides, parkLitter);
       target.AddSystem(parkRating);
       parkRating.Start();

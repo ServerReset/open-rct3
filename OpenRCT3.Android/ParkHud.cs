@@ -12,7 +12,8 @@ namespace OpenRCT3.Android;
 
 /// <summary>On-screen park status for the hosted game.</summary>
 public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? hire = null,
-  Action? fire = null, Func<string>? staff = null) : IWindow {
+  Action? fire = null, Func<string>? staff = null, Action? hireMechanic = null,
+  Action? fireMechanic = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
   /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
@@ -39,6 +40,11 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
     if (hire != null && fire != null) ImGui.SameLine();
     if (fire != null && ImGui.Button("Fire handyman")) fire();
     if (fire != null) ButtonRect?.Invoke("Fire", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    if (hireMechanic != null && ImGui.Button("Hire mechanic")) hireMechanic();
+    if (hireMechanic != null) ButtonRect?.Invoke("HireMechanic", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    if (hireMechanic != null && fireMechanic != null) ImGui.SameLine();
+    if (fireMechanic != null && ImGui.Button("Fire mechanic")) fireMechanic();
+    if (fireMechanic != null) ButtonRect?.Invoke("FireMechanic", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
 
     var pos = ImGui.GetWindowPos();
     var windowSize = ImGui.GetWindowSize();

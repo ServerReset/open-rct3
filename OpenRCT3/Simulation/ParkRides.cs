@@ -80,6 +80,30 @@ public class ParkRides : OpenCobra.GDK.Game.System {
   public double RepairRemaining(int rideIndex) =>
     IsBroken(rideIndex) ? brokenUntil[rideIndex] - gameMinutes : 0;
 
+  /// <summary>Ride indexes that are broken down right now.</summary>
+  public IReadOnlyList<int> BrokenRides {
+    get {
+      var broken = new List<int>();
+      for (var i = 0; i < brokenUntil.Length; i++)
+        if (IsBroken(i)) broken.Add(i);
+      return broken;
+    }
+  }
+
+  /// <summary>
+  /// Repairs a broken ride at once, as a mechanic would.
+  /// </summary>
+  /// <returns>False when the ride was not broken.</returns>
+  public bool Repair(int rideIndex) {
+    if (!IsBroken(rideIndex)) return false;
+    brokenUntil[rideIndex] = 0;
+    Repairs++;
+    return true;
+  }
+
+  /// <summary>Rides repaired by staff since the park loaded.</summary>
+  public long Repairs { get; private set; }
+
   // Deterministic xorshift so breakdowns are reproducible.
   private uint NextRandom() {
     random ^= random << 13;
