@@ -113,6 +113,24 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsQueueLines() {
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
+    var park = new Park();
+    park.LoadFrom(file.Archive, terrain);
+
+    Assert.That(park.QueueLines, Is.Not.Empty);
+    Assert.That(park.QueueLines.All(line => line.RideIndex >= 0 && line.RideIndex < park.Rides.Count),
+      Is.True, "every line serves a ride");
+    Assert.That(park.QueueLines.All(line => line.Size > 0), Is.True);
+    Assert.That(park.QueueLines.All(line => line.Head != (-1, -1)), Is.True);
+    foreach (var line in park.QueueLines) {
+      Assert.That(line.Tiles, Is.Not.Empty, $"line at {line.Head} has tiles");
+      Assert.That(line.Tiles[0], Is.EqualTo(line.Head), "tiles start at the head");
+    }
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);

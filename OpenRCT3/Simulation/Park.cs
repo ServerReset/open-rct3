@@ -92,6 +92,9 @@ public class Park {
   /// <summary>Every track piece of the park's tracked rides, in file order.</summary>
   public List<ParkTrackPiece> TrackPieces { get; } = [];
 
+  /// <summary>Every ride queue line, with the ride it serves and its tiles.</summary>
+  public List<ParkQueueLine> QueueLines { get; } = [];
+
   /// <summary>Every placed scenery item, in file order.</summary>
   public List<ParkScenery> Scenery { get; } = [];
 
@@ -199,6 +202,7 @@ public class Park {
     LoadWater(dat, terrain);
     LoadRides(dat);
     LoadTrackPieces(dat);
+    LoadQueueLines(dat);
     LoadScenery(dat);
     LoadObjectives(dat);
   }
@@ -396,6 +400,58 @@ public class Park {
 
   /// <summary>How far (in tiles) an orphaned track piece may be from a ride to join it.</summary>
   private const int MaxOrphanDistance = 10;
+
+  // Each queue path tile names its queue line, and the line names its ride, head
+  // tile and capacity. Tiles are ordered by walking from the head outward.
+  private void LoadQueueLines(OpenCobra.OVL.Files.DatArchive dat) {
+    var tilesByLine = new Dictionary<ulong, HashSet<(int X, int Y)>>();
+    foreach (var obj in dat.OfType("PathQueue")) {
+      if (obj.Values.GetValueOrDefault("QueueLine") is not ulong lineRef) continue;
+      var column = Convert.ToInt32(obj.Values.GetValueOrDefault("ColIndex") ?? -1);
+      var row = Convert.ToInt32(obj.Values.GetValueOrDefault("RowIndex") ?? -1);
+      if (column < 0 || row < 0) continue;
+      if (!tilesByLine.TryGetValue(lineRef, out var tiles))
+        tilesByLine[lineRef] = tiles = [];
+      tiles.Add((column, row));
+    }
+
+    foreach (var line in dat.OfType("QueueLine")) {
+      if (line.Values.GetValueOrDefault("RideInstance") is not ulong rideRef) continue;
+      var rideIndex = Rides.FindIndex(ride => ride.ObjectId == rideRef);
+      if (rideIndex < 0) continue;
+      var head = line.Values.GetValueOrDefault("HeadTile") is ulong headRef &&
+        dat.ObjectsById.TryGetValue(headRef, out var headObject)
+          ? (Convert.ToInt32(headObject.Values.GetValueOrDefault("ColIndex") ?? -1),
+             Convert.ToInt32(headObject.Values.GetValueOrDefault("RowIndex") ?? -1))
+          : (-1, -1);
+      var tiles = tilesByLine.GetValueOrDefault(line.Id) ?? [];
+      QueueLines.Add(new ParkQueueLine(
+        rideIndex,
+        head,
+        Convert.ToInt32(line.Values.GetValueOrDefault("QueueSize") ?? 0),
+        OrderFromHead(head, tiles)));
+    }
+  }
+
+  private static readonly (int X, int Y)[] QueueSteps = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+
+  // Breadth-first from the head tile over the line's tiles; disconnected tiles follow.
+  private static IReadOnlyList<(int X, int Y)> OrderFromHead((int X, int Y) head,
+    IReadOnlyCollection<(int X, int Y)> tiles) {
+    var ordered = new List<(int X, int Y)>();
+    var seen = new HashSet<(int X, int Y)>();
+    if (tiles.Contains(head) && seen.Add(head)) ordered.Add(head);
+    for (var i = 0; i < ordered.Count; i++) {
+      var tile = ordered[i];
+      foreach (var step in QueueSteps) {
+        var next = (X: tile.X + step.X, Y: tile.Y + step.Y);
+        if (!tiles.Contains(next) || !seen.Add(next)) continue;
+        ordered.Add(next);
+      }
+    }
+    ordered.AddRange(tiles.Where(tile => !seen.Contains(tile)));
+    return ordered;
+  }
 
   // Ride, stall and attraction instances, with their names and type symbols.
   private string SymbolOf(OpenCobra.OVL.Files.DatArchive dat, object? sceneryId) =>

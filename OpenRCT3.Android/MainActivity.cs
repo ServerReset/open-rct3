@@ -344,7 +344,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"ads={parkMarketing?.Active ?? 0} boost={(parkMarketing?.ArrivalFactor ?? 1):F2} " +
         $"guards={parkSecurity?.Guards ?? 0} vandal={parkGuests?.Vandalisms ?? 0}/{parkGuests?.VandalAttempts ?? 0} " +
         $"entertainers={parkEntertainers?.Entertainers ?? 0} cheered={parkGuests?.EntertainedMinutes ?? 0:F0} " +
-        $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}");
+        $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0} " +
+        $"queues={gameHost?.Game.World.Park?.QueueLines.Count ?? 0}");
       summary.PostDelayed(LogSummary, 30000);
     }
     summary.PostDelayed(LogSummary, 30000);
