@@ -672,6 +672,51 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Goals_CompleteWhenConditionsAreMet() {
+    var park = NewPark(rides: 2);
+    park.Objectives.Add(new ParkObjective(0, 7, [new ParkGoalCondition("ParkGuestsCondition", 1, 0)]));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var rating = new ParkRating(park, guests, clock, rides);
+    var goals = new ParkGoals(park, clock, guests, rides, rating, economy);
+
+    goals.Update(TimeSpan.Zero);
+    Assert.That(goals.Completed, Is.Empty, "no guests yet");
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+    goals.Update(TimeSpan.Zero);
+
+    Assert.That(goals.Completed, Has.Count.EqualTo(1));
+    Assert.That(goals.Completed[0].Prize, Is.EqualTo(7));
+  }
+
+  [Test]
+  public void Goals_HoldTimeNeedsSustainedMonths() {
+    var park = NewPark(rides: 1);
+    // The rating is always at least 0, so only the hold time delays completion.
+    park.Objectives.Add(new ParkObjective(0, 0, [new ParkGoalCondition("ParkRatingCondition", 0, 1)]));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var rating = new ParkRating(park, guests, clock, rides);
+    var goals = new ParkGoals(park, clock, guests, rides, rating, economy);
+
+    goals.Update(TimeSpan.Zero);
+    // One real second is one in-game minute, so a game day is 1440 real seconds.
+    clock.Update(TimeSpan.FromSeconds(1440));
+    goals.Update(TimeSpan.Zero);
+    Assert.That(goals.Completed, Is.Empty, "the month has not passed yet");
+
+    clock.Update(TimeSpan.FromSeconds(44160));   // the rest of March, into April
+    goals.Update(TimeSpan.Zero);
+    Assert.That(goals.Completed, Has.Count.EqualTo(1));
+  }
+
+  [Test]
   public void Litter_AccumulatesAndCleans() {
     var litter = new ParkLitter();
     litter.Drop(3, 4);

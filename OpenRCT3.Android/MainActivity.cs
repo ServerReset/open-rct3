@@ -50,6 +50,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkRating? parkRating;
   private OpenRCT3.Simulation.ParkLitter? parkLitter;
   private OpenRCT3.Simulation.ParkStaff? parkStaff;
+  private OpenRCT3.Simulation.ParkGoals? parkGoals;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private OpenRCT3.Simulation.RideCars? rideCars;
   private readonly Dictionary<ulong, Model> carMarkers = [];
@@ -277,7 +278,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Broke {parkGuests?.BrokeDepartures ?? 0}",
       () => { parkStaff?.Hire(); },
       () => { parkStaff?.Fire(); },
-      () => $"Handymen {parkStaff?.Handymen ?? 0}   Litter {parkLitter?.Total ?? 0}"));
+      () => $"Handymen {parkStaff?.Handymen ?? 0}   Litter {parkLitter?.Total ?? 0}   " +
+        $"Goals {parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}"));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
@@ -447,6 +449,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides, parkLitter);
       target.AddSystem(parkRating);
       parkRating.Start();
+      // Scenario objectives are checked against the live park as it runs.
+      parkGoals = new OpenRCT3.Simulation.ParkGoals(target.Park, parkClock, parkGuests, parkRides,
+        parkRating, parkEconomy);
+      parkGoals.CompletedObjective += objective => global::Android.Util.Log.Info(
+        "OpenRCT3", $"objective completed: difficulty {objective.Difficulty} prize {objective.Prize}");
+      target.AddSystem(parkGoals);
+      parkGoals.Start();
       rideCars = new OpenRCT3.Simulation.RideCars(target.Park);
       // Broken rides keep their trains standing.
       rideCars.IsRideBroken = rideIndex => parkRides.IsBroken(rideIndex);
