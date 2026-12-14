@@ -15,6 +15,8 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
   Action? fire = null, Func<string>? staff = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
+  /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
+  public static Action<string, Vector2, Vector2>? ButtonRect;
 
   private Vector2 lastPos = new(float.NaN, float.NaN);
   private Vector2 lastSize = new(float.NaN, float.NaN);
@@ -33,8 +35,10 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
     ImGui.Text(detail());
     if (staff != null) ImGui.Text(staff());
     if (hire != null && ImGui.Button("Hire handyman")) hire();
+    if (hire != null) ButtonRect?.Invoke("Hire", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     if (hire != null && fire != null) ImGui.SameLine();
     if (fire != null && ImGui.Button("Fire handyman")) fire();
+    if (fire != null) ButtonRect?.Invoke("Fire", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
 
     var pos = ImGui.GetWindowPos();
     var windowSize = ImGui.GetWindowSize();

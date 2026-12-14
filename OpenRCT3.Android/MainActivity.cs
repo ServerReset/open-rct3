@@ -61,6 +61,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   // UI from taps on the park. WantCaptureMouse is a frame behind at tap time.
   private Vector4? editorRect;
   private Vector4? hudRect;
+  private readonly Dictionary<string, string> hudButtonRects = [];
   private Vector4? paletteRect;
   private Scene? scene;
   private Stopwatch? clock;
@@ -269,6 +270,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     ParkHud.LayoutChanged = (pos, size) => {
       hudRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
       global::Android.Util.Log.Info("OpenRCT3", $"Park HUD at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    };
+    ParkHud.ButtonRect = (label, min, max) => {
+      var rect = $"{min.X},{min.Y},{max.X},{max.Y}";
+      if (hudButtonRects.TryGetValue(label, out var old) && old == rect) return;
+      hudButtonRects[label] = rect;
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"HUD button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
     };
     gameHost.Game.Scene.Windows.Add(new ParkHud(
       () => $"{gameHost?.Game.World.Park?.ScenarioName ?? "Park"}   {parkClock?.Now:MMM d HH:mm}   " +
