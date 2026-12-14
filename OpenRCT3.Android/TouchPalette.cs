@@ -22,6 +22,7 @@ public sealed class TouchPalette(Action<string> onTool) : IWindow {
   public static Action<string, Vector2, Vector2>? ButtonRect;
 
   private Vector2 lastPos = new(float.NaN, float.NaN);
+  private Vector2 lastSize = new(float.NaN, float.NaN);
 
   public bool Open { get; private set; } = true;
 
@@ -39,9 +40,12 @@ public sealed class TouchPalette(Action<string> onTool) : IWindow {
     // Report the on-screen rectangle once per position change so device tests can
     // target the buttons with exact coordinates.
     var pos = ImGui.GetWindowPos();
-    if (pos != lastPos) {
+    var winSize = ImGui.GetWindowSize();
+    // Size matters too: the first frame is short before the buttons lay out.
+    if (pos != lastPos || winSize != lastSize) {
       lastPos = pos;
-      LayoutChanged?.Invoke(pos, ImGui.GetWindowSize());
+      lastSize = winSize;
+      LayoutChanged?.Invoke(pos, winSize);
     }
 
     foreach (var tool in Tools) {
