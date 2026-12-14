@@ -246,7 +246,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       pathTool = tool == "Path";
       rideTool = tool == "Ride";
       sceneryTool = tool == "Scenery";
-      if (symbol != null) sceneryToolSymbol = symbol;
+      if (symbol != null) {
+        sceneryToolSymbol = symbol;
+        global::Android.Util.Log.Info("OpenRCT3", $"scenery symbol: {symbol}");
+      }
     }, scenerySymbols));
     ParkHud.LayoutChanged = (pos, size) =>
       global::Android.Util.Log.Info("OpenRCT3", $"Park HUD at {pos.X},{pos.Y} size {size.X},{size.Y}");
@@ -1073,6 +1076,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     global::Android.Util.Log.Info("OpenRCT3",
       $"pick: ndc {ndc} origin {origin} dir {direction} terrain {terrain.Width}x{terrain.Height}");
     var logged = false;
+    // Best effort for grazing rays that never cross the surface: keep the tile
+    // the ray came closest to, and use it when the gap is small.
+    (int Column, int Row, float Surface, float Gap)? nearest = null;
+    const float NearestGapLimit = 60f;
 
     for (var distance = 0f; distance < 4000f; distance += 0.5f) {
       var point = origin + direction * distance;
@@ -1087,10 +1094,20 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         logged = true;
         global::Android.Util.Log.Info("OpenRCT3", $"pick: first tile {c},{r} at z {point.Z:F1} surface {h:F1} d {distance:F0}");
       }
-      if (point.Z > h + 0.5f) continue;
+      if (point.Z > h + 0.5f) {
+        var gap = point.Z - h;
+        if (nearest == null || gap < nearest.Value.Gap) nearest = (c, r, h, gap);
+        continue;
+      }
       column = c;
       row = r;
       surface = h;
+      return true;
+    }
+    if (nearest is { } fallback && fallback.Gap <= NearestGapLimit) {
+      column = fallback.Column;
+      row = fallback.Row;
+      surface = fallback.Surface;
       return true;
     }
     return false;
