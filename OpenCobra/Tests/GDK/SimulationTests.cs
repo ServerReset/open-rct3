@@ -795,4 +795,40 @@ public class SimulationTests {
     Assert.That(litter.Total, Is.EqualTo(10));
     Assert.That(dirty.Target, Is.LessThan(cleanTarget));
   }
+
+  // A park whose guests can never board, so their satisfaction drains out while
+  // they walk the paths. Identical runs except for the guard coverage.
+  private static ParkGuests RunUnhappyGuests(bool guarded) {
+    var park = NewPark(rides: 8);
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy) {
+      CanBoard = _ => false,
+      IsGuarded = _ => guarded
+    };
+    for (var i = 0; i < 1500; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+    }
+    return guests;
+  }
+
+  [Test]
+  public void Guests_UnhappyGuestsVandalize() {
+    var guests = RunUnhappyGuests(guarded: false);
+
+    Assert.That(guests.VandalAttempts, Is.GreaterThan(0), "unhappy guests lash out");
+    Assert.That(guests.Vandalisms, Is.EqualTo(guests.VandalAttempts), "nothing stops them");
+  }
+
+  [Test]
+  public void Guests_GuardsPreventVandalism() {
+    var unguarded = RunUnhappyGuests(guarded: false);
+    var guarded = RunUnhappyGuests(guarded: true);
+
+    Assert.That(guarded.VandalAttempts, Is.EqualTo(unguarded.VandalAttempts), "the same guests lash out");
+    Assert.That(guarded.VandalAttempts, Is.GreaterThan(0));
+    Assert.That(guarded.Vandalisms, Is.Zero, "a guard covers every tile");
+  }
 }

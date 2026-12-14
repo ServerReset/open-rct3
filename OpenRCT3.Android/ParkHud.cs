@@ -14,8 +14,8 @@ namespace OpenRCT3.Android;
 /// <summary>On-screen park status for the hosted game.</summary>
 public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? hire = null,
   Action? fire = null, Action? hireMechanic = null, Action? fireMechanic = null,
-  Func<string>? staff = null, IReadOnlyList<ParkHud.AdButton>? ads = null,
-  Action? stopAds = null) : IWindow {
+  Func<string>? staff = null, Action? hireGuard = null, Action? fireGuard = null,
+  IReadOnlyList<ParkHud.AdButton>? ads = null, Action? stopAds = null) : IWindow {
   /// <summary>One advertising button: its label and what a tap does.</summary>
   /// <param name="Label">Button text, also the name logged with its rect.</param>
   /// <param name="Launch">Starts the campaign when the button is pressed.</param>
@@ -52,6 +52,11 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
     if (hireMechanic != null && fireMechanic != null) ImGui.SameLine();
     if (fireMechanic != null && ImGui.Button("Fire mechanic")) fireMechanic();
     if (fireMechanic != null) ButtonRect?.Invoke("FireMechanic", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    if (hireGuard != null && ImGui.Button("Hire guard")) hireGuard();
+    if (hireGuard != null) ButtonRect?.Invoke("HireGuard", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    if (hireGuard != null && fireGuard != null) ImGui.SameLine();
+    if (fireGuard != null && ImGui.Button("Fire guard")) fireGuard();
+    if (fireGuard != null) ButtonRect?.Invoke("FireGuard", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     // Advertising: three channels per row, then the rest beside Stop ads.
     if (ads != null) {
       for (var i = 0; i < ads.Count; i++) {

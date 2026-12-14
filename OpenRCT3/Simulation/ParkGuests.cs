@@ -79,6 +79,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double ConsumingMinutes = 10;
   /// <summary>Chance in 1/1000 per guest-minute that a walking guest drops litter.</summary>
   public const int LitterChancePerMille = 1;
+  /// <summary>Satisfaction below which a guest may vandalize the park.</summary>
+  public const double VandalSatisfaction = 30;
+  /// <summary>Chance in 1/1000 per unhappy guest-minute that a guest vandalizes something.</summary>
+  public const int VandalChancePerMille = 1;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -101,6 +105,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public event Action<int>? RideBoarded;
   /// <summary>Raised with a path tile when a guest drops a piece of litter there.</summary>
   public event Action<(int X, int Y)>? Littered;
+  /// <summary>Raised with a path tile when an unhappy guest vandalizes it.</summary>
+  public event Action<(int X, int Y)>? Vandalized;
+  /// <summary>Whether a guard covers a tile, which prevents vandalism there; hosts wire this to security.</summary>
+  public Func<(int X, int Y), bool>? IsGuarded;
   /// <summary>Whether a ride is broken down; hosts wire this to the rides system.</summary>
   public Func<int, bool>? IsRideBroken;
   /// <summary>Whether a ride can take another rider right now; hosts wire this to the ride queue.</summary>
@@ -119,6 +127,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public long UnhappyDepartures { get; private set; }
   /// <summary>Guests who left before their stay ended because their wallet was empty.</summary>
   public long BrokeDepartures { get; private set; }
+  /// <summary>Vandalism attempts by unhappy guests since the park loaded.</summary>
+  public long VandalAttempts { get; private set; }
+  /// <summary>Vandalisms that actually happened since the park loaded.</summary>
+  public long Vandalisms { get; private set; }
   /// <summary>Entrance fees collected since the park loaded.</summary>
   public long EntranceIncome { get; private set; }
   /// <summary>Money the guests in the park have spent since the park loaded.</summary>
@@ -270,13 +282,23 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       if (guest.TileX >= 0 && ((eating && consuming <= 0) ||
           NextRandom() % 1000 < LitterChancePerMille * minutes))
         Littered?.Invoke((guest.TileX, guest.TileY));
+      var mood = Math.Max(0, guest.Satisfaction - decay);
+      // Unhappy guests damage the park now and then, unless a guard covers them.
+      if (guest.TileX >= 0 && mood < VandalSatisfaction &&
+          NextRandom() % 1000 < VandalChancePerMille * minutes) {
+        VandalAttempts++;
+        if (!(IsGuarded?.Invoke((guest.TileX, guest.TileY)) ?? false)) {
+          Vandalisms++;
+          Vandalized?.Invoke((guest.TileX, guest.TileY));
+        }
+      }
       inPark[i] = guest with {
         Hunger = hunger,
         Thirst = thirst,
         Consuming = consuming,
         Energy = Math.Min(100, guest.Energy + EnergyRecoveryPerMinute * minutes),
         Nausea = Math.Max(0, guest.Nausea - NauseaRecoveryPerMinute * minutes),
-        Satisfaction = Math.Max(0, guest.Satisfaction - decay)
+        Satisfaction = mood
       };
     }
 
