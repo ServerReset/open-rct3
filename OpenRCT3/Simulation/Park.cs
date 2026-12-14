@@ -401,6 +401,7 @@ public class Park {
     if (x < BuildableBounds.Min.X || y < BuildableBounds.Min.Y ||
         x > BuildableBounds.Max.X || y > BuildableBounds.Max.Y) return false;
     if (Rides.Any(ride => ride.Column == column && ride.Row == row)) return false;
+    if (Paths.ContainsKey((column, row))) return false;
     Rides.Add(new ParkRide("ride", name, "test:anr", Column: column, Row: row));
     return true;
   }

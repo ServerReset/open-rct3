@@ -436,6 +436,8 @@ public class SimulationTests {
 
     Assert.That(park.TryPlaceRide(3, 6), Is.False, "a tile holds one ride");
     Assert.That(park.TryPlaceRide(1000, 1000), Is.False, "outside the buildable area");
+    park.Paths[(8, 8)] = new OpenRCT3.Simulation.PathTile();
+    Assert.That(park.TryPlaceRide(8, 8), Is.False, "a path is in the way");
     Assert.That(park.Rides, Has.Count.EqualTo(1));
   }
 
