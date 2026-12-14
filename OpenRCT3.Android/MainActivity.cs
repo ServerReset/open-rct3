@@ -224,27 +224,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       editorRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
       global::Android.Util.Log.Info("OpenRCT3", $"Scenario Editor at {pos.X},{pos.Y} size {size.X},{size.Y}");
     };
-    OpenRCT3.Scenario.Editor.BeforeSave = () => {
-      if (gameHost?.Game.World.Park is not { } park) return;
-      if (parkEconomy != null) park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
-      if (parkClock != null) park.UpdateTime(parkClock.Now);
-      park.UpdateGuests(parkGuests?.Count ?? 0, parkRating?.Rating ?? 0);
-      if (parkRides != null) {
-        var states = new int[park.Rides.Count];
-        var downTime = new float[park.Rides.Count];
-        for (var i = 0; i < states.Length; i++) {
-          states[i] = parkRides.IsBroken(i) ? 2 : 0;
-          downTime[i] = parkRides.DownTimePercent(i);
-        }
-        park.UpdateRideStates(states);
-        park.UpdateRideDownTime(downTime);
-        if (rideCars != null) {
-          var distances = new float[park.Rides.Count];
-          for (var i = 0; i < distances.Length; i++) distances[i] = rideCars.DistanceAt(i);
-          park.UpdateRideDistances(distances);
-        }
-      }
-    };
+    OpenRCT3.Scenario.Editor.BeforeSave = CopyLiveStateToPark;
 
     gameHost = new GameHost();
     // The custom HUD's tools are not drawn while hosting; the palette exposes them.
@@ -317,7 +297,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         new ParkHud.AdButton("Ad paper",
           () => { parkMarketing?.Launch(OpenRCT3.Simulation.ParkMarketing.Channel.Newspaper); })
       ],
-      () => { parkMarketing?.CancelAll(); }));
+      () => { parkMarketing?.CancelAll(); },
+      SavePark));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
@@ -1262,6 +1243,42 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       return true;
     }
     return false;
+  }
+
+  // Copies the running simulation's state into the park so a save keeps it.
+  private void CopyLiveStateToPark() {
+    if (gameHost?.Game.World.Park is not { } park) return;
+    if (parkEconomy != null) park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
+    if (parkClock != null) park.UpdateTime(parkClock.Now);
+    park.UpdateGuests(parkGuests?.Count ?? 0, parkRating?.Rating ?? 0);
+    if (parkRides == null) return;
+    var states = new int[park.Rides.Count];
+    var downTime = new float[park.Rides.Count];
+    for (var i = 0; i < states.Length; i++) {
+      states[i] = parkRides.IsBroken(i) ? 2 : 0;
+      downTime[i] = parkRides.DownTimePercent(i);
+    }
+    park.UpdateRideStates(states);
+    park.UpdateRideDownTime(downTime);
+    if (rideCars == null) return;
+    var distances = new float[park.Rides.Count];
+    for (var i = 0; i < distances.Length; i++) distances[i] = rideCars.DistanceAt(i);
+    park.UpdateRideDistances(distances);
+  }
+
+  // Writes the live park to a timestamped DAT under the install's saves folder.
+  private void SavePark() {
+    if (gameHost?.Game.World.Park is not { } park) return;
+    CopyLiveStateToPark();
+    try {
+      var folder = System.IO.Path.Combine(rct3Install ?? ".", "saves");
+      System.IO.Directory.CreateDirectory(folder);
+      var path = System.IO.Path.Combine(folder, $"save-{DateTime.Now:yyyyMMdd-HHmmss}.dat");
+      park.Save(path);
+      global::Android.Util.Log.Info("OpenRCT3", $"saved park to {path}");
+    } catch (Exception e) {
+      global::Android.Util.Log.Error("OpenRCT3", "save failed: " + e);
+    }
   }
 
   // How many rides are currently broken down.
