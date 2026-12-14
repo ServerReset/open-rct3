@@ -103,6 +103,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public event Action<(int X, int Y)>? Littered;
   /// <summary>Whether a ride is broken down; hosts wire this to the rides system.</summary>
   public Func<int, bool>? IsRideBroken;
+  /// <summary>Whether a ride can take another rider right now; hosts wire this to the ride queue.</summary>
+  public Func<int, bool>? CanBoard;
   /// <summary>Raised after each update with a snapshot of the guests; hosts use it for rendering.</summary>
   public event Action<IReadOnlyList<ParkGuest>>? Updated;
   /// <summary>Guests currently in the park.</summary>
@@ -361,7 +363,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         // The ride's tile may not be walkable, so standing next to it counts as arriving.
         var reachedTarget = target.X >= 0 && bestDistance <= 1;
         // A broken ride serves nobody, so the guest gains nothing from reaching it.
-        var boarded = reachedTarget && !(IsRideBroken?.Invoke(guest.TargetRide) ?? false);
+        var boarded = reachedTarget && !(IsRideBroken?.Invoke(guest.TargetRide) ?? false) &&
+          (CanBoard?.Invoke(guest.TargetRide) ?? true);
         if (boarded) RideBoarded?.Invoke(guest.TargetRide);
         // A stall only serves a guest who is hungry or thirsty (food and drink together).
         var fed = boarded && guest.TargetRide < park.Rides.Count &&

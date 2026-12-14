@@ -51,6 +51,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkLitter? parkLitter;
   private OpenRCT3.Simulation.ParkStaff? parkStaff;
   private OpenRCT3.Simulation.ParkMechanics? parkMechanics;
+  private OpenRCT3.Simulation.RideQueue? rideQueue;
   private OpenRCT3.Simulation.ParkGoals? parkGoals;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private OpenRCT3.Simulation.RideCars? rideCars;
@@ -463,6 +464,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkMechanics = new OpenRCT3.Simulation.ParkMechanics(target.Park, parkClock, parkEconomy, parkRides);
       target.AddSystem(parkMechanics);
       parkMechanics.Start();
+      rideQueue = new OpenRCT3.Simulation.RideQueue(target.Park, parkClock);
+      target.AddSystem(rideQueue);
+      rideQueue.Start();
+      parkGuests.CanBoard = rideIndex => rideQueue.CanBoard(rideIndex);
+      parkGuests.RideBoarded += rideIndex => rideQueue.OnBoarded(rideIndex);
       parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides, parkLitter);
       target.AddSystem(parkRating);
       parkRating.Start();
