@@ -133,16 +133,22 @@ public class RideCars : OpenCobra.GDK.Game.System {
       var running = !(IsRideBroken?.Invoke(park.Rides.FindIndex(ride => ride.ObjectId == rideId)) ?? false);
       var distance = distances[rideId] + (running ? step : 0);
       distances[rideId] = distance;
-      // Use the ride's own train length when the park knows it.
-      var carsPerTrain = park.Rides.FirstOrDefault(ride => ride.ObjectId == rideId)?.CarsPerTrain ?? CarsPerRide;
-      for (var i = 0; i < carsPerTrain; i++) {
-        var carDistance = distance - i * CarSpacing;
+      // Use the ride's own train length and count when the park knows them.
+      var ride = park.Rides.FirstOrDefault(ride => ride.ObjectId == rideId);
+      var carsPerTrain = ride?.CarsPerTrain ?? (int)CarsPerRide;
+      var trains = Math.Max(1, ride?.Trains ?? 1);
+      for (var i = 0; i < carsPerTrain * trains; i++) {
+        // Trains are spread evenly around the circuit; cars trail within a train.
+        var train = i / carsPerTrain;
+        var carInTrain = i % carsPerTrain;
+        var carDistance = distance - carInTrain * CarSpacing -
+          train * (circuit.Length / trains);
         var position = circuit.PositionAt(carDistance);
         // Heading from a point slightly ahead on the circuit.
         var ahead = circuit.PositionAt(carDistance + 1f);
         var delta = ahead - position;
         var heading = delta.X == 0 && delta.Y == 0 ? 0 : MathF.Atan2(delta.Y, delta.X);
-        var car = new RideCar(rideId, i, position, heading);
+        var car = new RideCar(rideId, carInTrain, position, heading);
         cars.Add(car);
         CarMoved?.Invoke(car);
       }

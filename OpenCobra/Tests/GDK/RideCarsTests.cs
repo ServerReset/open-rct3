@@ -74,6 +74,20 @@ public class RideCarsTests {
   }
 
   [Test]
+  public void TrainsAreSpreadAroundTheCircuit() {
+    var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0)); // 200 m circuit
+    park.Rides.Add(new ParkRide("coaster", "Two trains", "test:anr", ObjectId: 7,
+      CarsPerTrain: 1, Trains: 2));
+    var cars = new RideCars(park);
+
+    Assert.That(cars.Cars, Has.Count.EqualTo(2));
+    // The second train runs half a circuit (100 m) behind the first.
+    var leads = cars.Cars.OrderBy(car => car.Car).ToList();
+    Assert.That(leads[0].Position.X, Is.EqualTo(0f).Within(0.01f));
+    Assert.That(leads[1].Position.X, Is.EqualTo(100f).Within(0.01f));
+  }
+
+  [Test]
   public void CarWrapsAroundTheClosedCircuit() {
     // A 3-4-5 style loop: circuit length is 100 out and 100 back.
     var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
