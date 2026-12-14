@@ -13,7 +13,7 @@ namespace OpenRCT3.Android;
 /// <summary>Selects the active touch tool for the hosted game.</summary>
 public sealed class TouchPalette(Action<string> onTool) : IWindow {
   /// <summary>The tools in display order; "Camera" is the plain look-around mode.</summary>
-  public static readonly string[] Tools = ["Camera", "Path"];
+  public static readonly string[] Tools = ["Camera", "Path", "Ride"];
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;

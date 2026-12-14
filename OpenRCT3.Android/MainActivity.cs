@@ -238,7 +238,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3",
         $"palette button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
     };
-    gameHost.Game.Scene.Windows.Add(new TouchPalette(tool => pathTool = tool == "Path"));
+    gameHost.Game.Scene.Windows.Add(new TouchPalette(tool => {
+      pathTool = tool == "Path";
+      rideTool = tool == "Ride";
+    }));
     ParkHud.LayoutChanged = (pos, size) =>
       global::Android.Util.Log.Info("OpenRCT3", $"Park HUD at {pos.X},{pos.Y} size {size.X},{size.Y}");
     gameHost.Game.Scene.Windows.Add(new ParkHud(
@@ -1125,6 +1128,17 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     if (placed) AddPathMarker(column, row, surface);
   }
 
+  private void PlaceRideAt(float screenX, float screenY) {
+    var world = ActiveWorld;
+    if (!TryPickTile(screenX, screenY, out var column, out var row, out _) || world?.Park == null) {
+      global::Android.Util.Log.Info("OpenRCT3", "place ride: no terrain hit");
+      return;
+    }
+    var placed = world.Park.TryPlaceRide(column, row);
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"place ride at {column},{row}: {(placed ? "ok" : "rejected")} (rides {world.Park.Rides.Count})");
+  }
+
   private void PlaceSceneryAt(float screenX, float screenY) {
     if (!TryPickTile(screenX, screenY, out var column, out var row, out var surface) ||
         world?.Park == null || assetIndex == null || sceneryToolSymbol.Length == 0 || scene == null) {
@@ -1173,6 +1187,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private float pinchDistance;
   private readonly AndroidInputAdapter inputAdapter = new();
   private bool pathTool;
+  private bool rideTool;
   private bool sceneryTool;
   private string sceneryToolSymbol = "";
   private bool moved;
@@ -1237,6 +1252,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         // A tap (not a drag) outside the HUD places with the active tool.
         if (!moved && !OverUi(e.GetX(), e.GetY())) {
           if (pathTool) PlacePathAt(e.GetX(), e.GetY());
+          else if (rideTool) PlaceRideAt(e.GetX(), e.GetY());
           else if (sceneryTool) PlaceSceneryAt(e.GetX(), e.GetY());
         }
         break;

@@ -369,6 +369,16 @@ public class Park {
       ? entry.Values.GetValueOrDefault("SYMBOLNAME") as string ?? string.Empty
       : string.Empty;
 
+  /// <summary>
+  /// Places a generic ride on the given tile.
+  /// </summary>
+  /// <returns>False when a ride already stands on that tile.</returns>
+  public bool TryPlaceRide(int column, int row, string name = "New Ride") {
+    if (Rides.Any(ride => ride.Column == column && ride.Row == row)) return false;
+    Rides.Add(new ParkRide("ride", name, "test:anr", Column: column, Row: row));
+    return true;
+  }
+
   private void LoadRides(OpenCobra.OVL.Files.DatArchive dat) {
     // Ride pieces are placed through SceneryItemPlacementSingle objects owned by the ride.
     var placements = new Dictionary<ulong, (int Column, int Row, float Height)>();
