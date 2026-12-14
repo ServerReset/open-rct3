@@ -50,4 +50,16 @@ public class ParkWeatherTests {
 
     Assert.That(guests.Arrivals, Is.Zero, "nobody arrives in a storm of factor zero");
   }
+
+  [Test]
+  public void Weather_ClosesRidesInAStorm() {
+    var weather = new ParkWeather(new ParkClock());
+    for (var i = 0; i < 10000 && weather.Weather != ParkWeather.Kind.Storm; i++) weather.Roll();
+    Assert.That(weather.Weather, Is.EqualTo(ParkWeather.Kind.Storm), "the cycle reaches storms");
+    Assert.That(weather.ClosesRides, Is.True);
+
+    for (var i = 0; i < 10000 && weather.Weather == ParkWeather.Kind.Storm; i++) weather.Roll();
+    Assert.That(weather.Weather, Is.Not.EqualTo(ParkWeather.Kind.Storm), "the cycle leaves storms");
+    Assert.That(weather.ClosesRides, Is.False);
+  }
 }

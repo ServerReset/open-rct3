@@ -59,6 +59,24 @@ public class RideQueueTests {
   }
 
   [Test]
+  public void Queue_ClosesRidesInAStorm() {
+    var park = NewPark();
+    var clock = new ParkClock();
+    var queue = new RideQueue(park, clock) { RidesClosed = () => true };
+
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.GiveUp));
+  }
+
+  [Test]
+  public void Queue_KeepsStallsOpenInAStorm() {
+    var park = NewPark(kind: "stall");
+    var clock = new ParkClock();
+    var queue = new RideQueue(park, clock) { RidesClosed = () => true };
+
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Board));
+  }
+
+  [Test]
   public void Queue_ServesStallsImmediately() {
     var park = NewPark(kind: "stall");
     var clock = new ParkClock();

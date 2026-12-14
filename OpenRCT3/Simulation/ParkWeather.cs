@@ -48,6 +48,9 @@ public class ParkWeather(ParkClock clock) : OpenCobra.GDK.Game.System(PipelinePh
     _ => 1.0
   };
 
+  /// <summary>Whether the weather shuts the park's rides: storms do, stalls stay open.</summary>
+  public bool ClosesRides => Weather == Kind.Storm;
+
   private uint NextRandom() {
     random ^= random << 13;
     random ^= random >> 17;

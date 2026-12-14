@@ -515,6 +515,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       // Weather and advertising both scale how many guests come in.
       parkGuests.ArrivalFactor = () =>
         (parkWeather?.ArrivalFactor ?? 1) * (parkMarketing?.ArrivalFactor ?? 1);
+      // Storms shut the rides.
+      rideQueue.RidesClosed = () => parkWeather?.ClosesRides ?? false;
       parkGuests.Access = (rideIndex, waiting) => rideQueue.Access(rideIndex, waiting);
       parkGuests.RideBoarded += rideIndex => rideQueue.OnBoarded(rideIndex);
       parkGuests.QueueAbandoned += rideIndex => rideQueue.OnAbandoned(rideIndex);
