@@ -53,6 +53,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkMechanics? parkMechanics;
   private OpenRCT3.Simulation.RideQueue? rideQueue;
   private OpenRCT3.Simulation.ParkWeather? parkWeather;
+  private OpenRCT3.Simulation.ParkMarketing? parkMarketing;
   private OpenRCT3.Simulation.ParkGoals? parkGoals;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private OpenRCT3.Simulation.RideCars? rideCars;
@@ -293,7 +294,19 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       () => { parkMechanics?.Fire(); },
       () => $"Handymen {parkStaff?.Handymen ?? 0}   Litter {parkLitter?.Total ?? 0}   " +
         $"Mechanics {parkMechanics?.Mechanics ?? 0}   Repairs {parkMechanics?.Repaired ?? 0}   " +
-        $"Goals {parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}"));
+        $"Ads {parkMarketing?.Active ?? 0} x{(parkMarketing?.ArrivalFactor ?? 1):F2}   " +
+        $"Goals {parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}",
+      [
+        new ParkHud.AdButton("Ad radio",
+          () => { parkMarketing?.Launch(OpenRCT3.Simulation.ParkMarketing.Channel.ParkRadio); }),
+        new ParkHud.AdButton("Ad boards",
+          () => { parkMarketing?.Launch(OpenRCT3.Simulation.ParkMarketing.Channel.Billboard); }),
+        new ParkHud.AdButton("Ad TV",
+          () => { parkMarketing?.Launch(OpenRCT3.Simulation.ParkMarketing.Channel.TvSpot); }),
+        new ParkHud.AdButton("Ad paper",
+          () => { parkMarketing?.Launch(OpenRCT3.Simulation.ParkMarketing.Channel.Newspaper); })
+      ],
+      () => { parkMarketing?.CancelAll(); }));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
@@ -314,10 +327,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     void LogSummary() {
       if (gameHost == null) return;
       global::Android.Util.Log.Info("OpenRCT3",
-        $"sim: clock={parkClock?.Now:HH:mm} guests={parkGuests?.Count ?? 0} " +
+        $"sim: clock={parkClock?.Now:HH:mm} weather={parkWeather?.Weather} guests={parkGuests?.Count ?? 0} " +
         $"unhappy={parkGuests?.UnhappyDepartures ?? 0} riders={parkRides?.Riders ?? 0} " +
         $"broken={BrokenRideCount()} cash={parkEconomy?.Cash ?? 0} " +
         $"handymen={parkStaff?.Handymen ?? 0} mechanics={parkMechanics?.Mechanics ?? 0} repairs={parkMechanics?.Repaired ?? 0} litter={parkLitter?.Total ?? 0} " +
+        $"ads={parkMarketing?.Active ?? 0} boost={(parkMarketing?.ArrivalFactor ?? 1):F2} " +
         $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}");
       summary.PostDelayed(LogSummary, 30000);
     }
@@ -471,7 +485,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkWeather = new OpenRCT3.Simulation.ParkWeather(parkClock);
       target.AddSystem(parkWeather);
       parkWeather.Start();
-      parkGuests.ArrivalFactor = () => parkWeather.ArrivalFactor;
+      parkMarketing = new OpenRCT3.Simulation.ParkMarketing(parkClock, parkEconomy);
+      target.AddSystem(parkMarketing);
+      parkMarketing.Start();
+      // Weather and advertising both scale how many guests come in.
+      parkGuests.ArrivalFactor = () =>
+        (parkWeather?.ArrivalFactor ?? 1) * (parkMarketing?.ArrivalFactor ?? 1);
       parkGuests.CanBoard = rideIndex => rideQueue.CanBoard(rideIndex);
       parkGuests.RideBoarded += rideIndex => rideQueue.OnBoarded(rideIndex);
       parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides, parkLitter);

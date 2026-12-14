@@ -6,6 +6,7 @@
 using Hexa.NET.ImGui;
 using OpenCobra.GDK.GUI;
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace OpenRCT3.Android;
@@ -13,7 +14,13 @@ namespace OpenRCT3.Android;
 /// <summary>On-screen park status for the hosted game.</summary>
 public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? hire = null,
   Action? fire = null, Action? hireMechanic = null, Action? fireMechanic = null,
-  Func<string>? staff = null) : IWindow {
+  Func<string>? staff = null, IReadOnlyList<ParkHud.AdButton>? ads = null,
+  Action? stopAds = null) : IWindow {
+  /// <summary>One advertising button: its label and what a tap does.</summary>
+  /// <param name="Label">Button text, also the name logged with its rect.</param>
+  /// <param name="Launch">Starts the campaign when the button is pressed.</param>
+  public sealed record AdButton(string Label, Action Launch);
+
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
   /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
@@ -45,6 +52,19 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
     if (hireMechanic != null && fireMechanic != null) ImGui.SameLine();
     if (fireMechanic != null && ImGui.Button("Fire mechanic")) fireMechanic();
     if (fireMechanic != null) ButtonRect?.Invoke("FireMechanic", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    // Advertising: three channels per row, then the rest beside Stop ads.
+    if (ads != null) {
+      for (var i = 0; i < ads.Count; i++) {
+        if (ImGui.Button(ads[i].Label)) ads[i].Launch();
+        ButtonRect?.Invoke(ads[i].Label, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        if (i % 3 != 2 && i + 1 < ads.Count) ImGui.SameLine();
+      }
+    }
+    if (stopAds != null) {
+      if (ads is { Count: > 0 }) ImGui.SameLine();
+      if (ImGui.Button("Stop ads")) stopAds();
+      ButtonRect?.Invoke("StopAds", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    }
 
     var pos = ImGui.GetWindowPos();
     var windowSize = ImGui.GetWindowSize();
