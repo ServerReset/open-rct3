@@ -66,19 +66,17 @@ public sealed class TouchPalette(Action<string, string?> onTool, IReadOnlyList<s
 
     // The scenery tool needs a symbol; the park's own scenery is a known-good set.
     if (Tool == "Scenery" && symbols is { Count: > 0 }) {
-      ImGui.BeginChild("symbols", new Vector2(0, 240));
+      // Inline rows in the same window as the tool buttons: buttons inside a
+      // child window never received taps.
       var row = 0;
-      foreach (var symbol in symbols) {
-        // Full-width buttons are reliable touch targets; a plain Selectable was not.
+      foreach (var symbol in symbols.Take(8)) {
         if (ImGui.Button(symbol, new Vector2(ImGui.GetContentRegionAvail().X, 48))) {
           SelectedSymbol = symbol;
           onTool("Scenery", symbol);
         }
-        // Only the first rows are logged; they are enough to aim a tap.
-        if (row < 10) ButtonRect?.Invoke($"sym{row}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ButtonRect?.Invoke($"sym{row}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         row++;
       }
-      ImGui.EndChild();
     }
 
     ImGui.End();
