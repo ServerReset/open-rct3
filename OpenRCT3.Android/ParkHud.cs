@@ -17,6 +17,7 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
   public static Action<Vector2, Vector2>? LayoutChanged;
 
   private Vector2 lastPos = new(float.NaN, float.NaN);
+  private Vector2 lastSize = new(float.NaN, float.NaN);
 
   public bool Open { get; private set; } = true;
 
@@ -36,9 +37,11 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
     if (fire != null && ImGui.Button("Fire handyman")) fire();
 
     var pos = ImGui.GetWindowPos();
-    if (pos != lastPos) {
+    var windowSize = ImGui.GetWindowSize();
+    if (pos != lastPos || windowSize != lastSize) {
       lastPos = pos;
-      LayoutChanged?.Invoke(pos, ImGui.GetWindowSize());
+      lastSize = windowSize;
+      LayoutChanged?.Invoke(pos, windowSize);
     }
     ImGui.End();
     if (open != Open) Open = open;
