@@ -315,7 +315,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"sim: clock={parkClock?.Now:HH:mm} guests={parkGuests?.Count ?? 0} " +
         $"unhappy={parkGuests?.UnhappyDepartures ?? 0} riders={parkRides?.Riders ?? 0} " +
         $"broken={BrokenRideCount()} cash={parkEconomy?.Cash ?? 0} " +
-        $"handymen={parkStaff?.Handymen ?? 0} litter={parkLitter?.Total ?? 0} " +
+        $"handymen={parkStaff?.Handymen ?? 0} mechanics={parkMechanics?.Mechanics ?? 0} repairs={parkMechanics?.Repaired ?? 0} litter={parkLitter?.Total ?? 0} " +
         $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}");
       summary.PostDelayed(LogSummary, 30000);
     }
