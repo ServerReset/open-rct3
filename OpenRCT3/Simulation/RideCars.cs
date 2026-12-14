@@ -96,6 +96,10 @@ public class RideCars : OpenCobra.GDK.Game.System {
   /// <summary>The distance a ride's car has travelled around its circuit.</summary>
   public float DistanceFor(ulong rideId) => distances.TryGetValue(rideId, out var distance) ? distance : 0f;
 
+  /// <summary>The distance travelled by the ride at the given Park.Rides index.</summary>
+  public float DistanceAt(int rideIndex) =>
+    rideIndex >= 0 && rideIndex < park.Rides.Count ? DistanceFor(park.Rides[rideIndex].ObjectId) : 0f;
+
   /// <summary>Orders a ride's track pieces into a closed circuit.</summary>
   private void BuildCircuits() {
     circuits.Clear();

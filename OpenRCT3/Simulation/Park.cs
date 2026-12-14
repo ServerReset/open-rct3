@@ -38,6 +38,8 @@ public class Park {
   private int[]? rideStates;
   /// <summary>Live ride downtime percentages to write back on save, or null to keep the archive's.</summary>
   private float[]? rideDownTime;
+  /// <summary>Live ride distances to write back on save, or null to keep the archive's.</summary>
+  private float[]? rideDistances;
   /// <summary>
   /// The size of a single grid square in meters.
   /// </summary>
@@ -250,6 +252,12 @@ public class Park {
   public void UpdateRideDownTime(float[] percents) => rideDownTime = percents;
 
   /// <summary>
+  /// Records the live distance each ride's cars have travelled (indexed like
+  /// <see cref="Rides"/>) so the next <see cref="Save"/> persists it.
+  /// </summary>
+  public void UpdateRideDistances(float[] distances) => rideDistances = distances;
+
+  /// <summary>
   /// Updates the calendar position from the running clock so the next
   /// <see cref="Save"/> persists it.
   /// </summary>
@@ -289,6 +297,10 @@ public class Park {
     if (rideDownTime != null)
       for (var i = 0; i < Math.Min(rideDownTime.Length, rideObjects.Count); i++)
         rideObjects[i].Values["m_downTimePercent"] = rideDownTime[i];
+    if (rideDistances != null)
+      for (var i = 0; i < Math.Min(rideDistances.Length, rideObjects.Count); i++)
+        if (rideObjects[i].Values.GetValueOrDefault("TrackedRideStats") is Dictionary<string, object?> stats)
+          stats["DistanceTravelled"] = rideDistances[i];
   }
 
   // Packed Park fields are fixed-capacity float vectors: a 12-byte header

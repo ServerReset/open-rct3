@@ -220,6 +220,28 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackRideDistance() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    var distances = new float[park.Rides.Count];
+    distances[0] = 123.5f;
+    park.UpdateRideDistances(distances);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      using (var saved = DatArchive.Load(path)) {
+        var ride = saved.Objects.First(o => o.TypeName == "TrackedRideInstance");
+        var stats = (Dictionary<string, object?>)ride.Values["TrackedRideStats"]!;
+        Assert.That(Convert.ToSingle(stats["DistanceTravelled"]), Is.EqualTo(123.5f));
+      }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_KeepsTheArchiveValuesUntilTheyAreUpdated() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);

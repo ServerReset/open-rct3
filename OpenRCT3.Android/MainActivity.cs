@@ -226,6 +226,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         }
         park.UpdateRideStates(states);
         park.UpdateRideDownTime(downTime);
+        if (rideCars != null) {
+          var distances = new float[park.Rides.Count];
+          for (var i = 0; i < distances.Length; i++) distances[i] = rideCars.DistanceAt(i);
+          park.UpdateRideDistances(distances);
+        }
       }
     };
 
