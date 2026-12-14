@@ -544,6 +544,10 @@ public class Park {
   /// </remarks>
   /// <returns><c>true</c> if the tile was placed, <c>false</c> if the placement was rejected.</returns>
   public bool TryPlacePath(int tileX, int tileY, Terrain terrain, PathTile tile) {
+    var x = (tileX + 0.5f) * TileSize;
+    var y = (tileY + 0.5f) * TileSize;
+    if (x < BuildableBounds.Min.X || y < BuildableBounds.Min.Y ||
+        x > BuildableBounds.Max.X || y > BuildableBounds.Max.Y) return false;
     if (!tile.Raised && !IsAtGradePathPlaceable(tileX, tileY, terrain)) return false;
 
     Paths[(tileX, tileY)] = tile;

@@ -100,6 +100,17 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void PathsStayInsideThePark() {
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
+    var park = new Park();
+    park.LoadFrom(file.Archive, terrain);
+
+    Assert.That(park.TryPlacePath(1000, 1000, terrain, new PathTile()), Is.False,
+      "outside the buildable area");
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);
