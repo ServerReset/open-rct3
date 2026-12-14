@@ -342,6 +342,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"broken={BrokenRideCount()} cash={parkEconomy?.Cash ?? 0} " +
         $"handymen={parkStaff?.Handymen ?? 0} mechanics={parkMechanics?.Mechanics ?? 0} repairs={parkMechanics?.Repaired ?? 0} inspections={parkMechanics?.Inspections ?? 0} litter={parkLitter?.Total ?? 0} " +
         $"ads={parkMarketing?.Active ?? 0} boost={(parkMarketing?.ArrivalFactor ?? 1):F2} " +
+        $"umbrellas={parkGuests?.UmbrellasSold ?? 0} " +
         $"guards={parkSecurity?.Guards ?? 0} vandal={parkGuests?.Vandalisms ?? 0}/{parkGuests?.VandalAttempts ?? 0} " +
         $"entertainers={parkEntertainers?.Entertainers ?? 0} cheered={parkGuests?.EntertainedMinutes ?? 0:F0} " +
         $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0} " +
@@ -517,6 +518,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         (parkWeather?.ArrivalFactor ?? 1) * (parkMarketing?.ArrivalFactor ?? 1);
       // Storms shut the rides.
       rideQueue.RidesClosed = () => parkWeather?.ClosesRides ?? false;
+      // Rain soaks guests, who buy umbrellas when the park has a shop.
+      parkGuests.IsRaining = () =>
+        parkWeather?.Weather is OpenRCT3.Simulation.ParkWeather.Kind.Rain
+          or OpenRCT3.Simulation.ParkWeather.Kind.Storm;
       parkGuests.Access = (rideIndex, waiting) => rideQueue.Access(rideIndex, waiting);
       parkGuests.RideBoarded += rideIndex => rideQueue.OnBoarded(rideIndex);
       parkGuests.QueueAbandoned += rideIndex => rideQueue.OnAbandoned(rideIndex);

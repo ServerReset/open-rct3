@@ -798,6 +798,37 @@ public class SimulationTests {
       "the exciting ride draws more riders");
   }
 
+  // A park in the rain, with or without a shop to sell umbrellas.
+  private static ParkGuests RunInTheRain(bool withShop) {
+    var park = NewPark(rides: 4);
+    if (withShop)
+      park.Rides.Add(new ParkRide("stall", "Shop", "test:anr", Column: 11, Row: 0, TicketPrice: 50));
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy) { IsRaining = () => true };
+    for (var i = 0; i < 600; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+    }
+    return guests;
+  }
+
+  [Test]
+  public void Guests_BuyUmbrellasInTheRain() {
+    var guests = RunInTheRain(withShop: true);
+
+    Assert.That(guests.UmbrellasSold, Is.GreaterThan(0));
+    Assert.That(guests.UmbrellaHolders, Is.GreaterThan(0));
+  }
+
+  [Test]
+  public void Guests_NeedAShopToBuyUmbrellas() {
+    var guests = RunInTheRain(withShop: false);
+
+    Assert.That(guests.UmbrellasSold, Is.Zero);
+  }
+
   [Test]
   public void Rating_FallsWithLitter() {
     var park = NewPark(rides: 4);

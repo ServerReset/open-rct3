@@ -34,11 +34,12 @@ namespace OpenRCT3.Simulation;
 /// <param name="Consuming">In-game minutes the guest is still eating or drinking.</param>
 /// <param name="NauseaTolerance">How well the guest handles rides; higher gets less sick.</param>
 /// <param name="QueueRide">Index into Park.Rides the guest is waiting in line for, or -1.</param>
+/// <param name="Umbrella">Whether the guest is carrying an umbrella bought in the rain.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
   double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
-  ulong GroupId = 0, double Consuming = 0, int QueueRide = -1) {
+  ulong GroupId = 0, double Consuming = 0, int QueueRide = -1, bool Umbrella = false) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -84,6 +85,12 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double VandalSatisfaction = 30;
   /// <summary>Chance in 1/1000 per unhappy guest-minute that a guest vandalizes something.</summary>
   public const int VandalChancePerMille = 1;
+  /// <summary>Price of an umbrella, in game units.</summary>
+  public const long UmbrellaPrice = 300;
+  /// <summary>Chance in 1/1000 per guest-minute that a guest in the rain buys an umbrella.</summary>
+  public const int UmbrellaChancePerMille = 5;
+  /// <summary>Extra satisfaction decay for a guest caught in the rain without an umbrella.</summary>
+  public const double RainDecayMultiplier = 1.5;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -114,6 +121,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public Func<(int X, int Y), bool>? IsGuarded;
   /// <summary>Satisfaction per minute entertainers add at a tile; hosts wire this to the entertainers.</summary>
   public Func<(int X, int Y), double>? Entertainment;
+  /// <summary>Whether it is raining; hosts wire this to the weather. Guests buy umbrellas and get soaked.</summary>
+  public Func<bool>? IsRaining;
   /// <summary>Whether a ride is broken down; hosts wire this to the rides system.</summary>
   public Func<int, bool>? IsRideBroken;
   /// <summary>Decides what a guest at a ride does; the flag says it is already queued. Hosts wire this to the ride queue.</summary>
@@ -138,6 +147,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public long Vandalisms { get; private set; }
   /// <summary>Guest-minutes spent near an entertainer since the park loaded.</summary>
   public double EntertainedMinutes { get; private set; }
+  /// <summary>Umbrellas sold to guests since the park loaded.</summary>
+  public long UmbrellasSold { get; private set; }
+  /// <summary>Guests in the park carrying an umbrella.</summary>
+  public int UmbrellaHolders => inPark.Count(guest => guest.Umbrella);
   /// <summary>Entrance fees collected since the park loaded.</summary>
   public long EntranceIncome { get; private set; }
   /// <summary>Money the guests in the park have spent since the park loaded.</summary>
@@ -301,6 +314,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     lastGameTime = clock.GameTime;
     if (minutes <= 0) return;
     gameMinutes += minutes;
+    var raining = IsRaining?.Invoke() ?? false;
+    var hasStall = raining && park.Rides.Any(ride => ride.Kind == "stall");
 
     // Satisfaction decays with time (faster when hungry); reaching rides replenishes it.
     for (var i = 0; i < inPark.Count; i++) {
@@ -309,10 +324,24 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       var eating = guest.Consuming > 0;
       var hunger = eating ? guest.Hunger : Math.Min(100, guest.Hunger + HungerPerMinute * minutes);
       var thirst = eating ? guest.Thirst : Math.Min(100, guest.Thirst + ThirstPerMinute * minutes);
-      // Hunger, thirst and tiredness all make the stay less enjoyable.
+      var soaking = raining && !guest.Umbrella;
+      // Hunger, thirst and tiredness all make the stay less enjoyable, and rain soaks guests without an umbrella.
       var decay = SatisfactionDecayPerMinute * minutes *
-        (1 + (hunger + thirst) / 200 + (100 - guest.Energy) / 200 + guest.Nausea / 100);
+        (1 + (hunger + thirst) / 200 + (100 - guest.Energy) / 200 + guest.Nausea / 100) *
+        (soaking ? RainDecayMultiplier : 1);
       var consuming = Math.Max(0, guest.Consuming - minutes);
+      // A soaked guest with money and a shop in the park buys an umbrella.
+      if (soaking && hasStall && guest.Wallet >= UmbrellaPrice &&
+          NextRandom() % 1000 < UmbrellaChancePerMille * minutes) {
+        guest = guest with {
+          Wallet = guest.Wallet - UmbrellaPrice,
+          Spent = guest.Spent + UmbrellaPrice,
+          Umbrella = true
+        };
+        economy.Collect(UmbrellaPrice);
+        GuestSpending += UmbrellaPrice;
+        UmbrellasSold++;
+      }
       // Finishing a meal leaves litter behind, and walkers drop some now and then.
       if (guest.TileX >= 0 && ((eating && consuming <= 0) ||
           NextRandom() % 1000 < LitterChancePerMille * minutes))
