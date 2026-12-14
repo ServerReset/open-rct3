@@ -43,6 +43,29 @@ public class MechanicsTests {
   }
 
   [Test]
+  public void Mechanic_RepairsFromTheNearestPathTile() {
+    var park = new Park();
+    // The ride stands away from the path; the path tile closest to it is the repair spot.
+    park.Rides.Add(new ParkRide("ride", "Ride 0", "test:anr", RunningCost: 80,
+      Column: 9, Row: 5, TicketPrice: 100, ArchiveState: 2));
+    for (var x = 0; x < 6; x++) park.Paths[(x, 0)] = new PathTile();
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var mechanics = new ParkMechanics(park, clock, economy, rides);
+
+    economy.Collect(ParkMechanics.HireCost);
+    Assert.That(mechanics.Hire(), Is.True);
+    // Five tiles to (5,0), then one minute to repair there.
+    clock.Update(TimeSpan.FromSeconds(6));
+    mechanics.Update(TimeSpan.Zero);
+
+    Assert.That(mechanics.Repaired, Is.EqualTo(1));
+    Assert.That(rides.IsBroken(0), Is.False);
+  }
+
+  [Test]
   public void Mechanic_IsPaidMonthly() {
     var park = NewPark();
     var clock = new ParkClock();

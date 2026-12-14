@@ -31,6 +31,8 @@ public class ParkMechanics(Park park, ParkClock clock, ParkEconomy economy,
   private TimeSpan lastGameTime;
   // Distance from every path tile to the nearest broken ride, rebuilt when the broken set changes.
   private Dictionary<(int X, int Y), int>? repairField;
+  // The path tile closest to each broken ride, with the ride it serves.
+  private Dictionary<(int X, int Y), int> repairTargets = [];
   private string repairFieldKey = "";
 
   /// <summary>Mechanics currently employed.</summary>
@@ -71,6 +73,7 @@ public class ParkMechanics(Park park, ParkClock clock, ParkEconomy economy,
     var key = string.Join(",", broken);
     if (repairField != null && repairFieldKey == key) return repairField;
     var field = new Dictionary<(int X, int Y), int>();
+    var targets = new Dictionary<(int X, int Y), int>();
     var queue = new Queue<(int X, int Y)>();
     foreach (var index in broken) {
       if (index < 0 || index >= park.Rides.Count) continue;
@@ -81,6 +84,8 @@ public class ParkMechanics(Park park, ParkClock clock, ParkEconomy economy,
         : park.Paths.Keys.OrderBy(tile =>
             Math.Abs(tile.X - ride.Column) + Math.Abs(tile.Y - ride.Row)).FirstOrDefault();
       if (!park.Paths.ContainsKey(start)) continue;
+      // Standing on the nearest path tile counts as reaching the ride.
+      targets.TryAdd(start, index);
       if (field.TryAdd(start, 0)) queue.Enqueue(start);
     }
     while (queue.Count > 0) {
@@ -94,6 +99,7 @@ public class ParkMechanics(Park park, ParkClock clock, ParkEconomy economy,
       }
     }
     repairField = field;
+    repairTargets = targets;
     repairFieldKey = key;
     return field;
   }
@@ -138,8 +144,10 @@ public class ParkMechanics(Park park, ParkClock clock, ParkEconomy economy,
       man.WalkCredit += minutes;
       while (man.WalkCredit >= MinutesPerTile) {
         man.WalkCredit -= MinutesPerTile;
-        // Repair where we stand first.
+        // Repair where we stand first: next to a ride, or on the path tile
+        // closest to one.
         var target = RideAt(man.X, man.Y);
+        if (target < 0) repairTargets.TryGetValue((man.X, man.Y), out target);
         if (target >= 0 && rides.Repair(target)) {
           Repaired++;
           continue;
