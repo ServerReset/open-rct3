@@ -341,6 +341,13 @@ public class SimulationTests {
     Assert.That(eaters, Is.Not.Empty);
     Assert.That(eaters.All(g => g.Hunger == 0 && g.Thirst == 0), Is.True);
     Assert.That(eaters.All(g => g.Consuming > 0), Is.True, "eaters should be consuming");
+
+    // One minute later they are still eating and still not hungry.
+    clock.Update(TimeSpan.FromSeconds(1));
+    guests.Update(TimeSpan.Zero);
+    var stillEating = guests.Guests.Where(g => g.Consuming > 0).ToList();
+    Assert.That(stillEating, Is.Not.Empty);
+    Assert.That(stillEating.All(g => g.Hunger == 0 && g.Thirst == 0), Is.True);
   }
 
   [Test]

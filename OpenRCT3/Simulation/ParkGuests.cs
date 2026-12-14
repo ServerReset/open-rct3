@@ -240,8 +240,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     // Satisfaction decays with time (faster when hungry); reaching rides replenishes it.
     for (var i = 0; i < inPark.Count; i++) {
       var guest = inPark[i];
-      var hunger = Math.Min(100, guest.Hunger + HungerPerMinute * minutes);
-      var thirst = Math.Min(100, guest.Thirst + ThirstPerMinute * minutes);
+      // A guest who is still eating or drinking does not get hungrier.
+      var eating = guest.Consuming > 0;
+      var hunger = eating ? guest.Hunger : Math.Min(100, guest.Hunger + HungerPerMinute * minutes);
+      var thirst = eating ? guest.Thirst : Math.Min(100, guest.Thirst + ThirstPerMinute * minutes);
       // Hunger, thirst and tiredness all make the stay less enjoyable.
       var decay = SatisfactionDecayPerMinute * minutes *
         (1 + (hunger + thirst) / 200 + (100 - guest.Energy) / 200 + guest.Nausea / 100);
