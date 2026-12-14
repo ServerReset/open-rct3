@@ -1146,6 +1146,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   }
 
   private void PlaceSceneryAt(float screenX, float screenY) {
+    var world = ActiveWorld;
+    var scene = ActiveScene;
     if (!TryPickTile(screenX, screenY, out var column, out var row, out var surface) ||
         world?.Park == null || assetIndex == null || sceneryToolSymbol.Length == 0 || scene == null) {
       global::Android.Util.Log.Info("OpenRCT3", "place scenery: no terrain hit or no symbol");
