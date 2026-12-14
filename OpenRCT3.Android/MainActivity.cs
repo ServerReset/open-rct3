@@ -238,10 +238,16 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3",
         $"palette button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
     };
-    gameHost.Game.Scene.Windows.Add(new TouchPalette(tool => {
+    var scenerySymbols = gameHost.Game.World.Park?.Scenery
+      .Select(item => item.Symbol)
+      .Where(symbol => symbol.Length > 0)
+      .Distinct().OrderBy(symbol => symbol).Take(80).ToList() ?? [];
+    gameHost.Game.Scene.Windows.Add(new TouchPalette((tool, symbol) => {
       pathTool = tool == "Path";
       rideTool = tool == "Ride";
-    }));
+      sceneryTool = tool == "Scenery";
+      if (symbol != null) sceneryToolSymbol = symbol;
+    }, scenerySymbols));
     ParkHud.LayoutChanged = (pos, size) =>
       global::Android.Util.Log.Info("OpenRCT3", $"Park HUD at {pos.X},{pos.Y} size {size.X},{size.Y}");
     gameHost.Game.Scene.Windows.Add(new ParkHud(

@@ -11,9 +11,13 @@ using System.Numerics;
 namespace OpenRCT3.Android;
 
 /// <summary>Selects the active touch tool for the hosted game.</summary>
-public sealed class TouchPalette(Action<string> onTool) : IWindow {
+public sealed class TouchPalette(Action<string, string?> onTool, IReadOnlyList<string>? symbols = null)
+  : IWindow {
   /// <summary>The tools in display order; "Camera" is the plain look-around mode.</summary>
-  public static readonly string[] Tools = ["Camera", "Path", "Ride"];
+  public static readonly string[] Tools = ["Camera", "Path", "Ride", "Scenery"];
+
+  /// <summary>The scenery symbol chosen in the picker.</summary>
+  public string? SelectedSymbol { get; private set; }
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
@@ -54,10 +58,21 @@ public sealed class TouchPalette(Action<string> onTool) : IWindow {
       if (selected) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.26f, 0.59f, 0.98f, 1f));
       if (ImGui.Button(tool, new Vector2(ImGui.GetContentRegionAvail().X, 64))) {
         Tool = tool;
-        onTool(tool);
+        onTool(tool, null);
       }
       ButtonRect?.Invoke(tool, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
       if (selected) ImGui.PopStyleColor();
+    }
+
+    // The scenery tool needs a symbol; the park's own scenery is a known-good set.
+    if (Tool == "Scenery" && symbols is { Count: > 0 }) {
+      ImGui.BeginChild("symbols", new Vector2(0, 240));
+      foreach (var symbol in symbols)
+        if (ImGui.Selectable(symbol, symbol == SelectedSymbol)) {
+          SelectedSymbol = symbol;
+          onTool("Scenery", symbol);
+        }
+      ImGui.EndChild();
     }
 
     ImGui.End();
