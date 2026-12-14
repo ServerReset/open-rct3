@@ -146,6 +146,69 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackGuestStates() {
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
+    var park = new Park();
+    park.LoadFrom(file.Archive, terrain);
+    Assert.That(park.GuestInPark, Is.Not.Empty, "the guests are decoded");
+
+    park.UpdateGuestStates([new Park.GuestState(0, 4321, 0.5f, 0.25f, 0.75f)]);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      using (var saved = DatArchive.Load(path)) {
+        var guest = saved.OfType("Guest").First();
+        var cash = (Dictionary<string, object?>)guest.Values["CashInfo"]!;
+        var health = (Dictionary<string, object?>)guest.Values["CurrentHealth"]!;
+        Assert.That(Convert.ToInt64(cash["CurrentCash"]), Is.EqualTo(4321));
+        Assert.That(Convert.ToSingle(health["HappinessF"]), Is.EqualTo(0.5f));
+        Assert.That(Convert.ToSingle(health["NauseaF"]), Is.EqualTo(0.25f));
+        Assert.That(Convert.ToSingle(health["EnergyF"]), Is.EqualTo(0.75f));
+      }
+      // Reloading the saved park decodes the written state again.
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path)) reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      Assert.That(reloaded.GuestWallets[0], Is.EqualTo(4321));
+      Assert.That(reloaded.GuestHappiness[0], Is.EqualTo(0.5f));
+      Assert.That(reloaded.GuestNausea[0], Is.EqualTo(0.25f));
+      Assert.That(reloaded.GuestEnergy[0], Is.EqualTo(0.75f));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  public void Save_KeepsTheLiveGuestStates() {
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
+    var park = new Park();
+    park.LoadFrom(file.Archive, terrain);
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+    var states = guests.GuestStates();
+    Assert.That(states, Is.Not.Empty, "the file's guests are in the park");
+    park.UpdateGuestStates(states);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path)) reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      foreach (var state in states.Take(5))
+        Assert.That(reloaded.GuestWallets[state.FileIndex], Is.EqualTo(state.Wallet),
+          $"guest {state.FileIndex} keeps its wallet");
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);

@@ -34,6 +34,10 @@ public class Park {
   private float? liveRating;
   /// <summary>Ride instance objects in Park.Rides order, for write-back.</summary>
   private readonly List<OpenCobra.OVL.Files.DatObject> rideObjects = [];
+  /// <summary>Guest objects in file order, for write-back.</summary>
+  private readonly List<OpenCobra.OVL.Files.DatObject> guestObjects = [];
+  /// <summary>Live guest states to write back on save, or null to keep the archive's.</summary>
+  private IReadOnlyList<GuestState>? guestStates;
   /// <summary>Live ride states to write back on save, or null to keep the archive's.</summary>
   private int[]? rideStates;
   /// <summary>Live ride downtime percentages to write back on save, or null to keep the archive's.</summary>
@@ -243,6 +247,21 @@ public class Park {
     liveRating = rating;
   }
 
+  /// <summary>Live state of one archive guest, written back on save.</summary>
+  /// <param name="FileIndex">The guest's position among the archive's Guest objects, in file order.</param>
+  /// <param name="Wallet">Money the guest still has, in game units.</param>
+  /// <param name="Happiness">Satisfaction 0-1, stored as CurrentHealth.HappinessF.</param>
+  /// <param name="Nausea">Nausea 0-1, stored as CurrentHealth.NauseaF.</param>
+  /// <param name="Energy">Energy 0-1, stored as CurrentHealth.EnergyF.</param>
+  public readonly record struct GuestState(int FileIndex, long Wallet, float Happiness,
+    float Nausea, float Energy);
+
+  /// <summary>
+  /// Records the live state of individual guests so the next <see cref="Save"/>
+  /// persists them, matched to archive guests by file order.
+  /// </summary>
+  public void UpdateGuestStates(IReadOnlyList<GuestState> states) => guestStates = states;
+
   /// <summary>
   /// Records the live ride states (0 operating, 2 down, indexed like <see cref="Rides"/>)
   /// so the next <see cref="Save"/> persists them.
@@ -305,6 +324,18 @@ public class Park {
       for (var i = 0; i < Math.Min(rideDistances.Length, rideObjects.Count); i++)
         if (rideObjects[i].Values.GetValueOrDefault("TrackedRideStats") is Dictionary<string, object?> stats)
           stats["DistanceTravelled"] = rideDistances[i];
+    if (guestStates != null)
+      foreach (var state in guestStates) {
+        if (state.FileIndex < 0 || state.FileIndex >= guestObjects.Count) continue;
+        var guest = guestObjects[state.FileIndex];
+        if (guest.Values.GetValueOrDefault("CashInfo") is Dictionary<string, object?> cash)
+          cash["CurrentCash"] = state.Wallet;
+        if (guest.Values.GetValueOrDefault("CurrentHealth") is Dictionary<string, object?> health) {
+          health["HappinessF"] = state.Happiness;
+          health["NauseaF"] = state.Nausea;
+          health["EnergyF"] = state.Energy;
+        }
+      }
   }
 
   // Packed Park fields are fixed-capacity float vectors: a 12-byte header
@@ -568,11 +599,36 @@ public class Park {
         Convert.ToSingle(placement.GetValueOrDefault("HEIGHT") ?? 0f),
         Convert.ToInt32(placement.GetValueOrDefault("DIRECTION") ?? 0)));
     }
-    // Each guest's money lives in its CashInfo dictionary.
+    // Each guest's money lives in its CashInfo dictionary, and its mood,
+    // energy and nausea in CurrentHealth, all as 0-1 floats.
     foreach (var guest in dat.OfType("Guest")) {
       Guests++;
+      guestObjects.Add(guest);
       if (guest.Values.GetValueOrDefault("CashInfo") is Dictionary<string, object?> cash)
         GuestWallets.Add(Convert.ToInt64(cash.GetValueOrDefault("CurrentCash") ?? 0));
+      else GuestWallets.Add(0);
+      if (guest.Values.GetValueOrDefault("CurrentHealth") is Dictionary<string, object?> health) {
+        GuestEnergy.Add(Convert.ToSingle(health.GetValueOrDefault("EnergyF") ?? 1f));
+        GuestHappiness.Add(Convert.ToSingle(health.GetValueOrDefault("HappinessF") ?? 1f));
+        GuestNausea.Add(Convert.ToSingle(health.GetValueOrDefault("NauseaF") ?? 0f));
+      } else {
+        GuestEnergy.Add(1f);
+        GuestHappiness.Add(1f);
+        GuestNausea.Add(0f);
+      }
+      GuestFavouriteRides.Add(guest.Values.GetValueOrDefault("FavouriteRide") is ulong favourite
+        ? favourite : 0);
+      GuestNauseaTolerance.Add(Convert.ToInt32(guest.Values.GetValueOrDefault("NauseaTolerance") ?? 0));
+      GuestInPark.Add(Convert.ToInt32(guest.Values.GetValueOrDefault("IsInPark") ?? 0) != 0);
+      GuestIsAvatar.Add(Convert.ToInt32(guest.Values.GetValueOrDefault("IsAvatar") ?? 0) != 0);
+      GuestAngry.Add(Convert.ToInt32(guest.Values.GetValueOrDefault("AngryFace") ?? 0) != 0);
+      GuestConsuming.Add(Convert.ToSingle(guest.Values.GetValueOrDefault("ConsumingAmount") ?? 0f));
+      GuestGroups.Add(guest.Values.GetValueOrDefault("GuestGroup") is ulong group ? group : 0);
+      GuestBadFood.Add(Convert.ToSingle(guest.Values.GetValueOrDefault("BadFoodTime") ?? 0f));
+      GuestTileX.Add(guest.Values.GetValueOrDefault("AvgTileCol") is float column
+        ? Convert.ToInt32(column) : -1);
+      GuestTileY.Add(guest.Values.GetValueOrDefault("AvgTileRow") is float row
+        ? Convert.ToInt32(row) : -1);
     }
   }
 

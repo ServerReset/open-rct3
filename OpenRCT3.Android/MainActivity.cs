@@ -1251,6 +1251,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     if (parkEconomy != null) park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
     if (parkClock != null) park.UpdateTime(parkClock.Now);
     park.UpdateGuests(parkGuests?.Count ?? 0, parkRating?.Rating ?? 0);
+    if (parkGuests != null) park.UpdateGuestStates(parkGuests.GuestStates());
     if (parkRides == null) return;
     var states = new int[park.Rides.Count];
     var downTime = new float[park.Rides.Count];

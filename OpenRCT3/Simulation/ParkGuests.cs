@@ -35,11 +35,13 @@ namespace OpenRCT3.Simulation;
 /// <param name="NauseaTolerance">How well the guest handles rides; higher gets less sick.</param>
 /// <param name="QueueRide">Index into Park.Rides the guest is waiting in line for, or -1.</param>
 /// <param name="Umbrella">Whether the guest is carrying an umbrella bought in the rain.</param>
+/// <param name="SourceIndex">Position among the park file's Guest objects, or -1 for guests who arrived later.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
   double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
-  ulong GroupId = 0, double Consuming = 0, int QueueRide = -1, bool Umbrella = false) {
+  ulong GroupId = 0, double Consuming = 0, int QueueRide = -1, bool Umbrella = false,
+  int SourceIndex = -1) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -151,6 +153,17 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public long UmbrellasSold { get; private set; }
   /// <summary>Guests in the park carrying an umbrella.</summary>
   public int UmbrellaHolders => inPark.Count(guest => guest.Umbrella);
+
+  /// <summary>
+  /// The live state of the guests the park file seeded, keyed by file order, for saving.
+  /// Guests who arrived later have no archive object and are left out.
+  /// </summary>
+  public IReadOnlyList<Park.GuestState> GuestStates() =>
+    inPark.Where(guest => guest.SourceIndex >= 0)
+      .Select(guest => new Park.GuestState(guest.SourceIndex, guest.Wallet,
+        (float)(guest.Satisfaction / 100), (float)(guest.Nausea / 100),
+        (float)(guest.Energy / 100)))
+      .ToList();
   /// <summary>Entrance fees collected since the park loaded.</summary>
   public long EntranceIncome { get; private set; }
   /// <summary>Money the guests in the park have spent since the park loaded.</summary>
@@ -169,6 +182,19 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   }
 
   private double NextStay() => StayMinutes * (0.5 + (NextRandom() % 1000) / 1000.0);
+
+  // Whether the park is outside its opening hours right now. A park may close
+  // after midnight, in which case it is open across the day boundary.
+  private bool IsClosed(DateTime now) {
+    var opening = park.OpeningTimeMinutes;
+    var closing = park.ClosingTimeMinutes;
+    if (opening <= 0 && closing <= 0) return false;
+    // Equal hours mean the park never closes.
+    if (opening == closing) return false;
+    var minutes = now.TimeOfDay.TotalMinutes;
+    if (opening > closing) return minutes >= closing && minutes < opening;
+    return minutes < opening || minutes >= closing;
+  }
 
   // Places a guest on a random path tile, when the park has any, heading for a placed ride.
   private ParkGuest Enter(long id, double arrivedAt, double stay) {
@@ -394,7 +420,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var guest = Enter(nextId++, gameMinutes - (StayMinutes * i / Math.Max(park.Guests, 1)), NextStay())
           with {
             Wallet = wallet, Energy = energy, Satisfaction = happiness, Nausea = nausea,
-            FavouriteRide = favourite, NauseaTolerance = tolerance, Consuming = consuming
+            FavouriteRide = favourite, NauseaTolerance = tolerance, Consuming = consuming,
+            SourceIndex = i
           };
         // Keep the stored position when it is a walkable path tile.
         var column = i < park.GuestTileX.Count ? park.GuestTileX[i] : -1;
@@ -407,9 +434,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     }
 
     // Outside opening hours nobody enters, and the park empties for the night.
-    var minutesOfDay = clock.Now.TimeOfDay.TotalMinutes;
-    var closed = (park.OpeningTimeMinutes > 0 && minutesOfDay < park.OpeningTimeMinutes) ||
-      (park.ClosingTimeMinutes > 0 && minutesOfDay >= park.ClosingTimeMinutes);
+    var closed = IsClosed(clock.Now);
     if (!closed) {
       // Arrivals slow down once the park has more guests than it is designed for.
       var intake = (park.IdealGuests > 0 && inPark.Count >= park.IdealGuests ? 0.25 : 1.0) * (ArrivalFactor?.Invoke() ?? 1.0);

@@ -830,6 +830,36 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_StayWhenTheParkClosesAfterMidnight() {
+    var park = NewPark(rides: 4);
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    park.SetOpeningHours(420, 120); // 07:00 to 02:00 the next day
+    var clock = new OpenRCT3.Simulation.ParkClock(new DateTime(2004, 3, 1, 9, 0, 0));
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Count, Is.GreaterThan(0), "the park is open at 09:00");
+  }
+
+  [Test]
+  public void Guests_LeaveWhenTheParkIsClosed() {
+    var park = NewPark(rides: 4);
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    park.SetOpeningHours(600, 1200); // 10:00 to 20:00
+    var clock = new OpenRCT3.Simulation.ParkClock(new DateTime(2004, 3, 1, 9, 0, 0));
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(1));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Count, Is.Zero, "the park is shut before it opens");
+  }
+
+  [Test]
   public void Rating_FallsWithLitter() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();
