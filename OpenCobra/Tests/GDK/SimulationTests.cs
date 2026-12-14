@@ -797,15 +797,17 @@ public class SimulationTests {
   }
 
   // A park whose guests can never board, so their satisfaction drains out while
-  // they walk the paths. Identical runs except for the guard coverage.
-  private static ParkGuests RunUnhappyGuests(bool guarded) {
+  // they walk the paths. Identical runs except for guard coverage and entertainment.
+  private static ParkGuests RunUnhappyGuests(bool guarded,
+    Func<(int X, int Y), double>? entertainment = null) {
     var park = NewPark(rides: 8);
     for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
     var clock = new OpenRCT3.Simulation.ParkClock();
     var economy = new ParkEconomy(park, clock);
     var guests = new ParkGuests(park, clock, economy) {
       CanBoard = _ => false,
-      IsGuarded = _ => guarded
+      IsGuarded = _ => guarded,
+      Entertainment = entertainment
     };
     for (var i = 0; i < 1500; i++) {
       clock.Update(TimeSpan.FromSeconds(1));
@@ -830,5 +832,18 @@ public class SimulationTests {
     Assert.That(guarded.VandalAttempts, Is.EqualTo(unguarded.VandalAttempts), "the same guests lash out");
     Assert.That(guarded.VandalAttempts, Is.GreaterThan(0));
     Assert.That(guarded.Vandalisms, Is.Zero, "a guard covers every tile");
+  }
+
+  [Test]
+  public void Guests_EntertainersLiftSatisfaction() {
+    var bored = RunUnhappyGuests(guarded: false);
+    var entertained = RunUnhappyGuests(guarded: false,
+      entertainment: _ => ParkEntertainers.BonusPerMinute);
+
+    Assert.That(entertained.EntertainedMinutes, Is.GreaterThan(0), "guests walked near the show");
+    Assert.That(entertained.VandalAttempts, Is.LessThan(bored.VandalAttempts),
+      "cheered guests lash out less");
+    Assert.That(entertained.UnhappyDepartures, Is.LessThan(bored.UnhappyDepartures),
+      "cheered guests leave less often");
   }
 }

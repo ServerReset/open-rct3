@@ -52,6 +52,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkStaff? parkStaff;
   private OpenRCT3.Simulation.ParkMechanics? parkMechanics;
   private OpenRCT3.Simulation.ParkSecurity? parkSecurity;
+  private OpenRCT3.Simulation.ParkEntertainers? parkEntertainers;
   private OpenRCT3.Simulation.RideQueue? rideQueue;
   private OpenRCT3.Simulation.ParkWeather? parkWeather;
   private OpenRCT3.Simulation.ParkMarketing? parkMarketing;
@@ -297,9 +298,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Mechanics {parkMechanics?.Mechanics ?? 0}   Repairs {parkMechanics?.Repaired ?? 0}   " +
         $"Ads {parkMarketing?.Active ?? 0} x{(parkMarketing?.ArrivalFactor ?? 1):F2}   " +
         $"Guards {parkSecurity?.Guards ?? 0} Vandals {parkGuests?.Vandalisms ?? 0}   " +
+        $"Entertainers {parkEntertainers?.Entertainers ?? 0} Cheered {parkGuests?.EntertainedMinutes ?? 0:F0}   " +
         $"Goals {parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}",
       () => { parkSecurity?.Hire(); },
       () => { parkSecurity?.Fire(); },
+      () => { parkEntertainers?.Hire(); },
+      () => { parkEntertainers?.Fire(); },
       [
         new ParkHud.AdButton("Ad radio",
           () => { parkMarketing?.Launch(OpenRCT3.Simulation.ParkMarketing.Channel.ParkRadio); }),
@@ -338,6 +342,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"handymen={parkStaff?.Handymen ?? 0} mechanics={parkMechanics?.Mechanics ?? 0} repairs={parkMechanics?.Repaired ?? 0} litter={parkLitter?.Total ?? 0} " +
         $"ads={parkMarketing?.Active ?? 0} boost={(parkMarketing?.ArrivalFactor ?? 1):F2} " +
         $"guards={parkSecurity?.Guards ?? 0} vandal={parkGuests?.Vandalisms ?? 0}/{parkGuests?.VandalAttempts ?? 0} " +
+        $"entertainers={parkEntertainers?.Entertainers ?? 0} cheered={parkGuests?.EntertainedMinutes ?? 0:F0} " +
         $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}");
       summary.PostDelayed(LogSummary, 30000);
     }
@@ -488,6 +493,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       // Guards nearby stop unhappy guests from vandalizing, and vandalism dirties the paths.
       parkGuests.IsGuarded = tile => parkSecurity.IsGuarded(tile.X, tile.Y);
       parkGuests.Vandalized += tile => parkLitter.Drop(tile.X, tile.Y);
+      parkEntertainers = new OpenRCT3.Simulation.ParkEntertainers(target.Park, parkClock, parkEconomy);
+      target.AddSystem(parkEntertainers);
+      parkEntertainers.Start();
+      // Entertainers nearby cheer guests up.
+      parkGuests.Entertainment = tile => parkEntertainers.BonusAt(tile.X, tile.Y);
       parkMechanics = new OpenRCT3.Simulation.ParkMechanics(target.Park, parkClock, parkEconomy, parkRides);
       target.AddSystem(parkMechanics);
       parkMechanics.Start();

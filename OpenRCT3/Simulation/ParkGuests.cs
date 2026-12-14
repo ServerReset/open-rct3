@@ -109,6 +109,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public event Action<(int X, int Y)>? Vandalized;
   /// <summary>Whether a guard covers a tile, which prevents vandalism there; hosts wire this to security.</summary>
   public Func<(int X, int Y), bool>? IsGuarded;
+  /// <summary>Satisfaction per minute entertainers add at a tile; hosts wire this to the entertainers.</summary>
+  public Func<(int X, int Y), double>? Entertainment;
   /// <summary>Whether a ride is broken down; hosts wire this to the rides system.</summary>
   public Func<int, bool>? IsRideBroken;
   /// <summary>Whether a ride can take another rider right now; hosts wire this to the ride queue.</summary>
@@ -131,6 +133,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public long VandalAttempts { get; private set; }
   /// <summary>Vandalisms that actually happened since the park loaded.</summary>
   public long Vandalisms { get; private set; }
+  /// <summary>Guest-minutes spent near an entertainer since the park loaded.</summary>
+  public double EntertainedMinutes { get; private set; }
   /// <summary>Entrance fees collected since the park loaded.</summary>
   public long EntranceIncome { get; private set; }
   /// <summary>Money the guests in the park have spent since the park loaded.</summary>
@@ -283,6 +287,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           NextRandom() % 1000 < LitterChancePerMille * minutes))
         Littered?.Invoke((guest.TileX, guest.TileY));
       var mood = Math.Max(0, guest.Satisfaction - decay);
+      // Entertainers nearby lift the mood instead of letting it drain.
+      var fun = guest.TileX < 0 ? 0 : Entertainment?.Invoke((guest.TileX, guest.TileY)) ?? 0;
+      if (fun > 0) EntertainedMinutes += minutes;
+      mood = Math.Min(100, mood + fun * minutes);
       // Unhappy guests damage the park now and then, unless a guard covers them.
       if (guest.TileX >= 0 && mood < VandalSatisfaction &&
           NextRandom() % 1000 < VandalChancePerMille * minutes) {

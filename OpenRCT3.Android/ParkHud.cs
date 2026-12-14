@@ -15,6 +15,7 @@ namespace OpenRCT3.Android;
 public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? hire = null,
   Action? fire = null, Action? hireMechanic = null, Action? fireMechanic = null,
   Func<string>? staff = null, Action? hireGuard = null, Action? fireGuard = null,
+  Action? hireEntertainer = null, Action? fireEntertainer = null,
   IReadOnlyList<ParkHud.AdButton>? ads = null, Action? stopAds = null) : IWindow {
   /// <summary>One advertising button: its label and what a tap does.</summary>
   /// <param name="Label">Button text, also the name logged with its rect.</param>
@@ -57,6 +58,11 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
     if (hireGuard != null && fireGuard != null) ImGui.SameLine();
     if (fireGuard != null && ImGui.Button("Fire guard")) fireGuard();
     if (fireGuard != null) ButtonRect?.Invoke("FireGuard", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    if (hireEntertainer != null && ImGui.Button("Hire entertainer")) hireEntertainer();
+    if (hireEntertainer != null) ButtonRect?.Invoke("HireEntertainer", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    if (hireEntertainer != null && fireEntertainer != null) ImGui.SameLine();
+    if (fireEntertainer != null && ImGui.Button("Fire entertainer")) fireEntertainer();
+    if (fireEntertainer != null) ButtonRect?.Invoke("FireEntertainer", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     // Advertising: three channels per row, then the rest beside Stop ads.
     if (ads != null) {
       for (var i = 0; i < ads.Count; i++) {
