@@ -59,6 +59,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   // Hosted ImGui window rectangles (min x/y, max x/y), used to tell taps on the
   // UI from taps on the park. WantCaptureMouse is a frame behind at tap time.
   private Vector4? editorRect;
+  private Vector4? hudRect;
   private Vector4? paletteRect;
   private Scene? scene;
   private Stopwatch? clock;
@@ -264,8 +265,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         global::Android.Util.Log.Info("OpenRCT3", $"scenery symbol: {symbol}");
       }
     }, scenerySymbols));
-    ParkHud.LayoutChanged = (pos, size) =>
+    ParkHud.LayoutChanged = (pos, size) => {
+      hudRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
       global::Android.Util.Log.Info("OpenRCT3", $"Park HUD at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    };
     gameHost.Game.Scene.Windows.Add(new ParkHud(
       () => $"{gameHost?.Game.World.Park?.ScenarioName ?? "Park"}   {parkClock?.Now:MMM d HH:mm}   " +
         $"${(parkEconomy?.CashDollars ?? 0):N0}   Rating {(parkRating?.Rating ?? 0):F0}",
@@ -1182,7 +1185,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   // Whether a screen point lies over a hosted ImGui window or (in the custom
   // path) over the HUD, whose captured state is current at tap time.
   private bool OverUi(float x, float y) {
-    foreach (var rect in new[] { editorRect, paletteRect })
+    foreach (var rect in new[] { editorRect, paletteRect, hudRect })
       if (rect is { } r && x >= r.X && y >= r.Y && x <= r.Z && y <= r.W) return true;
     return gameHost == null && gui != null && ImGui.GetIO().WantCaptureMouse;
   }
