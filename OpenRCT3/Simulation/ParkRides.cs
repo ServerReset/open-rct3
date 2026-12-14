@@ -45,6 +45,9 @@ public class ParkRides : OpenCobra.GDK.Game.System {
     brokenUntil = new double[park.Rides.Count];
     downMinutes = new double[park.Rides.Count];
     rideBreakdowns = new long[park.Rides.Count];
+    // Nothing has been inspected yet.
+    inspectedAt = new double[park.Rides.Count];
+    Array.Fill(inspectedAt, double.NegativeInfinity);
     // Rides the archive stored as down start out broken for one repair period.
     for (var i = 0; i < park.Rides.Count; i++)
       if (park.Rides[i].ArchiveState != 0) brokenUntil[i] = RepairMinutes;
@@ -104,6 +107,22 @@ public class ParkRides : OpenCobra.GDK.Game.System {
   /// <summary>Rides repaired by staff since the park loaded.</summary>
   public long Repairs { get; private set; }
 
+  /// <summary>In-game minutes a mechanic's inspection keeps a ride's breakdown chance low.</summary>
+  public const double InspectionFreshMinutes = 90;
+
+  private readonly double[] inspectedAt;
+
+  /// <summary>Marks a ride as just inspected by a mechanic.</summary>
+  public void MarkInspected(int rideIndex) {
+    if (rideIndex < 0 || rideIndex >= inspectedAt.Length) return;
+    inspectedAt[rideIndex] = gameMinutes;
+  }
+
+  /// <summary>Whether a ride was inspected within the last <paramref name="withinMinutes"/> in-game minutes.</summary>
+  public bool WasInspected(int rideIndex, double withinMinutes) =>
+    rideIndex >= 0 && rideIndex < inspectedAt.Length &&
+    gameMinutes - inspectedAt[rideIndex] <= withinMinutes;
+
   // Deterministic xorshift so breakdowns are reproducible.
   private uint NextRandom() {
     random ^= random << 13;
@@ -138,7 +157,8 @@ public class ParkRides : OpenCobra.GDK.Game.System {
     Riders++;
     rideRiders[rideIndex]++;
     if (rideRiders[rideIndex] % RidersPerBreakdownRoll == 0 &&
-        NextRandom() % 1000 < BreakdownChancePerMille) {
+        NextRandom() % 1000 <
+          (WasInspected(rideIndex, InspectionFreshMinutes) ? BreakdownChancePerMille / 2 : BreakdownChancePerMille)) {
       brokenUntil[rideIndex] = gameMinutes + RepairMinutes;
       rideBreakdowns[rideIndex]++;
     }

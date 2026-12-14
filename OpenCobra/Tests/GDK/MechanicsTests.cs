@@ -66,6 +66,46 @@ public class MechanicsTests {
   }
 
   [Test]
+  public void Mechanic_InspectsARide() {
+    var park = new Park();
+    // A healthy ride at the end of the path still needs inspecting now and then.
+    park.Rides.Add(new ParkRide("ride", "Ride 0", "test:anr", RunningCost: 80,
+      Column: 9, Row: 0, TicketPrice: 100));
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new PathTile();
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var mechanics = new ParkMechanics(park, clock, economy, rides);
+
+    economy.Collect(ParkMechanics.HireCost);
+    Assert.That(mechanics.Hire(), Is.True);
+    // Walk the nine tiles to the ride, then one minute to inspect it.
+    clock.Update(TimeSpan.FromSeconds(10));
+    mechanics.Update(TimeSpan.Zero);
+
+    Assert.That(mechanics.Inspections, Is.EqualTo(1));
+    Assert.That(rides.WasInspected(0, ParkRides.InspectionFreshMinutes), Is.True);
+  }
+
+  [Test]
+  public void Ride_InspectionGoesStale() {
+    var park = NewPark();
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+
+    Assert.That(rides.WasInspected(0, ParkRides.InspectionFreshMinutes), Is.False, "never inspected");
+    rides.MarkInspected(0);
+    Assert.That(rides.WasInspected(0, ParkRides.InspectionFreshMinutes), Is.True);
+
+    clock.Update(TimeSpan.FromSeconds(ParkRides.InspectionFreshMinutes + 1));
+    rides.Update(TimeSpan.Zero);
+    Assert.That(rides.WasInspected(0, ParkRides.InspectionFreshMinutes), Is.False, "the inspection is old");
+  }
+
+  [Test]
   public void Mechanic_IsPaidMonthly() {
     var park = NewPark();
     var clock = new ParkClock();

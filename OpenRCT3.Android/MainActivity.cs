@@ -296,6 +296,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       () => { parkMechanics?.Fire(); },
       () => $"Handymen {parkStaff?.Handymen ?? 0}   Litter {parkLitter?.Total ?? 0}   " +
         $"Mechanics {parkMechanics?.Mechanics ?? 0}   Repairs {parkMechanics?.Repaired ?? 0}   " +
+        $"Inspections {parkMechanics?.Inspections ?? 0}   " +
         $"Ads {parkMarketing?.Active ?? 0} x{(parkMarketing?.ArrivalFactor ?? 1):F2}   " +
         $"Guards {parkSecurity?.Guards ?? 0} Vandals {parkGuests?.Vandalisms ?? 0}   " +
         $"Entertainers {parkEntertainers?.Entertainers ?? 0} Cheered {parkGuests?.EntertainedMinutes ?? 0:F0}   " +
@@ -339,7 +340,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"unhappy={parkGuests?.UnhappyDepartures ?? 0} riders={parkRides?.Riders ?? 0} " +
         $"boardings={rideQueue?.Boardings ?? 0} turned={rideQueue?.TurnedAway ?? 0} " +
         $"broken={BrokenRideCount()} cash={parkEconomy?.Cash ?? 0} " +
-        $"handymen={parkStaff?.Handymen ?? 0} mechanics={parkMechanics?.Mechanics ?? 0} repairs={parkMechanics?.Repaired ?? 0} litter={parkLitter?.Total ?? 0} " +
+        $"handymen={parkStaff?.Handymen ?? 0} mechanics={parkMechanics?.Mechanics ?? 0} repairs={parkMechanics?.Repaired ?? 0} inspections={parkMechanics?.Inspections ?? 0} litter={parkLitter?.Total ?? 0} " +
         $"ads={parkMarketing?.Active ?? 0} boost={(parkMarketing?.ArrivalFactor ?? 1):F2} " +
         $"guards={parkSecurity?.Guards ?? 0} vandal={parkGuests?.Vandalisms ?? 0}/{parkGuests?.VandalAttempts ?? 0} " +
         $"entertainers={parkEntertainers?.Entertainers ?? 0} cheered={parkGuests?.EntertainedMinutes ?? 0:F0} " +
