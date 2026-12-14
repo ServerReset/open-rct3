@@ -548,6 +548,7 @@ public class Park {
     var y = (tileY + 0.5f) * TileSize;
     if (x < BuildableBounds.Min.X || y < BuildableBounds.Min.Y ||
         x > BuildableBounds.Max.X || y > BuildableBounds.Max.Y) return false;
+    if (Rides.Any(ride => ride.Column == tileX && ride.Row == tileY)) return false;
     if (!tile.Raised && !IsAtGradePathPlaceable(tileX, tileY, terrain)) return false;
 
     Paths[(tileX, tileY)] = tile;

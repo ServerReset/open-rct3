@@ -108,6 +108,8 @@ public class ParkSaveTests {
 
     Assert.That(park.TryPlacePath(1000, 1000, terrain, new PathTile()), Is.False,
       "outside the buildable area");
+    Assert.That(park.TryPlaceRide(10, 10), Is.True);
+    Assert.That(park.TryPlacePath(10, 10, terrain, new PathTile()), Is.False, "a ride is in the way");
   }
 
   [Test]
