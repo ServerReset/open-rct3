@@ -267,7 +267,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       () => $"{gameHost?.Game.World.Park?.ScenarioName ?? "Park"}   {parkClock?.Now:MMM d HH:mm}   " +
         $"${(parkEconomy?.CashDollars ?? 0):N0}   Rating {(parkRating?.Rating ?? 0):F0}",
       () => $"Guests {parkGuests?.Count ?? 0}   Riders {parkRides?.Riders ?? 0}   " +
-        $"Broken {BrokenRideCount()}"));
+        $"Broken {BrokenRideCount()}   Unhappy {parkGuests?.UnhappyDepartures ?? 0}   " +
+        $"Broke {parkGuests?.BrokeDepartures ?? 0}"));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
