@@ -452,23 +452,50 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       });
   }
 
-  // Warm-red markers at each placed ride, standing in for its model in the hosted scene.
+  // Draws the hosted park's rides through the asset index, falling back to markers.
   private void AttachRideMarkers(Scene target) {
     if (gameHost?.Game.World.Park is not { } park) return;
+    if (assetIndex == null && rct3Install != null)
+      assetIndex = SceneryAssetIndex.Build(
+        Directory.GetFiles(rct3Install, "*.ovl", SearchOption.AllDirectories));
     var mesh = BuildMarkerMesh(new Vector4(1f, 0.25f, 0.2f, 1f));
     var material = new AndroidFlat();
+    var models = 0;
     foreach (var ride in park.Rides.Where(ride => ride.Column >= 0)) {
-      var marker = new Model(mesh) {
-        Material = material,
-        Transform = new Transform {
-          Matrix = Matrix4x4.CreateTranslation(
+      // Shapes are Y-up; the park is Z-up.
+      var placement = Matrix4x4.CreateRotationX(MathF.PI / 2) *
+        Matrix4x4.CreateTranslation(
+          ride.Column * OpenRCT3.Simulation.Park.TileSize,
+          ride.Row * OpenRCT3.Simulation.Park.TileSize,
+          ride.Height);
+      Shape? shape = null;
+      if (assetIndex != null) {
+        try {
+          if (ride.Type.Length > 0) shape = assetIndex.LoadRideShape(ride.Type);
+          if (shape == null && ride.ModelSymbol.Length > 0)
+            shape = assetIndex.LoadShape(ride.ModelSymbol);
+        } catch (Exception e) {
+          global::Android.Util.Log.Error("OpenRCT3", $"ride {ride.Type} failed: {e.Message}");
+        }
+      }
+      if (shape != null && shape.Meshes.Count > 0) {
+        foreach (var sub in shape.Meshes.Take(8))
+          target.Models.Add(new Model(BuildMesh(sub)) {
+            Material = MaterialFor(sub.Texture),
+            Transform = new Transform { Matrix = placement }
+          });
+        models++;
+      } else {
+        target.Models.Add(new Model(mesh) {
+          Material = material,
+          Transform = new Transform { Matrix = Matrix4x4.CreateTranslation(
             ride.Column * OpenRCT3.Simulation.Park.TileSize,
             ride.Row * OpenRCT3.Simulation.Park.TileSize,
-            ride.Height)
-        }
-      };
-      target.Models.Add(marker);
+            ride.Height) }
+        });
+      }
     }
+    global::Android.Util.Log.Info("OpenRCT3", $"hosted rides: {models} models, {park.Rides.Count} rides");
   }
 
   // Park positions are in tiles; the terrain mesh is built at TileSize per tile.
