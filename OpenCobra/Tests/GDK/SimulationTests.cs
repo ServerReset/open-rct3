@@ -439,6 +439,27 @@ public class SimulationTests {
   }
 
   [Test]
+  public void GuestsLeaveWhenTheParkCloses() {
+    var park = NewPark(rides: 4);
+    park.SetOpeningHours(0, 545);             // closes at 09:05 (minutes since midnight)
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(60));  // 09:00, before closing
+    guests.Update(TimeSpan.Zero);
+    var present = guests.Count;
+    Assert.That(present, Is.GreaterThan(0));
+
+    // Ten minutes later the park is closed; no stay is that short, so every
+    // departure must come from closing.
+    clock.Update(TimeSpan.FromSeconds(10));
+    guests.Update(TimeSpan.Zero);
+    Assert.That(guests.Count, Is.Zero);
+    Assert.That(guests.Departures, Is.EqualTo(present));
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.

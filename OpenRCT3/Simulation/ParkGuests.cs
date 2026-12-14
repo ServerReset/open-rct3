@@ -291,12 +291,17 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       if (park.GuestGroups.Count > 0) nextGroupId = Math.Max(nextGroupId, park.GuestGroups.Max() + 1);
     }
 
-    // Arrivals slow down once the park has more guests than it is designed for.
-    var intake = park.IdealGuests > 0 && inPark.Count >= park.IdealGuests ? 0.25 : 1.0;
-    arrivalCredit += minutes * park.Rides.Count / MinutesPerArrivalPerRide * intake;
-    while (arrivalCredit >= 1) {
-      arrivalCredit -= 1;
-      Arrive();
+    // The park closes for the night: no more arrivals.
+    var closed = park.ClosingTimeMinutes > 0 &&
+      clock.Now.TimeOfDay.TotalMinutes >= park.ClosingTimeMinutes;
+    if (!closed) {
+      // Arrivals slow down once the park has more guests than it is designed for.
+      var intake = park.IdealGuests > 0 && inPark.Count >= park.IdealGuests ? 0.25 : 1.0;
+      arrivalCredit += minutes * park.Rides.Count / MinutesPerArrivalPerRide * intake;
+      while (arrivalCredit >= 1) {
+        arrivalCredit -= 1;
+        Arrive();
+      }
     }
 
     // Walk: every MinutesPerTile each guest steps to a neighbouring path tile.
@@ -384,6 +389,12 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       var early = guest.LeavesAt > gameMinutes;
       if (early && guest.Satisfaction <= 0) UnhappyDepartures++;
       if (early && guest.Wallet <= 0) BrokeDepartures++;
+    }
+
+    // Closing time sends everyone home.
+    if (closed) {
+      Departures += inPark.Count;
+      inPark.Clear();
     }
 
     // A copy, so hosts can read it from another thread.
