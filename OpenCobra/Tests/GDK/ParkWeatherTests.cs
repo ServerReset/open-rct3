@@ -1,0 +1,53 @@
+// Park Weather Tests
+//
+// Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
+
+using NUnit.Framework;
+using OpenRCT3.Simulation;
+
+namespace OpenCobra.Tests.GDK;
+
+[TestFixture]
+public class ParkWeatherTests {
+  [Test]
+  public void Weather_RollsOverTheDay() {
+    var clock = new ParkClock();
+    var weather = new ParkWeather(clock);
+    Assert.That(weather.ArrivalFactor, Is.EqualTo(1.0), "the day starts sunny");
+
+    // One game day: 1440 in-game minutes = 1440 real seconds.
+    clock.Update(TimeSpan.FromSeconds(1440));
+    weather.Update(TimeSpan.Zero);
+
+    Assert.That(weather.Changes, Is.GreaterThan(0), "the weather is rolled every few hours");
+    Assert.That(weather.ArrivalFactor, Is.InRange(0.25, 1.0));
+  }
+
+  [Test]
+  public void Weather_ArrivalFactorMatchesTheState() {
+    var weather = new ParkWeather(new ParkClock());
+    for (var i = 0; i < 100; i++) weather.Roll();
+    var expected = weather.Weather switch {
+      ParkWeather.Kind.Sunny => 1.0,
+      ParkWeather.Kind.Cloudy => 0.85,
+      ParkWeather.Kind.Rain => 0.5,
+      _ => 0.25
+    };
+    Assert.That(weather.ArrivalFactor, Is.EqualTo(expected));
+  }
+
+  [Test]
+  public void Guests_ArrivalsFollowTheWeatherFactor() {
+    var park = new Park();
+    for (var i = 0; i < 4; i++)
+      park.Rides.Add(new ParkRide("ride", $"Ride {i}", "test:anr", Column: 6, Row: 0));
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy) { ArrivalFactor = () => 0.0 };
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Arrivals, Is.Zero, "nobody arrives in a storm of factor zero");
+  }
+}

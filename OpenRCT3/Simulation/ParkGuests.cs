@@ -105,6 +105,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public Func<int, bool>? IsRideBroken;
   /// <summary>Whether a ride can take another rider right now; hosts wire this to the ride queue.</summary>
   public Func<int, bool>? CanBoard;
+  /// <summary>Scales guest arrivals, e.g. by the weather; hosts wire this to the weather system.</summary>
+  public Func<double>? ArrivalFactor;
   /// <summary>Raised after each update with a snapshot of the guests; hosts use it for rendering.</summary>
   public event Action<IReadOnlyList<ParkGuest>>? Updated;
   /// <summary>Guests currently in the park.</summary>
@@ -320,7 +322,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       (park.ClosingTimeMinutes > 0 && minutesOfDay >= park.ClosingTimeMinutes);
     if (!closed) {
       // Arrivals slow down once the park has more guests than it is designed for.
-      var intake = park.IdealGuests > 0 && inPark.Count >= park.IdealGuests ? 0.25 : 1.0;
+      var intake = (park.IdealGuests > 0 && inPark.Count >= park.IdealGuests ? 0.25 : 1.0) * (ArrivalFactor?.Invoke() ?? 1.0);
       arrivalCredit += minutes * park.Rides.Count / MinutesPerArrivalPerRide * intake;
       while (arrivalCredit >= 1) {
         arrivalCredit -= 1;
