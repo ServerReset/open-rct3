@@ -429,12 +429,12 @@ public class SimulationTests {
   public void RidesCanBePlacedOnFreeTiles() {
     var park = NewPark(rides: 0);
 
-    Assert.That(park.TryPlaceRide(3, 4), Is.True);
+    Assert.That(park.TryPlaceRide(3, 6), Is.True);
     Assert.That(park.Rides, Has.Count.EqualTo(1));
     Assert.That(park.Rides[0].Column, Is.EqualTo(3));
-    Assert.That(park.Rides[0].Row, Is.EqualTo(4));
+    Assert.That(park.Rides[0].Row, Is.EqualTo(6));
 
-    Assert.That(park.TryPlaceRide(3, 4), Is.False, "a tile holds one ride");
+    Assert.That(park.TryPlaceRide(3, 6), Is.False, "a tile holds one ride");
     Assert.That(park.TryPlaceRide(1000, 1000), Is.False, "outside the buildable area");
     Assert.That(park.Rides, Has.Count.EqualTo(1));
   }
