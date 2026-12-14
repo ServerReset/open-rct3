@@ -429,7 +429,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkRides.Start();
       // Guests cannot board a ride that is broken down.
       parkGuests.IsRideBroken = rideIndex => parkRides.IsBroken(rideIndex);
-      parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock);
+      parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides);
       target.AddSystem(parkRating);
       parkRating.Start();
       rideCars = new OpenRCT3.Simulation.RideCars(target.Park);

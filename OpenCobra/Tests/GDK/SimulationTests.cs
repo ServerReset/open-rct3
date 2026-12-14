@@ -623,4 +623,48 @@ public class SimulationTests {
     Assert.That(rating.Rating, Is.GreaterThan(500));
     Assert.That(rating.Rating, Is.LessThanOrEqualTo(1000));
   }
+
+  [Test]
+  public void Rating_FallsWhenRidesBreakDown() {
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var healthy = new ParkRating(park, guests, clock, rides);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    healthy.Update(TimeSpan.Zero);
+    var healthyTarget = healthy.Target;
+
+    // A ride stored as down starts out broken, which costs the park rating.
+    park.Rides[0] = park.Rides[0] with { ArchiveState = 2 };
+    var brokenRides = new ParkRides(park, clock, guests, economy);
+    var broken = new ParkRating(park, guests, clock, brokenRides);
+    broken.Update(TimeSpan.Zero);
+
+    Assert.That(brokenRides.IsBroken(0), Is.True);
+    Assert.That(broken.Target, Is.LessThan(healthyTarget));
+  }
+
+  [Test]
+  public void Rating_RewardsSatisfiedGuests() {
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var empty = new ParkRating(park, guests, clock);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    empty.Update(TimeSpan.Zero);
+    var emptyTarget = empty.Target;
+
+    // Freshly arrived guests are fully satisfied, so they lift the target.
+    guests.Update(TimeSpan.Zero);
+    var happy = new ParkRating(park, guests, clock);
+    happy.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Count, Is.GreaterThan(0));
+    Assert.That(happy.Target, Is.GreaterThan(emptyTarget));
+  }
 }
