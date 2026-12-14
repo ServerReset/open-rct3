@@ -460,6 +460,27 @@ public class SimulationTests {
   }
 
   [Test]
+  public void RidesTrackTheirDownTime() {
+    var park = new Park();
+    park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", Column: 6, Row: 0, ArchiveState: 2));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+
+    // The ride starts broken for the repair period, so all elapsed time is downtime.
+    clock.Update(TimeSpan.FromSeconds(30));
+    rides.Update(TimeSpan.Zero);
+    Assert.That(rides.DownTimePercent(0), Is.EqualTo(100f).Within(0.5f));
+
+    // After it is repaired the share falls.
+    clock.Update(TimeSpan.FromSeconds(60));
+    rides.Update(TimeSpan.Zero);
+    Assert.That(rides.DownTimePercent(0), Is.LessThan(100f));
+    Assert.That(rides.DownTimePercent(0), Is.GreaterThan(0f));
+  }
+
+  [Test]
   public void GuestsWaitOutsideBeforeOpening() {
     var park = NewPark(rides: 4);
     park.SetOpeningHours(600, 1200);          // opens at 10:00

@@ -36,6 +36,8 @@ public class Park {
   private readonly List<OpenCobra.OVL.Files.DatObject> rideObjects = [];
   /// <summary>Live ride states to write back on save, or null to keep the archive's.</summary>
   private int[]? rideStates;
+  /// <summary>Live ride downtime percentages to write back on save, or null to keep the archive's.</summary>
+  private float[]? rideDownTime;
   /// <summary>
   /// The size of a single grid square in meters.
   /// </summary>
@@ -242,6 +244,12 @@ public class Park {
   public void UpdateRideStates(int[] states) => rideStates = states;
 
   /// <summary>
+  /// Records the live ride downtime percentages (0-100, indexed like <see cref="Rides"/>)
+  /// so the next <see cref="Save"/> persists them.
+  /// </summary>
+  public void UpdateRideDownTime(float[] percents) => rideDownTime = percents;
+
+  /// <summary>
   /// Updates the calendar position from the running clock so the next
   /// <see cref="Save"/> persists it.
   /// </summary>
@@ -278,6 +286,9 @@ public class Park {
     if (rideStates != null)
       for (var i = 0; i < Math.Min(rideStates.Length, rideObjects.Count); i++)
         rideObjects[i].Values["State"] = rideStates[i];
+    if (rideDownTime != null)
+      for (var i = 0; i < Math.Min(rideDownTime.Length, rideObjects.Count); i++)
+        rideObjects[i].Values["m_downTimePercent"] = rideDownTime[i];
   }
 
   // Packed Park fields are fixed-capacity float vectors: a 12-byte header

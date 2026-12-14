@@ -28,8 +28,10 @@ public class ParkRides : OpenCobra.GDK.Game.System {
   private readonly long[] rideRiders;
   private readonly long[] rideIncome;
   private readonly double[] brokenUntil;
+  private readonly double[] downMinutes;
   private readonly long[] rideBreakdowns;
   private double gameMinutes;
+  private double totalMinutes;
   private uint random = 0x2545F491;
 
   public ParkRides(Park park, ParkClock clock, ParkGuests guests, ParkEconomy economy)
@@ -41,6 +43,7 @@ public class ParkRides : OpenCobra.GDK.Game.System {
     rideRiders = new long[park.Rides.Count];
     rideIncome = new long[park.Rides.Count];
     brokenUntil = new double[park.Rides.Count];
+    downMinutes = new double[park.Rides.Count];
     rideBreakdowns = new long[park.Rides.Count];
     // Rides the archive stored as down start out broken for one repair period.
     for (var i = 0; i < park.Rides.Count; i++)
@@ -91,7 +94,17 @@ public class ParkRides : OpenCobra.GDK.Game.System {
     if (minutes <= 0) return;
 
     gameMinutes += minutes;
+    totalMinutes += minutes;
+    // Ride downtime, for the percent the archive stores.
+    for (var i = 0; i < downMinutes.Length; i++)
+      if (gameMinutes < brokenUntil[i]) downMinutes[i] += minutes;
   }
+
+  /// <summary>Share of the elapsed time a ride has been broken (0-100), by index into Park.Rides.</summary>
+  public float DownTimePercent(int rideIndex) =>
+    rideIndex >= 0 && rideIndex < downMinutes.Length && totalMinutes > 0
+      ? (float)(downMinutes[rideIndex] / totalMinutes * 100)
+      : 0;
 
   // One guest boarded a ride: count it, maybe break the ride, and charge the ticket.
   private void OnBoarded(int rideIndex) {

@@ -219,8 +219,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       park.UpdateGuests(parkGuests?.Count ?? 0, parkRating?.Rating ?? 0);
       if (parkRides != null) {
         var states = new int[park.Rides.Count];
-        for (var i = 0; i < states.Length; i++) states[i] = parkRides.IsBroken(i) ? 2 : 0;
+        var downTime = new float[park.Rides.Count];
+        for (var i = 0; i < states.Length; i++) {
+          states[i] = parkRides.IsBroken(i) ? 2 : 0;
+          downTime[i] = parkRides.DownTimePercent(i);
+        }
         park.UpdateRideStates(states);
+        park.UpdateRideDownTime(downTime);
       }
     };
 

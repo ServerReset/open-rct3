@@ -186,6 +186,27 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackRideDownTime() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    var percents = new float[park.Rides.Count];
+    percents[0] = 42.5f;
+    park.UpdateRideDownTime(percents);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      using (var saved = DatArchive.Load(path)) {
+        var ride = saved.Objects.First(o => o.TypeName.EndsWith("RideInstance"));
+        Assert.That(Convert.ToSingle(ride.Values["m_downTimePercent"]), Is.EqualTo(42.5f));
+      }
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_KeepsTheArchiveValuesUntilTheyAreUpdated() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);
