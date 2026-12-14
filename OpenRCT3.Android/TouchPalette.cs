@@ -38,7 +38,7 @@ public sealed class TouchPalette(Action<string, string?> onTool, IReadOnlyList<s
     var open = Open;
     var size = ImGui.GetIO().DisplaySize;
     ImGui.SetNextWindowPos(new Vector2(size.X - 400, 400), ImGuiCond.Once);
-    ImGui.SetNextWindowSize(new Vector2(360, 0), ImGuiCond.Once);
+    ImGui.SetNextWindowSize(new Vector2(360, 0), ImGuiCond.Always);
     ImGui.Begin("Tools", ref open, ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse);
 
     // Report the on-screen rectangle once per position change so device tests can
