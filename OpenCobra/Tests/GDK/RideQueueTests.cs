@@ -65,6 +65,7 @@ public class RideQueueTests {
     var queue = new RideQueue(park, clock) { RidesClosed = () => true };
 
     Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.GiveUp));
+    Assert.That(queue.ClosedForWeather, Is.EqualTo(1));
   }
 
   [Test]

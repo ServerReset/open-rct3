@@ -45,6 +45,8 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   public long Boardings { get; private set; }
   /// <summary>Riders turned away because the queue was full, since the park loaded.</summary>
   public long TurnedAway { get; private set; }
+  /// <summary>Times a guest was turned away because the weather had shut the ride, since the park loaded.</summary>
+  public long ClosedForWeather { get; private set; }
   /// <summary>Guests waiting in all the park's queues right now.</summary>
   public int Waiting => waitingGuests.Sum();
 
@@ -73,8 +75,10 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
     // Shops and stalls serve everyone who walks up.
     if (park.Rides[rideIndex].Kind == "stall") return RideAccess.Board;
     // Storms shut the outdoor rides; indoor ones keep running.
-    if ((RidesClosed?.Invoke() ?? false) && !park.Rides[rideIndex].UnderCover)
+    if ((RidesClosed?.Invoke() ?? false) && !park.Rides[rideIndex].UnderCover) {
+      ClosedForWeather++;
       return RideAccess.GiveUp;
+    }
     Advance(rideIndex);
     if (served[rideIndex] < SeatsFor(rideIndex)) {
       // A waiting guest leaves the queue to board.
