@@ -460,6 +460,21 @@ public class SimulationTests {
   }
 
   [Test]
+  public void GuestsWaitOutsideBeforeOpening() {
+    var park = NewPark(rides: 4);
+    park.SetOpeningHours(600, 1200);          // opens at 10:00
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(60));  // 09:00, before opening
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Arrivals, Is.Zero);
+    Assert.That(guests.Count, Is.Zero);
+  }
+
+  [Test]
   public void Guests_LeaveUnhappyWhenSatisfactionRunsOut() {
     // Rides exist so guests arrive, but there are no paths, so they never ride
     // and their satisfaction can only decay.

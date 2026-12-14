@@ -291,9 +291,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       if (park.GuestGroups.Count > 0) nextGroupId = Math.Max(nextGroupId, park.GuestGroups.Max() + 1);
     }
 
-    // The park closes for the night: no more arrivals.
-    var closed = park.ClosingTimeMinutes > 0 &&
-      clock.Now.TimeOfDay.TotalMinutes >= park.ClosingTimeMinutes;
+    // Outside opening hours nobody enters, and the park empties for the night.
+    var minutesOfDay = clock.Now.TimeOfDay.TotalMinutes;
+    var closed = (park.OpeningTimeMinutes > 0 && minutesOfDay < park.OpeningTimeMinutes) ||
+      (park.ClosingTimeMinutes > 0 && minutesOfDay >= park.ClosingTimeMinutes);
     if (!closed) {
       // Arrivals slow down once the park has more guests than it is designed for.
       var intake = park.IdealGuests > 0 && inPark.Count >= park.IdealGuests ? 0.25 : 1.0;
