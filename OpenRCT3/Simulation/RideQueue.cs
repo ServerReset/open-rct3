@@ -34,6 +34,11 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
     return Math.Max(1, ride.CarsPerTrain * ride.Trains * RidersPerCar);
   }
 
+  /// <summary>Riders boarded since the park loaded.</summary>
+  public long Boardings { get; private set; }
+  /// <summary>Riders turned away because the last dispatch was full, since the park loaded.</summary>
+  public long TurnedAway { get; private set; }
+
   /// <summary>Riders served since the ride's last dispatch.</summary>
   public int ServedFor(int rideIndex) =>
     rideIndex >= 0 && rideIndex < served.Length ? served[rideIndex] : 0;
@@ -46,7 +51,9 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
     // Shops and stalls serve everyone who walks up.
     if (park.Rides[rideIndex].Kind == "stall") return true;
     Advance(rideIndex);
-    return served[rideIndex] < SeatsFor(rideIndex);
+    if (served[rideIndex] < SeatsFor(rideIndex)) return true;
+    TurnedAway++;
+    return false;
   }
 
   /// <summary>Counts one boarded rider against the ride's dispatch.</summary>
@@ -54,7 +61,9 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
     if (rideIndex < 0 || rideIndex >= served.Length) return;
     if (park.Rides[rideIndex].Kind == "stall") return;
     Advance(rideIndex);
-    if (served[rideIndex] < SeatsFor(rideIndex)) served[rideIndex]++;
+    if (served[rideIndex] >= SeatsFor(rideIndex)) return;
+    served[rideIndex]++;
+    Boardings++;
   }
 
   private void Advance(int rideIndex) {

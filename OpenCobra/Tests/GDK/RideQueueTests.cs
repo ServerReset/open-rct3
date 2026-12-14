@@ -28,6 +28,8 @@ public class RideQueueTests {
       queue.OnBoarded(0);
     }
     Assert.That(queue.CanBoard(0), Is.False, "the train is full");
+    Assert.That(queue.Boardings, Is.EqualTo(seats));
+    Assert.That(queue.TurnedAway, Is.EqualTo(1));
 
     // The next dispatch seats another train.
     clock.Update(TimeSpan.FromSeconds(RideQueue.DispatchMinutes));
