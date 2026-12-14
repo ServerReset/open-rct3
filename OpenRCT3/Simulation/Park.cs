@@ -534,13 +534,23 @@ public class Park {
       var ticketPrice = Convert.ToInt32(obj.Values.GetValueOrDefault("TicketPrice") ?? 0);
       var modelSymbol = platformSymbols.GetValueOrDefault(obj.Id)
         ?? entranceSymbols.GetValueOrDefault(obj.Id, string.Empty);
+      // The assessment stores excitement, intensity and nausea in one vector.
+      var assessments = obj.Values.GetValueOrDefault("RideAssessmentResults")
+        as Dictionary<string, object?>;
+      var ratings = assessments?.GetValueOrDefault("AssessmentRatings") is Vector3 vector
+        ? vector : Vector3.Zero;
+      var underCover = Convert.ToSingle(
+        assessments?.GetValueOrDefault("AssessmentUnderCover") ?? 0f) > 0.5f;
       Rides.Add(new ParkRide(kind, name, type, runningCost,
         placement.Item1, placement.Item2, placement.Item3, ticketPrice, modelSymbol,
         obj.Id,
         Convert.ToInt32(obj.Values.GetValueOrDefault("NCarsPerTrain") ?? 3),
         Convert.ToInt32(obj.Values.GetValueOrDefault("NTrains") ?? 1),
         Convert.ToInt32(obj.Values.GetValueOrDefault("FixableStatus") ?? 0),
-        Convert.ToInt32(obj.Values.GetValueOrDefault("State") ?? 0)));
+        Convert.ToInt32(obj.Values.GetValueOrDefault("State") ?? 0),
+        ratings.X, ratings.Y, ratings.Z,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("Popularity") ?? 0),
+        underCover));
       rideObjects.Add(obj);
     }
   }

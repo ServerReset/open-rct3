@@ -219,7 +219,35 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       var favourite = placed.FirstOrDefault(pair => pair.ride.ObjectId == guest.FavouriteRide);
       if (favourite.ride != null) return favourite.index;
     }
-    return placed[(int)(NextRandom() % placed.Count)].index;
+    // Otherwise weight the pick: exciting rides draw guests, intense ones put them off.
+    var total = placed.Sum(pair => Appeal(pair.ride));
+    var roll = NextRandom() / (double)uint.MaxValue * total;
+    foreach (var pair in placed) {
+      roll -= Appeal(pair.ride);
+      if (roll > 0) continue;
+      return pair.index;
+    }
+    return placed[^1].index;
+  }
+
+  // How much a guest wants a ride: excitement draws them in, intensity puts them off.
+  private static double Appeal(ParkRide ride) =>
+    Math.Max(0.1, ride.Excitement) / (1 + Math.Max(0, ride.Intensity) / 5.0);
+
+  // The thrill a ride gives, from its excitement rating; stalls give the base amount.
+  private double RideSatisfaction(ParkGuest guest) {
+    var ride = guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count
+      ? park.Rides[guest.TargetRide] : null;
+    if (ride == null || ride.Kind == "stall") return SatisfactionPerRide;
+    return SatisfactionPerRide * Math.Clamp(0.5 + ride.Excitement / 10.0, 0.2, 2.0);
+  }
+
+  // A sickening ride adds more nausea; a tolerant guest shrugs it off.
+  private double RideNausea(ParkGuest guest) {
+    var ride = guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count
+      ? park.Rides[guest.TargetRide] : null;
+    var rating = ride == null ? 1 : Math.Max(0.5, ride.Nausea);
+    return NauseaPerRide * rating / (1 + guest.NauseaTolerance);
   }
 
   private void Arrive() {
@@ -430,13 +458,13 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
             : reachedTarget || guest.TargetRide < 0 ? PickRide(guest) : guest.TargetRide,
           QueueRide = queueRide,
           Satisfaction = boarded
-            ? Math.Min(100, guest.Satisfaction + SatisfactionPerRide)
+            ? Math.Min(100, guest.Satisfaction + RideSatisfaction(guest))
             : guest.Satisfaction,
           Hunger = fed ? 0 : guest.Hunger,
           Thirst = fed ? 0 : guest.Thirst,
           Consuming = fed ? ConsumingMinutes : guest.Consuming,
           Nausea = rode
-            ? Math.Min(100, guest.Nausea + NauseaPerRide / (1 + guest.NauseaTolerance))
+            ? Math.Min(100, guest.Nausea + RideNausea(guest))
             : guest.Nausea,
           RidesTaken = boarded ? guest.RidesTaken + 1 : guest.RidesTaken
         };

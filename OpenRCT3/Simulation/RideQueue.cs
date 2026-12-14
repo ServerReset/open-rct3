@@ -72,8 +72,9 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
     if (rideIndex < 0 || rideIndex >= park.Rides.Count) return RideAccess.Board;
     // Shops and stalls serve everyone who walks up.
     if (park.Rides[rideIndex].Kind == "stall") return RideAccess.Board;
-    // Storms shut the rides; waiting guests leave their queues.
-    if (RidesClosed?.Invoke() ?? false) return RideAccess.GiveUp;
+    // Storms shut the outdoor rides; indoor ones keep running.
+    if ((RidesClosed?.Invoke() ?? false) && !park.Rides[rideIndex].UnderCover)
+      return RideAccess.GiveUp;
     Advance(rideIndex);
     if (served[rideIndex] < SeatsFor(rideIndex)) {
       // A waiting guest leaves the queue to board.

@@ -21,6 +21,11 @@ namespace OpenRCT3.Simulation;
 /// <param name="ObjectId">Archive object id of the ride instance, matching <see cref="ParkTrackPiece.RideId"/>.</param>
 /// <param name="CarsPerTrain">Cars in one train of the ride.</param>
 /// <param name="Trains">Number of trains the ride runs.</param>
+/// <param name="Excitement">How exciting guests find the ride, from the archive's assessment.</param>
+/// <param name="Intensity">How intense the ride is, from the archive's assessment.</param>
+/// <param name="Nausea">How sick the ride makes guests, from the archive's assessment.</param>
+/// <param name="Popularity">How popular the ride was when the park was saved.</param>
+/// <param name="UnderCover">Whether the ride stands indoors, so weather does not close it.</param>
 /// <param name="ArchiveStatus">
 /// The raw FixableStatus the archive stored. It does not encode the ride state: one park stores
 /// 0 for every ride (tracked or animated, down or operating) while another stores 2/1 by ride
@@ -33,4 +38,5 @@ namespace OpenRCT3.Simulation;
 public sealed record ParkRide(string Kind, string Name, string Type, int RunningCost = 0,
   int Column = -1, int Row = -1, float Height = 0, int TicketPrice = 0, string ModelSymbol = "",
   ulong ObjectId = 0, int CarsPerTrain = 3, int Trains = 1, int ArchiveStatus = 0,
-  int ArchiveState = 0);
+  int ArchiveState = 0, float Excitement = 0, float Intensity = 0, float Nausea = 0,
+  int Popularity = 0, bool UnderCover = false);

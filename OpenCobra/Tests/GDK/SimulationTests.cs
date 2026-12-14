@@ -776,6 +776,29 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_PreferMoreExcitingRides() {
+    var park = NewPark();
+    park.Rides.Add(new ParkRide("ride", "Boring", "test:anr", Column: 6, Row: 0,
+      TicketPrice: 100, Excitement: 0.1f));
+    park.Rides.Add(new ParkRide("ride", "Exciting", "test:anr", Column: 6, Row: 0,
+      TicketPrice: 100, Excitement: 8f));
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+
+    for (var i = 0; i < 600; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+      rides.Update(TimeSpan.Zero);
+    }
+
+    Assert.That(rides.StatsFor(1).Riders, Is.GreaterThan(rides.StatsFor(0).Riders),
+      "the exciting ride draws more riders");
+  }
+
+  [Test]
   public void Rating_FallsWithLitter() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();

@@ -77,6 +77,16 @@ public class RideQueueTests {
   }
 
   [Test]
+  public void Queue_KeepsIndoorRidesOpenInAStorm() {
+    var park = new Park();
+    park.Rides.Add(new ParkRide("ride", "Indoor", "test:anr", UnderCover: true));
+    var clock = new ParkClock();
+    var queue = new RideQueue(park, clock) { RidesClosed = () => true };
+
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Board));
+  }
+
+  [Test]
   public void Queue_ServesStallsImmediately() {
     var park = NewPark(kind: "stall");
     var clock = new ParkClock();

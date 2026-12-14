@@ -131,6 +131,21 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsRideRatings() {
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
+    var park = new Park();
+    park.LoadFrom(file.Archive, terrain);
+
+    Assert.That(park.Rides.Any(ride => ride.Excitement > 0), Is.True, "assessed rides have excitement");
+    // Stalls and unassessed rides may store sentinels, so only finiteness is required.
+    Assert.That(park.Rides.All(ride =>
+      float.IsFinite(ride.Excitement) && float.IsFinite(ride.Intensity) &&
+      float.IsFinite(ride.Nausea)), Is.True);
+    Assert.That(park.Rides.Any(ride => ride.UnderCover), Is.True, "some rides are indoors");
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);
