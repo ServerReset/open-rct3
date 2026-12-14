@@ -48,6 +48,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkGuests? parkGuests;
   private OpenRCT3.Simulation.ParkRides? parkRides;
   private OpenRCT3.Simulation.ParkRating? parkRating;
+  private OpenRCT3.Simulation.ParkLitter? parkLitter;
+  private OpenRCT3.Simulation.ParkStaff? parkStaff;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private OpenRCT3.Simulation.RideCars? rideCars;
   private readonly Dictionary<ulong, Model> carMarkers = [];
@@ -269,7 +271,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"${(parkEconomy?.CashDollars ?? 0):N0}   Rating {(parkRating?.Rating ?? 0):F0}",
       () => $"Guests {parkGuests?.Count ?? 0}   Riders {parkRides?.Riders ?? 0}   " +
         $"Broken {BrokenRideCount()}   Unhappy {parkGuests?.UnhappyDepartures ?? 0}   " +
-        $"Broke {parkGuests?.BrokeDepartures ?? 0}"));
+        $"Broke {parkGuests?.BrokeDepartures ?? 0}",
+      () => { parkStaff?.Hire(); },
+      () => { parkStaff?.Fire(); },
+      () => $"Handymen {parkStaff?.Handymen ?? 0}   Litter {parkLitter?.Total ?? 0}"));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
@@ -424,12 +429,18 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkGuests = new OpenRCT3.Simulation.ParkGuests(target.Park, parkClock, parkEconomy);
       target.AddSystem(parkGuests);
       parkGuests.Start();
+      // Guests drop litter, handymen clean it, and the rating cares about the total.
+      parkLitter = new OpenRCT3.Simulation.ParkLitter();
+      parkGuests.Littered += tile => parkLitter.Drop(tile.X, tile.Y);
       parkRides = new OpenRCT3.Simulation.ParkRides(target.Park, parkClock, parkGuests, parkEconomy);
       target.AddSystem(parkRides);
       parkRides.Start();
       // Guests cannot board a ride that is broken down.
       parkGuests.IsRideBroken = rideIndex => parkRides.IsBroken(rideIndex);
-      parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides);
+      parkStaff = new OpenRCT3.Simulation.ParkStaff(target.Park, parkClock, parkEconomy, parkLitter);
+      target.AddSystem(parkStaff);
+      parkStaff.Start();
+      parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides, parkLitter);
       target.AddSystem(parkRating);
       parkRating.Start();
       rideCars = new OpenRCT3.Simulation.RideCars(target.Park);

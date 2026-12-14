@@ -1,0 +1,155 @@
+// Park Staff
+//
+// Authors:
+//   - Chance Snow <git@chancesnow.me>
+//
+// Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
+
+using OpenCobra.GDK.Game;
+
+namespace OpenRCT3.Simulation;
+
+/// <summary>
+/// Hires and pays the park's staff. Handymen walk the paths and clean up litter.
+/// </summary>
+/// <remarks>
+/// A handyman heads for the nearest litter tile (breadth-first over the path
+/// network), cleans it when he gets there and wanders otherwise. Wages are
+/// charged once per in-game month, like ride upkeep.
+/// </remarks>
+public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitter litter) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
+  /// <summary>One-time cost of hiring a handyman, in game units (one month's wage).</summary>
+  public const int HireCost = WagePerMonth;
+  /// <summary>Monthly wage of one handyman, in game units.</summary>
+  public const int WagePerMonth = 4500;
+  /// <summary>In-game minutes a handyman takes to walk from one path tile to the next.</summary>
+  public const double MinutesPerTile = 1;
+
+  private sealed class Handyman {
+    public int X;
+    public int Y;
+    public double WalkCredit;
+    public uint Random = 0x9E3779B9;
+  }
+
+  private readonly List<Handyman> handymen = [];
+  private static readonly (int X, int Y)[] Steps = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+  private int lastMonth = -1;
+  private TimeSpan lastGameTime;
+  // Distance from every path tile to the nearest litter, rebuilt when the litter changes.
+  private Dictionary<(int X, int Y), int>? litterField;
+  private int litterFieldTotal = -1;
+
+  /// <summary>Handymen currently employed.</summary>
+  public int Handymen => handymen.Count;
+  /// <summary>Where the handymen are standing.</summary>
+  public IReadOnlyList<(int X, int Y)> Positions => handymen.Select(man => (man.X, man.Y)).ToList();
+  /// <summary>Pieces of litter cleaned up since the park loaded.</summary>
+  public int Cleaned { get; private set; }
+  /// <summary>Wages paid since the park loaded.</summary>
+  public long Wages { get; private set; }
+
+  private uint NextRandom(Handyman man) {
+    man.Random ^= man.Random << 13;
+    man.Random ^= man.Random >> 17;
+    man.Random ^= man.Random << 5;
+    return man.Random;
+  }
+
+  /// <summary>Hires a handyman, charging the hiring cost.</summary>
+  /// <returns>False when there is no path to work on or the park cannot pay.</returns>
+  public bool Hire() {
+    if (park.Paths.Count == 0 || economy.Cash < HireCost) return false;
+    economy.Charge(HireCost);
+    var tile = park.Paths.Keys.ElementAt(handymen.Count % park.Paths.Count);
+    handymen.Add(new Handyman { X = tile.X, Y = tile.Y });
+    return true;
+  }
+
+  /// <summary>Lets the newest handyman go.</summary>
+  /// <returns>False when there is nobody to fire.</returns>
+  public bool Fire() {
+    if (handymen.Count == 0) return false;
+    handymen.RemoveAt(handymen.Count - 1);
+    return true;
+  }
+
+  // Multi-source breadth-first from every litter tile, so each handyman can walk downhill.
+  private Dictionary<(int X, int Y), int> LitterField() {
+    if (litterField != null && litterFieldTotal == litter.Total) return litterField;
+    var field = new Dictionary<(int X, int Y), int>();
+    var queue = new Queue<(int X, int Y)>();
+    foreach (var tile in litter.Pieces.Keys) {
+      if (!park.Paths.ContainsKey(tile)) continue;
+      field[tile] = 0;
+      queue.Enqueue(tile);
+    }
+    while (queue.Count > 0) {
+      var tile = queue.Dequeue();
+      var next = field[tile] + 1;
+      foreach (var step in Steps) {
+        var neighbour = (X: tile.X + step.X, Y: tile.Y + step.Y);
+        if (!park.Paths.ContainsKey(neighbour) || field.ContainsKey(neighbour)) continue;
+        field[neighbour] = next;
+        queue.Enqueue(neighbour);
+      }
+    }
+    litterField = field;
+    litterFieldTotal = litter.Total;
+    return field;
+  }
+
+  public override void Update(TimeSpan delta) {
+    var minutes = (clock.GameTime - lastGameTime).TotalMinutes;
+    lastGameTime = clock.GameTime;
+    if (minutes <= 0) return;
+
+    // Monthly wages, on the same month boundaries as the economy.
+    var now = clock.Now;
+    var month = (now.Year * 12) + now.Month;
+    if (lastMonth < 0) lastMonth = month;
+    else if (month != lastMonth) {
+      lastMonth = month;
+      var wages = (long)handymen.Count * WagePerMonth;
+      if (wages > 0) {
+        economy.Charge(wages);
+        Wages += wages;
+      }
+    }
+
+    if (handymen.Count == 0 || park.Paths.Count == 0) return;
+    var field = LitterField();
+    foreach (var man in handymen) {
+      if (!park.Paths.ContainsKey((man.X, man.Y))) {
+        var tile = park.Paths.Keys.First();
+        man.X = tile.X;
+        man.Y = tile.Y;
+      }
+      man.WalkCredit += minutes;
+      while (man.WalkCredit >= MinutesPerTile) {
+        man.WalkCredit -= MinutesPerTile;
+        // Clean up where we stand first.
+        if (litter.CountAt(man.X, man.Y) > 0) {
+          Cleaned += litter.Clean(man.X, man.Y);
+          continue;
+        }
+        // Pick the neighbouring path tile closest to litter, or wander when there is none.
+        (int X, int Y)? best = null;
+        var bestDistance = int.MaxValue;
+        foreach (var step in Steps) {
+          var neighbour = (X: man.X + step.X, Y: man.Y + step.Y);
+          if (!park.Paths.ContainsKey(neighbour)) continue;
+          var distance = field.TryGetValue(neighbour, out var d) ? d : int.MaxValue / 2;
+          if (distance >= bestDistance) continue;
+          // Wandering: when there is no litter, prefer a random direction.
+          if (field.Count == 0 && NextRandom(man) % 2 == 0) continue;
+          bestDistance = distance;
+          best = neighbour;
+        }
+        if (best == null) continue;
+        man.X = best.Value.X;
+        man.Y = best.Value.Y;
+      }
+    }
+  }
+}

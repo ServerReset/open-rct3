@@ -11,7 +11,8 @@ using System.Numerics;
 namespace OpenRCT3.Android;
 
 /// <summary>On-screen park status for the hosted game.</summary>
-public sealed class ParkHud(Func<string> headline, Func<string> detail) : IWindow {
+public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? hire = null,
+  Action? fire = null, Func<string>? staff = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
 
@@ -29,6 +30,10 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail) : IWindo
 
     ImGui.Text(headline());
     ImGui.Text(detail());
+    if (staff != null) ImGui.Text(staff());
+    if (hire != null && ImGui.Button("Hire handyman")) hire();
+    if (hire != null && fire != null) ImGui.SameLine();
+    if (fire != null && ImGui.Button("Fire handyman")) fire();
 
     var pos = ImGui.GetWindowPos();
     if (pos != lastPos) {

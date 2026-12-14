@@ -39,6 +39,9 @@ public class ParkEconomy(Park park, ParkClock clock) : OpenCobra.GDK.Game.System
   /// <summary>Adds income (e.g. entrance fees) to the park's cash.</summary>
   public void Collect(long amount) => Cash += amount;
 
+  /// <summary>Takes a cost (e.g. staff wages) out of the park's cash.</summary>
+  public void Charge(long amount) => Cash -= amount;
+
   public override void Update(TimeSpan delta) {
     var now = clock.Now;
     var month = (now.Year * 12) + now.Month;

@@ -77,6 +77,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double NauseaRecoveryPerMinute = 0.5;
   /// <summary>In-game minutes a meal or drink keeps a guest sated.</summary>
   public const double ConsumingMinutes = 10;
+  /// <summary>Chance in 1/1000 per guest-minute that a walking guest drops litter.</summary>
+  public const int LitterChancePerMille = 1;
 
   private readonly List<ParkGuest> inPark = [];
   private double gameMinutes;
@@ -97,6 +99,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
   /// <summary>Raised with the ride index when a guest reaches (boards) its target ride.</summary>
   public event Action<int>? RideBoarded;
+  /// <summary>Raised with a path tile when a guest drops a piece of litter there.</summary>
+  public event Action<(int X, int Y)>? Littered;
   /// <summary>Whether a ride is broken down; hosts wire this to the rides system.</summary>
   public Func<int, bool>? IsRideBroken;
   /// <summary>Raised after each update with a snapshot of the guests; hosts use it for rendering.</summary>
@@ -176,12 +180,18 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       // A broken ride attracts nobody while it is down.
       .Where(pair => !(IsRideBroken?.Invoke(pair.index) ?? false)).ToList();
     if (placed.Count == 0) return -1;
+    var hungry = guest.Hunger > 50 || guest.Thirst > 50;
     // Hungry or thirsty guests head for a stall when one is placed.
-    if (guest.Hunger > 50 || guest.Thirst > 50) {
+    if (hungry) {
       var stalls = placed.Where(pair => pair.ride.Kind == "stall").ToList();
       if (stalls.Count > 0) return stalls[(int)(NextRandom() % stalls.Count)].index;
+    } else {
+      // Otherwise only real rides are worth walking to.
+      var rides = placed.Where(pair => pair.ride.Kind != "stall").ToList();
+      if (rides.Count == 0) return -1;
+      placed = rides;
     }
-    // Otherwise the favourite ride wins when it is placed.
+    // The favourite ride wins when it is placed.
     if (guest.FavouriteRide != 0) {
       var favourite = placed.FirstOrDefault(pair => pair.ride.ObjectId == guest.FavouriteRide);
       if (favourite.ride != null) return favourite.index;
@@ -251,10 +261,15 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       // Hunger, thirst and tiredness all make the stay less enjoyable.
       var decay = SatisfactionDecayPerMinute * minutes *
         (1 + (hunger + thirst) / 200 + (100 - guest.Energy) / 200 + guest.Nausea / 100);
+      var consuming = Math.Max(0, guest.Consuming - minutes);
+      // Finishing a meal leaves litter behind, and walkers drop some now and then.
+      if (guest.TileX >= 0 && ((eating && consuming <= 0) ||
+          NextRandom() % 1000 < LitterChancePerMille * minutes))
+        Littered?.Invoke((guest.TileX, guest.TileY));
       inPark[i] = guest with {
         Hunger = hunger,
         Thirst = thirst,
-        Consuming = Math.Max(0, guest.Consuming - minutes),
+        Consuming = consuming,
         Energy = Math.Min(100, guest.Energy + EnergyRecoveryPerMinute * minutes),
         Nausea = Math.Max(0, guest.Nausea - NauseaRecoveryPerMinute * minutes),
         Satisfaction = Math.Max(0, guest.Satisfaction - decay)
@@ -348,16 +363,18 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         // A broken ride serves nobody, so the guest gains nothing from reaching it.
         var boarded = reachedTarget && !(IsRideBroken?.Invoke(guest.TargetRide) ?? false);
         if (boarded) RideBoarded?.Invoke(guest.TargetRide);
-        // A stall fills the guest up again (food and drink together).
+        // A stall only serves a guest who is hungry or thirsty (food and drink together).
         var fed = boarded && guest.TargetRide < park.Rides.Count &&
-          park.Rides[guest.TargetRide].Kind == "stall";
+          park.Rides[guest.TargetRide].Kind == "stall" && (guest.Hunger > 20 || guest.Thirst > 20);
         var rode = boarded && !fed;
         inPark[i] = guest with {
           TileX = best.Value.X,
           TileY = best.Value.Y,
           Walked = guest.Walked + 1,
           Energy = Math.Max(0, guest.Energy - EnergyPerTile),
-          TargetRide = reachedTarget ? PickRide(guest) : guest.TargetRide,
+          // A fed guest leaves the stall; a guest with no target looks for one.
+          TargetRide = fed ? -1
+            : reachedTarget || guest.TargetRide < 0 ? PickRide(guest) : guest.TargetRide,
           Satisfaction = boarded
             ? Math.Min(100, guest.Satisfaction + SatisfactionPerRide)
             : guest.Satisfaction,

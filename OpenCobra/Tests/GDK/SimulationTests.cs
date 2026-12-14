@@ -154,8 +154,11 @@ public class SimulationTests {
     var guests = new ParkGuests(park, clock, economy);
     var rides = new ParkRides(park, clock, guests, economy);
 
-    clock.Update(TimeSpan.FromSeconds(600));
-    guests.Update(TimeSpan.Zero);
+    // One-minute steps like real frames: guests get hungry, then buy at the stall.
+    for (var i = 0; i < 720; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+    }
 
     Assert.That(rides.StatsFor(0).Riders, Is.GreaterThan(0), "guests should buy at the stall");
     Assert.That(rides.Income, Is.GreaterThan(0));
@@ -349,20 +352,20 @@ public class SimulationTests {
     var guests = new ParkGuests(park, clock, economy);
     new ParkRides(park, clock, guests, economy);
 
-    clock.Update(TimeSpan.FromSeconds(600));
-    guests.Update(TimeSpan.Zero);
+    // Step a full park day and watch the guests who are mid-meal.
+    var sawEater = false;
+    var eatersWereFed = true;
+    for (var i = 0; i < 720; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+      foreach (var eater in guests.Guests.Where(g => g.Consuming > 0)) {
+        sawEater = true;
+        if (eater.Hunger > 0 || eater.Thirst > 0) eatersWereFed = false;
+      }
+    }
 
-    var eaters = guests.Guests.Where(g => g.RidesTaken > 0).ToList();
-    Assert.That(eaters, Is.Not.Empty);
-    Assert.That(eaters.All(g => g.Hunger == 0 && g.Thirst == 0), Is.True);
-    Assert.That(eaters.All(g => g.Consuming > 0), Is.True, "eaters should be consuming");
-
-    // One minute later they are still eating and still not hungry.
-    clock.Update(TimeSpan.FromSeconds(1));
-    guests.Update(TimeSpan.Zero);
-    var stillEating = guests.Guests.Where(g => g.Consuming > 0).ToList();
-    Assert.That(stillEating, Is.Not.Empty);
-    Assert.That(stillEating.All(g => g.Hunger == 0 && g.Thirst == 0), Is.True);
+    Assert.That(sawEater, Is.True, "guests should eat at the stall");
+    Assert.That(eatersWereFed, Is.True, "eaters are not hungry while consuming");
   }
 
   [Test]
@@ -666,5 +669,85 @@ public class SimulationTests {
 
     Assert.That(guests.Count, Is.GreaterThan(0));
     Assert.That(happy.Target, Is.GreaterThan(emptyTarget));
+  }
+
+  [Test]
+  public void Litter_AccumulatesAndCleans() {
+    var litter = new ParkLitter();
+    litter.Drop(3, 4);
+    litter.Drop(3, 4);
+    litter.Drop(5, 6);
+
+    Assert.That(litter.Total, Is.EqualTo(3));
+    Assert.That(litter.CountAt(3, 4), Is.EqualTo(2));
+    Assert.That(litter.Clean(3, 4), Is.EqualTo(2));
+    Assert.That(litter.Total, Is.EqualTo(1));
+    Assert.That(litter.Clean(3, 4), Is.Zero, "a cleaned tile has nothing left");
+  }
+
+  [Test]
+  public void Staff_HandymanCleansLitter() {
+    var park = NewPark(rides: 1);
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var litter = new ParkLitter();
+    litter.Drop(9, 0);
+    litter.Drop(9, 0);
+    var staff = new ParkStaff(park, clock, economy, litter);
+
+    economy.Collect(ParkStaff.HireCost);
+    Assert.That(staff.Hire(), Is.True);
+    Assert.That(staff.Handymen, Is.EqualTo(1));
+    Assert.That(economy.Cash, Is.Zero, "hiring costs one month's wage");
+
+    // 30 in-game minutes: nine tiles to walk plus the cleaning step.
+    clock.Update(TimeSpan.FromSeconds(30));
+    staff.Update(TimeSpan.Zero);
+
+    Assert.That(litter.Total, Is.Zero);
+    Assert.That(staff.Cleaned, Is.EqualTo(2));
+  }
+
+  [Test]
+  public void Guests_DropLitterAfterEating() {
+    var park = NewPark();
+    park.Rides.Add(new ParkRide("stall", "Food", "test:anr", Column: 11, Row: 0, TicketPrice: 50));
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var litter = new ParkLitter();
+    guests.Littered += tile => litter.Drop(tile.X, tile.Y);
+
+    // 600 in-game minutes in one-minute steps (like real frames): guests get hungry,
+    // eat at the stall, finish the meal and drop wrappers.
+    for (var i = 0; i < 600; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+    }
+
+    Assert.That(litter.Total, Is.GreaterThan(0));
+  }
+
+  [Test]
+  public void Rating_FallsWithLitter() {
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var litter = new ParkLitter();
+    var clean = new ParkRating(park, guests, clock, litter: litter);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    clean.Update(TimeSpan.Zero);
+    var cleanTarget = clean.Target;
+
+    for (var i = 0; i < 10; i++) litter.Drop(i, 0);
+    var dirty = new ParkRating(park, guests, clock, litter: litter);
+    dirty.Update(TimeSpan.Zero);
+
+    Assert.That(litter.Total, Is.EqualTo(10));
+    Assert.That(dirty.Target, Is.LessThan(cleanTarget));
   }
 }
