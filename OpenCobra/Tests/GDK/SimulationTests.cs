@@ -271,6 +271,21 @@ public class SimulationTests {
   }
 
   [Test]
+  public void GuestsWhoCannotAffordTheFeeStayOutside() {
+    var park = NewPark(rides: 4);
+    park.SetEntranceFee(OpenRCT3.Simulation.ParkGuests.StartingWallet + 500);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+
+    Assert.That(guests.Count, Is.Zero);
+    Assert.That(guests.EntranceIncome, Is.Zero);
+  }
+
+  [Test]
   public void Guests_ArriveInGroups() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();
