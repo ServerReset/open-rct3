@@ -338,7 +338,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3",
         $"sim: clock={parkClock?.Now:HH:mm} weather={parkWeather?.Weather} guests={parkGuests?.Count ?? 0} " +
         $"unhappy={parkGuests?.UnhappyDepartures ?? 0} riders={parkRides?.Riders ?? 0} " +
-        $"boardings={rideQueue?.Boardings ?? 0} turned={rideQueue?.TurnedAway ?? 0} " +
+        $"boardings={rideQueue?.Boardings ?? 0} turned={rideQueue?.TurnedAway ?? 0} queued={rideQueue?.Waiting ?? 0} " +
         $"broken={BrokenRideCount()} cash={parkEconomy?.Cash ?? 0} " +
         $"handymen={parkStaff?.Handymen ?? 0} mechanics={parkMechanics?.Mechanics ?? 0} repairs={parkMechanics?.Repaired ?? 0} inspections={parkMechanics?.Inspections ?? 0} litter={parkLitter?.Total ?? 0} " +
         $"ads={parkMarketing?.Active ?? 0} boost={(parkMarketing?.ArrivalFactor ?? 1):F2} " +
@@ -515,8 +515,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       // Weather and advertising both scale how many guests come in.
       parkGuests.ArrivalFactor = () =>
         (parkWeather?.ArrivalFactor ?? 1) * (parkMarketing?.ArrivalFactor ?? 1);
-      parkGuests.CanBoard = rideIndex => rideQueue.CanBoard(rideIndex);
+      parkGuests.Access = (rideIndex, waiting) => rideQueue.Access(rideIndex, waiting);
       parkGuests.RideBoarded += rideIndex => rideQueue.OnBoarded(rideIndex);
+      parkGuests.QueueAbandoned += rideIndex => rideQueue.OnAbandoned(rideIndex);
       parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides, parkLitter);
       target.AddSystem(parkRating);
       parkRating.Start();

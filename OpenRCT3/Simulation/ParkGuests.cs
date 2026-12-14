@@ -33,11 +33,12 @@ namespace OpenRCT3.Simulation;
 /// <param name="GroupId">The group (family, friends) the guest moves with, or 0.</param>
 /// <param name="Consuming">In-game minutes the guest is still eating or drinking.</param>
 /// <param name="NauseaTolerance">How well the guest handles rides; higher gets less sick.</param>
+/// <param name="QueueRide">Index into Park.Rides the guest is waiting in line for, or -1.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
   double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
-  ulong GroupId = 0, double Consuming = 0) {
+  ulong GroupId = 0, double Consuming = 0, int QueueRide = -1) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -103,6 +104,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
   /// <summary>Raised with the ride index when a guest reaches (boards) its target ride.</summary>
   public event Action<int>? RideBoarded;
+  /// <summary>Raised with the ride index when a waiting guest leaves its queue without boarding.</summary>
+  public event Action<int>? QueueAbandoned;
   /// <summary>Raised with a path tile when a guest drops a piece of litter there.</summary>
   public event Action<(int X, int Y)>? Littered;
   /// <summary>Raised with a path tile when an unhappy guest vandalizes it.</summary>
@@ -113,8 +116,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public Func<(int X, int Y), double>? Entertainment;
   /// <summary>Whether a ride is broken down; hosts wire this to the rides system.</summary>
   public Func<int, bool>? IsRideBroken;
-  /// <summary>Whether a ride can take another rider right now; hosts wire this to the ride queue.</summary>
-  public Func<int, bool>? CanBoard;
+  /// <summary>Decides what a guest at a ride does; the flag says it is already queued. Hosts wire this to the ride queue.</summary>
+  public Func<int, bool, RideAccess>? Access;
   /// <summary>Scales guest arrivals, e.g. by the weather; hosts wire this to the weather system.</summary>
   public Func<double>? ArrivalFactor;
   /// <summary>Raised after each update with a snapshot of the guests; hosts use it for rendering.</summary>
@@ -394,9 +397,22 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         if (best == null) continue;
         // The ride's tile may not be walkable, so standing next to it counts as arriving.
         var reachedTarget = target.X >= 0 && bestDistance <= 1;
-        // A broken ride serves nobody, so the guest gains nothing from reaching it.
-        var boarded = reachedTarget && !(IsRideBroken?.Invoke(guest.TargetRide) ?? false) &&
-          (CanBoard?.Invoke(guest.TargetRide) ?? true);
+        var boarded = false;
+        var queued = false;
+        var queueRide = guest.QueueRide;
+        if (reachedTarget) {
+          // A broken ride serves nobody, so a waiting guest leaves its queue.
+          if (IsRideBroken?.Invoke(guest.TargetRide) ?? false) {
+            if (queueRide == guest.TargetRide) QueueAbandoned?.Invoke(guest.TargetRide);
+            queueRide = -1;
+          } else {
+            var access = Access?.Invoke(guest.TargetRide, queueRide == guest.TargetRide) ??
+              RideAccess.Board;
+            boarded = access == RideAccess.Board;
+            queued = access == RideAccess.Wait;
+            queueRide = queued ? guest.TargetRide : -1;
+          }
+        }
         if (boarded) RideBoarded?.Invoke(guest.TargetRide);
         // A stall only serves a guest who is hungry or thirsty (food and drink together).
         var fed = boarded && guest.TargetRide < park.Rides.Count &&
@@ -407,9 +423,11 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           TileY = best.Value.Y,
           Walked = guest.Walked + 1,
           Energy = Math.Max(0, guest.Energy - EnergyPerTile),
-          // A fed guest leaves the stall; a guest with no target looks for one.
+          // A fed guest leaves the stall; a queued guest stays; otherwise look for a ride.
           TargetRide = fed ? -1
+            : queued ? guest.TargetRide
             : reachedTarget || guest.TargetRide < 0 ? PickRide(guest) : guest.TargetRide,
+          QueueRide = queueRide,
           Satisfaction = boarded
             ? Math.Min(100, guest.Satisfaction + SatisfactionPerRide)
             : guest.Satisfaction,
@@ -445,6 +463,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           !leavingGroups.Contains(guest.GroupId)) continue;
       inPark.RemoveAt(i);
       Departures++;
+      // A guest who leaves the park also leaves its queue.
+      if (guest.QueueRide >= 0) QueueAbandoned?.Invoke(guest.QueueRide);
       var early = guest.LeavesAt > gameMinutes;
       if (early && guest.Satisfaction <= 0) UnhappyDepartures++;
       if (early && guest.Wallet <= 0) BrokeDepartures++;
@@ -452,6 +472,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
     // Closing time sends everyone home.
     if (closed) {
+      foreach (var guest in inPark)
+        if (guest.QueueRide >= 0) QueueAbandoned?.Invoke(guest.QueueRide);
       Departures += inPark.Count;
       inPark.Clear();
     }

@@ -805,7 +805,7 @@ public class SimulationTests {
     var clock = new OpenRCT3.Simulation.ParkClock();
     var economy = new ParkEconomy(park, clock);
     var guests = new ParkGuests(park, clock, economy) {
-      CanBoard = _ => false,
+      Access = (_, _) => RideAccess.GiveUp,
       IsGuarded = _ => guarded,
       Entertainment = entertainment
     };

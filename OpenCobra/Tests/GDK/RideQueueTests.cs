@@ -24,17 +24,38 @@ public class RideQueueTests {
     Assert.That(seats, Is.EqualTo(RideQueue.RidersPerCar));
 
     for (var i = 0; i < seats; i++) {
-      Assert.That(queue.CanBoard(0), Is.True, $"rider {i} fits");
+      Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Board), $"rider {i} fits");
       queue.OnBoarded(0);
     }
-    Assert.That(queue.CanBoard(0), Is.False, "the train is full");
-    Assert.That(queue.Boardings, Is.EqualTo(seats));
-    Assert.That(queue.TurnedAway, Is.EqualTo(1));
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Wait),
+      "the train is full, join the queue");
+    Assert.That(queue.WaitingFor(0), Is.EqualTo(1));
 
-    // The next dispatch seats another train.
+    // The next dispatch seats another train, and the waiting guest boards.
     clock.Update(TimeSpan.FromSeconds(RideQueue.DispatchMinutes));
     queue.Update(TimeSpan.Zero);
-    Assert.That(queue.CanBoard(0), Is.True);
+    Assert.That(queue.Access(0, waiting: true), Is.EqualTo(RideAccess.Board));
+    Assert.That(queue.WaitingFor(0), Is.Zero, "boarding leaves the queue");
+  }
+
+  [Test]
+  public void Queue_UsesTheParksQueueLineCapacity() {
+    var park = NewPark();
+    park.QueueLines.Add(new ParkQueueLine(0, (0, 0), 2, [(0, 0)]));
+    var clock = new ParkClock();
+    var queue = new RideQueue(park, clock);
+    Assert.That(queue.QueueCapacity(0), Is.EqualTo(2));
+
+    // Fill the train so nobody can board any more.
+    for (var i = 0; i < queue.SeatsFor(0); i++) {
+      Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Board));
+      queue.OnBoarded(0);
+    }
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Wait));
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Wait));
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.GiveUp), "the queue is full");
+    Assert.That(queue.TurnedAway, Is.EqualTo(1));
+    Assert.That(queue.WaitingFor(0), Is.EqualTo(2));
   }
 
   [Test]
@@ -44,7 +65,7 @@ public class RideQueueTests {
     var queue = new RideQueue(park, clock);
 
     for (var i = 0; i < 50; i++) {
-      Assert.That(queue.CanBoard(0), Is.True);
+      Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Board));
       queue.OnBoarded(0);
     }
   }
