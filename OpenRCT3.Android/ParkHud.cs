@@ -12,8 +12,8 @@ namespace OpenRCT3.Android;
 
 /// <summary>On-screen park status for the hosted game.</summary>
 public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? hire = null,
-  Action? fire = null, Func<string>? staff = null, Action? hireMechanic = null,
-  Action? fireMechanic = null) : IWindow {
+  Action? fire = null, Action? hireMechanic = null, Action? fireMechanic = null,
+  Func<string>? staff = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
   /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
