@@ -401,15 +401,16 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var queued = false;
         var queueRide = guest.QueueRide;
         if (reachedTarget) {
+          var wasWaiting = queueRide == guest.TargetRide;
           // A broken ride serves nobody, so a waiting guest leaves its queue.
           if (IsRideBroken?.Invoke(guest.TargetRide) ?? false) {
-            if (queueRide == guest.TargetRide) QueueAbandoned?.Invoke(guest.TargetRide);
+            if (wasWaiting) QueueAbandoned?.Invoke(guest.TargetRide);
             queueRide = -1;
           } else {
-            var access = Access?.Invoke(guest.TargetRide, queueRide == guest.TargetRide) ??
-              RideAccess.Board;
+            var access = Access?.Invoke(guest.TargetRide, wasWaiting) ?? RideAccess.Board;
             boarded = access == RideAccess.Board;
             queued = access == RideAccess.Wait;
+            if (access == RideAccess.GiveUp && wasWaiting) QueueAbandoned?.Invoke(guest.TargetRide);
             queueRide = queued ? guest.TargetRide : -1;
           }
         }
@@ -447,7 +448,11 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       var lead = group.First();
       foreach (var member in group.Where(member => member.TargetRide != lead.TargetRide).ToList()) {
         var index = inPark.IndexOf(member);
-        if (index >= 0) inPark[index] = member with { TargetRide = lead.TargetRide };
+        if (index < 0) continue;
+        // A member who was queuing elsewhere leaves that queue.
+        if (member.QueueRide >= 0 && member.QueueRide != lead.TargetRide)
+          QueueAbandoned?.Invoke(member.QueueRide);
+        inPark[index] = member with { TargetRide = lead.TargetRide, QueueRide = -1 };
       }
     }
 
