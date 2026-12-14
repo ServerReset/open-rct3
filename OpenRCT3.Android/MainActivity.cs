@@ -282,6 +282,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     AttachSceneryMarkers(gameHost.Game.Scene);
     AttachRideMarkers(gameHost.Game.Scene);
     AttachGuestMarkers(gameHost.Game.Scene);
+    AttachStaffMarkers(gameHost.Game.Scene);
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
@@ -535,6 +536,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   }
 
   private readonly Dictionary<long, Model> guestMarkers = [];
+  private readonly List<Model> staffMarkers = [];
   /// <summary>Most guest markers drawn at once.</summary>
   private const int MaxGuestMarkers = 250;
 
@@ -568,6 +570,34 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         guestMarkers.Remove(id);
       }
     });
+  }
+
+  // One orange marker per handyman, re-synced with the staff positions every second.
+  private void AttachStaffMarkers(Scene target) {
+    if (parkStaff == null) return;
+    var mesh = BuildMarkerMesh(new Vector4(1f, 0.6f, 0.2f, 1f));
+    var material = new AndroidFlat();
+    var main = new Handler(Looper.MainLooper!);
+    void Sync() {
+      if (parkStaff == null) return;
+      var positions = parkStaff.Positions;
+      while (staffMarkers.Count < positions.Count) {
+        var marker = new Model(mesh) { Material = material, Transform = new Transform() };
+        target.Models.Add(marker);
+        staffMarkers.Add(marker);
+      }
+      while (staffMarkers.Count > positions.Count) {
+        target.Models.Remove(staffMarkers[^1]);
+        staffMarkers.RemoveAt(staffMarkers.Count - 1);
+      }
+      for (var i = 0; i < positions.Count; i++)
+        staffMarkers[i].Transform.Matrix = Matrix4x4.CreateTranslation(
+          positions[i].X * OpenRCT3.Simulation.Park.TileSize,
+          positions[i].Y * OpenRCT3.Simulation.Park.TileSize,
+          1.2f);
+      main.PostDelayed(Sync, 1000);
+    }
+    Sync();
   }
 
   // Park positions are in tiles; the terrain mesh is built at TileSize per tile.
