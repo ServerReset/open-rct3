@@ -57,6 +57,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkWeather? parkWeather;
   private OpenRCT3.Simulation.ParkMarketing? parkMarketing;
   private OpenRCT3.Simulation.ParkGoals? parkGoals;
+  private OpenRCT3.Simulation.ParkAwards? parkAwards;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private OpenRCT3.Simulation.RideCars? rideCars;
   private readonly Dictionary<ulong, Model> carMarkers = [];
@@ -300,6 +301,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Ads {parkMarketing?.Active ?? 0} x{(parkMarketing?.ArrivalFactor ?? 1):F2}   " +
         $"Guards {parkSecurity?.Guards ?? 0} Vandals {parkGuests?.Vandalisms ?? 0}   " +
         $"Entertainers {parkEntertainers?.Entertainers ?? 0} Cheered {parkGuests?.EntertainedMinutes ?? 0:F0}   " +
+        $"Awards {parkAwards?.Held.Count ?? 0}   " +
         $"Goals {parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0}",
       () => { parkSecurity?.Hire(); },
       () => { parkSecurity?.Fire(); },
@@ -346,6 +348,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"guards={parkSecurity?.Guards ?? 0} vandal={parkGuests?.Vandalisms ?? 0}/{parkGuests?.VandalAttempts ?? 0} " +
         $"entertainers={parkEntertainers?.Entertainers ?? 0} cheered={parkGuests?.EntertainedMinutes ?? 0:F0} " +
         $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0} " +
+        $"awards={parkAwards?.Held.Count ?? 0}:{string.Join('/', parkAwards?.Held ?? [])} " +
         $"queues={gameHost?.Game.World.Park?.QueueLines.Count ?? 0}");
       summary.PostDelayed(LogSummary, 30000);
     }
@@ -535,6 +538,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         "OpenRCT3", $"objective completed: difficulty {objective.Difficulty} prize {objective.Prize}");
       target.AddSystem(parkGoals);
       parkGoals.Start();
+      parkAwards = new OpenRCT3.Simulation.ParkAwards(target.Park, parkClock, parkGuests,
+        parkRating, parkLitter);
+      target.AddSystem(parkAwards);
+      parkAwards.Start();
       rideCars = new OpenRCT3.Simulation.RideCars(target.Park);
       // Broken rides keep their trains standing.
       rideCars.IsRideBroken = rideIndex => parkRides.IsBroken(rideIndex);
