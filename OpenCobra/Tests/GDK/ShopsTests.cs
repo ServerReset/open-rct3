@@ -52,6 +52,31 @@ public class ShopsTests {
   }
 
   [Test]
+  public void Shops_RestocksStallsOffThePath() {
+    var park = new Park();
+    // The stall stands four tiles off the path; handymen reach the path beside it.
+    park.Rides.Add(new ParkRide("stall", "Food", "test:anr", Column: 5, Row: 4));
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new PathTile();
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var staff = new ParkStaff(park, clock, economy, new ParkLitter());
+    var shops = new ParkShops(park, clock, staff);
+    staff.RestockTiles = () => shops.LowStalls;
+
+    economy.Collect(ParkStaff.HireCost);
+    Assert.That(staff.Hire(), Is.True);
+    for (var i = 0; i < ParkShops.InitialStock; i++) shops.OnSold(0);
+
+    for (var i = 0; i < 8; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      staff.Update(TimeSpan.Zero);
+      shops.Update(TimeSpan.Zero);
+    }
+
+    Assert.That(shops.Restocked, Is.GreaterThan(0));
+  }
+
+  [Test]
   public void Shops_HandymanWalksToAStallThatNeedsStock() {
     var park = new Park();
     park.Rides.Add(new ParkRide("stall", "Food", "test:anr", Column: 9, Row: 0, TicketPrice: 50));

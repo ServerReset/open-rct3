@@ -48,10 +48,17 @@ public class ParkShops(Park park, ParkClock clock, ParkStaff? staff = null) : Op
       for (var i = 0; i < stock.Length && i < park.Rides.Count; i++) {
         var ride = park.Rides[i];
         if (ride.Kind != "stall" || stock[i] >= InitialStock || ride.Column < 0) continue;
-        lows.Add((ride.Column, ride.Row));
+        lows.Add(Reachable((ride.Column, ride.Row)));
       }
       return lows;
     }
+  }
+
+  // The path tile a handyman can stand on to reach a stall.
+  private (int X, int Y) Reachable((int X, int Y) stall) {
+    if (park.Paths.Count == 0 || park.Paths.ContainsKey(stall)) return stall;
+    return park.Paths.Keys.OrderBy(path =>
+      Math.Abs(path.X - stall.X) + Math.Abs(path.Y - stall.Y)).First();
   }
 
   /// <summary>Whether a ride can serve a guest: stalls need stock, rides always can.</summary>
@@ -92,8 +99,9 @@ public class ParkShops(Park park, ParkClock clock, ParkStaff? staff = null) : Op
     for (var i = 0; i < stock.Length && i < park.Rides.Count; i++) {
       var ride = park.Rides[i];
       if (ride.Kind != "stall" || stock[i] >= InitialStock) continue;
+      var spot = Reachable((ride.Column, ride.Row));
       if (!positions.Any(man =>
-          Math.Abs(man.X - ride.Column) + Math.Abs(man.Y - ride.Row) <= RestockRadius)) continue;
+          Math.Abs(man.X - spot.X) + Math.Abs(man.Y - spot.Y) <= RestockRadius)) continue;
       var added = Math.Min(perMinute, InitialStock - stock[i]);
       stock[i] += added;
       Restocked += added;
