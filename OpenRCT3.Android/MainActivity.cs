@@ -333,6 +333,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"awards={parkAwards?.Held.Count ?? 0}:{string.Join('/', parkAwards?.Held ?? [])} " +
         $"inspector={parkInspector?.Passed ?? 0}/{parkInspector?.Failed ?? 0} fines={parkInspector?.Fines ?? 0} " +
         $"queues={gameHost?.Game.World.Park?.QueueLines.Count ?? 0} value={gameHost?.Game.World.Park?.Value ?? 0} " +
+        $"entrances={gameHost?.Game.World.Park?.Entrances.Count ?? 0} leaving={parkGuests?.Leaving ?? 0} " +
         $"patrols={(parkStaff?.Patrols ?? 0) + (parkSecurity?.Patrols ?? 0) + (parkEntertainers?.Patrols ?? 0)}");
       summary.PostDelayed(LogSummary, 30000);
     }

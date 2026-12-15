@@ -164,6 +164,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public int UmbrellaHolders => inPark.Count(guest => guest.Umbrella);
   /// <summary>Guests standing in the park's queue lines right now.</summary>
   public int InQueueLines => queueLineGuests.Sum(list => list.Count);
+  /// <summary>Guests walking to the entrance to leave right now.</summary>
+  public int Leaving => inPark.Count(guest => guest.Leaving);
 
   /// <summary>
   /// The live state of the guests the park file seeded, keyed by file order, for saving.
