@@ -99,6 +99,9 @@ public class Park {
   /// <summary>Ride indexes of the stalls each staffed by a vendor, from the park file.</summary>
   public List<int> VendorStalls { get; } = [];
 
+  /// <summary>Message console entries, oldest first, from the park file.</summary>
+  public List<ParkMessage> Messages { get; } = [];
+
   /// <summary>Value of one placed scenery item, in game units.</summary>
   public const long SceneryValue = 50;
   /// <summary>Cost of one path tile, in game units.</summary>
@@ -251,6 +254,7 @@ public class Park {
     LoadRides(dat);
     LoadResearch(dat);
     LoadVendors(dat);
+    LoadMessages(dat);
     LoadTrackPieces(dat);
     LoadQueueLines(dat);
     LoadScenery(dat);
@@ -757,6 +761,23 @@ public class Park {
       var index = rideObjects.FindIndex(ride => ride.Id == attraction);
       if (index >= 0) VendorStalls.Add(index);
     }
+  }
+
+  // Message console entries: a localization key plus the object it is about.
+  private void LoadMessages(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var obj in dat.OfType("ObjectMessageConsoleEntry")) {
+      var text = obj.Values.GetValueOrDefault("Text") switch {
+        byte[] bytes => System.Text.Encoding.ASCII.GetString(bytes),
+        string value => value,
+        _ => string.Empty
+      };
+      Messages.Add(new ParkMessage(
+        Convert.ToDouble(obj.Values.GetValueOrDefault("Time") ?? 0.0),
+        text,
+        obj.Values.GetValueOrDefault("Object") is ulong target ? target : 0,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("Panel") ?? 0)));
+    }
+    Messages.Sort((a, b) => a.Time.CompareTo(b.Time));
   }
 
   // Placed scenery items and the guest population.

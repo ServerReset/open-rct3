@@ -61,6 +61,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkAwards? parkAwards;
   private OpenRCT3.Simulation.ParkInspector? parkInspector;
   private OpenRCT3.Simulation.ParkResearch? parkResearch;
+  private OpenRCT3.Simulation.ParkMessages? parkMessages;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private OpenRCT3.Simulation.RideCars? rideCars;
   private readonly Dictionary<ulong, Model> carMarkers = [];
@@ -359,7 +360,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Rating: {parkRating?.Rating ?? 0:F0}   Value: {gameHost?.Game.World.Park?.Value ?? 0:N0}",
         $"Guests: {parkGuests?.Count ?? 0}   Cash: ${(parkEconomy?.CashDollars ?? 0):N0}",
         $"Awards: {string.Join(", ", parkAwards?.Held ?? [])}",
-        $"Inspector: {parkInspector?.Report}"
+        $"Inspector: {parkInspector?.Report}",
+        $"Messages: {gameHost?.Game.World.Park?.Messages.Count ?? 0} in file, {parkMessages?.Posted ?? 0} new" +
+          (parkMessages?.Recent.Count > 0 ? $"   last: {parkMessages.Recent[^1].Text}" : "")
       ],
       () => [
         $"Cash: ${(parkEconomy?.CashDollars ?? 0):N0}   " +
@@ -623,6 +626,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       // Guards nearby stop unhappy guests from vandalizing, and vandalism dirties the paths.
       parkGuests.IsGuarded = tile => parkSecurity.IsGuarded(tile.X, tile.Y);
       parkGuests.Vandalized += tile => parkLitter.Drop(tile.X, tile.Y);
+      parkMessages = new OpenRCT3.Simulation.ParkMessages(parkClock);
+      parkGuests.Vandalized += tile => parkMessages?.Post($"Vandalism at {tile.X},{tile.Y}");
+      parkGuests.QueueAbandoned += rideIndex => parkMessages?.Post($"Queue abandoned at ride {rideIndex}");
       parkEntertainers = new OpenRCT3.Simulation.ParkEntertainers(target.Park, parkClock, parkEconomy);
       target.AddSystem(parkEntertainers);
       parkEntertainers.Start();

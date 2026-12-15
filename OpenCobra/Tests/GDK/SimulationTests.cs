@@ -848,6 +848,21 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Messages_KeepTheNewestAndStampTheClock() {
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    clock.Update(TimeSpan.FromMinutes(90));
+    var messages = new ParkMessages(clock);
+    for (var i = 0; i < ParkMessages.MaxKept + 10; i++) messages.Post($"line {i}");
+
+    Assert.That(messages.Posted, Is.EqualTo(ParkMessages.MaxKept + 10));
+    Assert.That(messages.Recent, Has.Count.EqualTo(ParkMessages.MaxKept));
+    Assert.That(messages.Recent[0].Text, Is.EqualTo("line 10"), "the oldest lines fall off");
+    Assert.That(messages.Recent[^1].Text, Is.EqualTo($"line {ParkMessages.MaxKept + 9}"));
+    Assert.That(messages.Recent[^1].Time,
+      Is.EqualTo(clock.Now.TimeOfDay.TotalMinutes), "stamped with the in-game time");
+  }
+
+  [Test]
   public void Research_SpendsTheBudgetAndAdvancesLevels() {
     var park = NewPark();
     park.ResearchMonthlyBudget = 100;

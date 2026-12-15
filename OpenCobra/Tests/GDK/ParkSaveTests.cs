@@ -310,6 +310,20 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsMessageConsole() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    Assert.That(park.Messages, Has.Count.EqualTo(6));
+    // Oldest first, with the localization key the archive stores as the text.
+    Assert.That(park.Messages[0].Time, Is.LessThan(park.Messages[^1].Time));
+    Assert.That(park.Messages.Select(m => m.Text),
+      Does.Contain("RideFixedMessage:txt").And.Contain("RideBrokenMessageEmergencyStop:txt"));
+    Assert.That(park.Messages.Any(m => m.ObjectId != 0), Is.True, "entries name their object");
+  }
+
+  [Test]
   public void Load_ReadsVendorAssignments() {
     using var file = LoadFunValley();
     var park = new Park();
