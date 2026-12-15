@@ -308,6 +308,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     AttachRideMarkers(gameHost.Game.Scene);
     AttachGuestMarkers(gameHost.Game.Scene);
     AttachStaffMarkers(gameHost.Game.Scene);
+    AttachParkGeometry(gameHost.Game.Scene, gameHost.Game.World);
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
@@ -1364,6 +1365,39 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     };
     global::Android.Util.Log.Info("OpenRCT3",
       $"patrol at {column},{row}: {kind}#{index} {(assigned ? "assigned" : "none")}");
+  }
+
+  // One flat quad per path tile, in the park's own colours, so the path network
+  // reads on the terrain instead of being invisible.
+  private void AttachParkGeometry(Scene target, OpenRCT3.Simulation.World loaded) {
+    var park = loaded.Park;
+    var terrain = loaded.Terrain;
+    if (park == null || terrain == null || park.Paths.Count == 0) return;
+    List<Vertex> vertices = [];
+    List<uint> indices = [];
+    const float tile = OpenRCT3.Simulation.Park.TileSize;
+    const float half = tile / 2f;
+    var slots = Enum.GetValues<OpenRCT3.Simulation.TerrainCornerSlot>();
+    foreach (var ((column, row), path) in park.Paths) {
+      // The path sits on the highest terrain corner of its tile.
+      var highest = 0;
+      foreach (var slot in slots) highest = Math.Max(highest, terrain.GetCorner(column, row, slot).Height);
+      var z = highest / 100f + 0.06f;
+      var centerX = column * tile + half;
+      var centerY = row * tile + half;
+      var color = path.IsQueue
+        ? new Vector4(0.72f, 0.6f, 0.32f, 1f)
+        : new Vector4(0.6f, 0.55f, 0.48f, 1f);
+      var first = (uint)vertices.Count;
+      vertices.Add(new Vertex { Position = new(centerX - half, centerY - half, z), Normal = Vector3.UnitZ, Color = color });
+      vertices.Add(new Vertex { Position = new(centerX + half, centerY - half, z), Normal = Vector3.UnitZ, Color = color });
+      vertices.Add(new Vertex { Position = new(centerX + half, centerY + half, z), Normal = Vector3.UnitZ, Color = color });
+      vertices.Add(new Vertex { Position = new(centerX - half, centerY + half, z), Normal = Vector3.UnitZ, Color = color });
+      indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
+    }
+    var mesh = new Mesh(vertices, indices) { Name = "Paths" };
+    target.Models.Add(new Model(mesh) { Material = new AndroidFlat() });
+    global::Android.Util.Log.Info("OpenRCT3", $"path geometry: {park.Paths.Count} tiles");
   }
 
   // How many rides are currently broken down.

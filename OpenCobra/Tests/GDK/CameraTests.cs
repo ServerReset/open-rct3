@@ -104,6 +104,17 @@ public class CameraTests {
   }
 
   [Test]
+  public void Orbit_StaysAboveTheHorizon() {
+    var camera = new Camera();
+    camera.Frame(new Vector3(10, 20, 0), distance: 100f);
+
+    // Drag far down: the eye must not sink below the target's height.
+    camera.Orbit(deltaAzimuth: 0f, deltaElevation: -10f);
+
+    Assert.That(camera.Eye.Z, Is.GreaterThan(camera.Target.Z));
+  }
+
+  [Test]
   public void Orbit_ClampsElevationBelowThePole() {
     var camera = new Camera();
     var distance = Vector3.Distance(camera.Eye, camera.Target);

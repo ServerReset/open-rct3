@@ -49,6 +49,11 @@ public class Camera : Uniform<Matrix4x4> {
 
   /// <summary>Maximum elevation, kept just short of the pole to avoid a degenerate view vector.</summary>
   private static readonly float MaxElevation = (MathF.PI / 2f) - 0.01f;
+  /// <summary>
+  /// Minimum elevation, just above the horizon: below it the eye sinks under the park
+  /// and the view is from underneath the ground.
+  /// </summary>
+  private static readonly float MinElevation = MathF.PI / 36f;
   /// <summary>Azimuth of the eye direction, in radians.</summary>
   private float azimuth = MathF.Atan2(DefaultViewDirection.Y, DefaultViewDirection.X);
   /// <summary>Elevation of the eye direction above the horizon, in radians.</summary>
@@ -81,7 +86,7 @@ public class Camera : Uniform<Matrix4x4> {
   /// <param name="deltaElevation">Vertical rotation, in radians, clamped just short of the poles.</param>
   public void Orbit(float deltaAzimuth, float deltaElevation) {
     azimuth += deltaAzimuth;
-    elevation = Math.Clamp(elevation + deltaElevation, -MaxElevation, MaxElevation);
+    elevation = Math.Clamp(elevation + deltaElevation, MinElevation, MaxElevation);
     var direction = new Vector3(
       MathF.Cos(elevation) * MathF.Cos(azimuth),
       MathF.Cos(elevation) * MathF.Sin(azimuth),
