@@ -321,7 +321,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3",
         $"sim: clock={parkClock?.Now:HH:mm} weather={parkWeather?.Weather} guests={parkGuests?.Count ?? 0} " +
         $"unhappy={parkGuests?.UnhappyDepartures ?? 0} riders={parkRides?.Riders ?? 0} " +
-        $"boardings={rideQueue?.Boardings ?? 0} turned={rideQueue?.TurnedAway ?? 0} queued={rideQueue?.Waiting ?? 0} closed={rideQueue?.ClosedForWeather ?? 0} " +
+        $"boardings={rideQueue?.Boardings ?? 0} turned={rideQueue?.TurnedAway ?? 0} queued={rideQueue?.Waiting ?? 0} inLine={parkGuests?.InQueueLines ?? 0} closed={rideQueue?.ClosedForWeather ?? 0} " +
         $"broken={BrokenRideCount()} cash={parkEconomy?.Cash ?? 0} " +
         $"handymen={parkStaff?.Handymen ?? 0} mechanics={parkMechanics?.Mechanics ?? 0} repairs={parkMechanics?.Repaired ?? 0} inspections={parkMechanics?.Inspections ?? 0} litter={parkLitter?.Total ?? 0} " +
         $"ads={parkMarketing?.Active ?? 0} boost={(parkMarketing?.ArrivalFactor ?? 1):F2} " +

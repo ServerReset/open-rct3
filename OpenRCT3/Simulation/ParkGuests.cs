@@ -109,6 +109,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   private readonly Dictionary<int, (int PathCount, Dictionary<(int X, int Y), int> Field)> distanceFields = [];
   // Archive guest indexes that have left the park, marked out of it on the next save.
   private readonly HashSet<int> departedSources = [];
+  // Guests waiting in each queue line, head first, keyed like Park.QueueLines.
+  private readonly List<List<long>> queueLineGuests = [];
 
   /// <summary>Guests currently in the park.</summary>
   public IReadOnlyList<ParkGuest> Guests => inPark;
@@ -155,6 +157,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public long UmbrellasSold { get; private set; }
   /// <summary>Guests in the park carrying an umbrella.</summary>
   public int UmbrellaHolders => inPark.Count(guest => guest.Umbrella);
+  /// <summary>Guests standing in the park's queue lines right now.</summary>
+  public int InQueueLines => queueLineGuests.Sum(list => list.Count);
 
   /// <summary>
   /// The live state of the guests the park file seeded, keyed by file order, for saving.
@@ -190,6 +194,53 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
   private double NextStay() => StayMinutes * (0.5 + (NextRandom() % 1000) / 1000.0);
 
+  // The queue line serving a ride, or -1 when the park has none for it.
+  private int QueueLineFor(int rideIndex) {
+    for (var i = 0; i < park.QueueLines.Count; i++)
+      if (park.QueueLines[i].RideIndex == rideIndex) return i;
+    return -1;
+  }
+
+  // Guests one queue tile holds: the line's capacity spread over its tiles.
+  private static int GuestsPerQueueTile(ParkQueueLine line) =>
+    Math.Max(1, (int)Math.Ceiling(line.Size / (double)Math.Max(1, line.Tiles.Count)));
+
+  // Guests a queue line holds.
+  private static int QueueLineCapacity(ParkQueueLine line) =>
+    line.Size > 0 ? line.Size : GuestsPerQueueTile(line) * line.Tiles.Count;
+
+  // The tile a guest at the given place in line stands on.
+  private static (int X, int Y) QueueTile(ParkQueueLine line, int rank) =>
+    line.Tiles[Math.Min(rank / GuestsPerQueueTile(line), line.Tiles.Count - 1)];
+
+  // The guests in a queue line, head first, created on first use.
+  private List<long> QueueLineList(int lineIndex) {
+    while (queueLineGuests.Count <= lineIndex) queueLineGuests.Add([]);
+    return queueLineGuests[lineIndex];
+  }
+
+  // Takes a guest out of whatever queue line it stands in.
+  private void LeaveQueueLine(ParkGuest guest) {
+    var lineIndex = QueueLineFor(guest.QueueRide);
+    if (lineIndex < 0 || lineIndex >= queueLineGuests.Count) return;
+    queueLineGuests[lineIndex].Remove(guest.Id);
+  }
+
+  // Applies a ride to the guest: its thrill, its nausea, and food when it is a stall.
+  private ParkGuest Board(ParkGuest guest) {
+    RideBoarded?.Invoke(guest.TargetRide);
+    var fed = guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count &&
+      park.Rides[guest.TargetRide].Kind == "stall" && (guest.Hunger > 20 || guest.Thirst > 20);
+    return guest with {
+      Satisfaction = Math.Min(100, guest.Satisfaction + RideSatisfaction(guest)),
+      Hunger = fed ? 0 : guest.Hunger,
+      Thirst = fed ? 0 : guest.Thirst,
+      Consuming = fed ? ConsumingMinutes : guest.Consuming,
+      Nausea = fed ? guest.Nausea : Math.Min(100, guest.Nausea + RideNausea(guest)),
+      RidesTaken = guest.RidesTaken + 1
+    };
+  }
+
   // Whether the park is outside its opening hours right now. A park may close
   // after midnight, in which case it is open across the day boundary.
   private bool IsClosed(DateTime now) {
@@ -220,11 +271,17 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     var field = new Dictionary<(int X, int Y), int>();
     var ride = rideIndex >= 0 && rideIndex < park.Rides.Count ? park.Rides[rideIndex] : null;
     if (ride != null && ride.Column >= 0 && ride.Row >= 0 && park.Paths.Count > 0) {
-      // Start from the ride tile when it is walkable, else the nearest path tile.
-      var start = park.Paths.ContainsKey((ride.Column, ride.Row))
-        ? (X: ride.Column, Y: ride.Row)
-        : park.Paths.Keys.OrderBy(tile =>
-            Math.Abs(tile.X - ride.Column) + Math.Abs(tile.Y - ride.Row)).First();
+      // Guests head for a queue line's tail when the ride has one, else for the
+      // ride tile (or the nearest path tile).
+      var lineIndex = QueueLineFor(rideIndex);
+      var queueTail = lineIndex >= 0 && park.QueueLines[lineIndex].Tiles.Count > 0
+        ? park.QueueLines[lineIndex].Tiles[^1] : ((int X, int Y)?)null;
+      var start = queueTail is { } tail && park.Paths.ContainsKey(tail)
+        ? tail
+        : park.Paths.ContainsKey((ride.Column, ride.Row))
+          ? (X: ride.Column, Y: ride.Row)
+          : park.Paths.Keys.OrderBy(tile =>
+              Math.Abs(tile.X - ride.Column) + Math.Abs(tile.Y - ride.Row)).First();
       var queue = new Queue<(int X, int Y)>();
       field[start] = 0;
       queue.Enqueue(start);
@@ -460,6 +517,40 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var guest = inPark[i];
         if (guest.TileX < 0 || park.Paths.Count == 0) continue;
 
+        // A guest standing in a queue line holds its place instead of walking.
+        var queuedLine = guest.QueueRide >= 0 ? QueueLineFor(guest.QueueRide) : -1;
+        if (queuedLine >= 0) {
+          var line = park.QueueLines[queuedLine];
+          var list = QueueLineList(queuedLine);
+          var rank = list.IndexOf(guest.Id);
+          if (rank < 0) {
+            list.Add(guest.Id);
+            rank = list.Count - 1;
+          }
+          // A broken ride serves nobody: leave the line.
+          if (IsRideBroken?.Invoke(guest.QueueRide) ?? false) {
+            list.RemoveAt(rank);
+            QueueAbandoned?.Invoke(guest.QueueRide);
+            inPark[i] = guest with { QueueRide = -1, TargetRide = PickRide(guest) };
+            continue;
+          }
+          // Only the guest at the head of the line can board.
+          if (rank == 0) {
+            var access = Access?.Invoke(guest.QueueRide, true) ?? RideAccess.Board;
+            if (access != RideAccess.Wait) {
+              list.RemoveAt(0);
+              if (access == RideAccess.Board)
+                guest = Board(guest with { TargetRide = guest.QueueRide });
+              inPark[i] = guest with { QueueRide = -1, TargetRide = PickRide(guest) };
+              continue;
+            }
+          }
+          // Everyone else stands on the tile their place in line maps to.
+          var place = QueueTile(line, rank);
+          inPark[i] = guest with { TileX = place.X, TileY = place.Y };
+          continue;
+        }
+
         // Head for the target ride: prefer the neighbour that gets closer to it.
         var target = (X: -1, Y: -1);
         if (guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count) {
@@ -486,6 +577,23 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         if (best == null) continue;
         // The ride's tile may not be walkable, so standing next to it counts as arriving.
         var reachedTarget = target.X >= 0 && bestDistance <= 1;
+        // Reaching a ride with a real queue line joins the line at its tail.
+        var joinLine = reachedTarget && guest.QueueRide < 0 && !(IsRideBroken?.Invoke(guest.TargetRide) ?? false)
+          ? QueueLineFor(guest.TargetRide) : -1;
+        if (joinLine >= 0) {
+          var line = park.QueueLines[joinLine];
+          var list = QueueLineList(joinLine);
+          if (list.Count < QueueLineCapacity(line)) {
+            list.Add(guest.Id);
+            var place = QueueTile(line, list.Count - 1);
+            inPark[i] = guest with { QueueRide = guest.TargetRide, TileX = place.X, TileY = place.Y };
+          } else {
+            // The line is full: look for another ride.
+            inPark[i] = guest with { TargetRide = PickRide(guest) };
+          }
+          continue;
+        }
+
         var boarded = false;
         var queued = false;
         var queueRide = guest.QueueRide;
@@ -503,31 +611,16 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
             queueRide = queued ? guest.TargetRide : -1;
           }
         }
-        if (boarded) RideBoarded?.Invoke(guest.TargetRide);
-        // A stall only serves a guest who is hungry or thirsty (food and drink together).
-        var fed = boarded && guest.TargetRide < park.Rides.Count &&
-          park.Rides[guest.TargetRide].Kind == "stall" && (guest.Hunger > 20 || guest.Thirst > 20);
-        var rode = boarded && !fed;
+        if (boarded) guest = Board(guest);
         inPark[i] = guest with {
           TileX = best.Value.X,
           TileY = best.Value.Y,
           Walked = guest.Walked + 1,
           Energy = Math.Max(0, guest.Energy - EnergyPerTile),
           // A fed guest leaves the stall; a queued guest stays; otherwise look for a ride.
-          TargetRide = fed ? -1
-            : queued ? guest.TargetRide
+          TargetRide = queued ? guest.TargetRide
             : reachedTarget || guest.TargetRide < 0 ? PickRide(guest) : guest.TargetRide,
-          QueueRide = queueRide,
-          Satisfaction = boarded
-            ? Math.Min(100, guest.Satisfaction + RideSatisfaction(guest))
-            : guest.Satisfaction,
-          Hunger = fed ? 0 : guest.Hunger,
-          Thirst = fed ? 0 : guest.Thirst,
-          Consuming = fed ? ConsumingMinutes : guest.Consuming,
-          Nausea = rode
-            ? Math.Min(100, guest.Nausea + RideNausea(guest))
-            : guest.Nausea,
-          RidesTaken = boarded ? guest.RidesTaken + 1 : guest.RidesTaken
+          QueueRide = queueRide
         };
       }
     }
@@ -539,8 +632,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var index = inPark.IndexOf(member);
         if (index < 0) continue;
         // A member who was queuing elsewhere leaves that queue.
-        if (member.QueueRide >= 0 && member.QueueRide != lead.TargetRide)
+        if (member.QueueRide >= 0 && member.QueueRide != lead.TargetRide) {
+          LeaveQueueLine(member);
           QueueAbandoned?.Invoke(member.QueueRide);
+        }
         inPark[index] = member with { TargetRide = lead.TargetRide, QueueRide = -1 };
       }
     }
@@ -558,7 +653,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       inPark.RemoveAt(i);
       Departures++;
       // A guest who leaves the park also leaves its queue.
-      if (guest.QueueRide >= 0) QueueAbandoned?.Invoke(guest.QueueRide);
+      if (guest.QueueRide >= 0) {
+        LeaveQueueLine(guest);
+        QueueAbandoned?.Invoke(guest.QueueRide);
+      }
       // Its archive entry is marked out of the park on the next save.
       if (guest.SourceIndex >= 0) departedSources.Add(guest.SourceIndex);
       var early = guest.LeavesAt > gameMinutes;
@@ -569,7 +667,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     // Closing time sends everyone home.
     if (closed) {
       foreach (var guest in inPark) {
-        if (guest.QueueRide >= 0) QueueAbandoned?.Invoke(guest.QueueRide);
+        if (guest.QueueRide >= 0) {
+          LeaveQueueLine(guest);
+          QueueAbandoned?.Invoke(guest.QueueRide);
+        }
         if (guest.SourceIndex >= 0) departedSources.Add(guest.SourceIndex);
       }
       Departures += inPark.Count;
