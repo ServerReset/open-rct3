@@ -60,10 +60,17 @@ public sealed class SceneryVisual {
     for (var i = 0u; i < lodCount; i++) {
       var lodPtr = OvlRead.Pointer(ovl, lodsPtr + (4 * i));
       var record = OvlRead.Read(ovl, lodPtr, 72);
+      var type = Convert.ToInt32(BitConverter.ToUInt32(record, 0));
+      var name = OvlRead.String(ovl, lodPtr + 4);
+      var model = FirstImport(ovl, lodPtr + 8, lodPtr + 16, lodPtr + 24);
+      // Some archives reference the model by plain name in the name slot instead of
+      // an import; the LOD kind says what it is (0 static, 3 animated, 4 billboard).
+      if (model.Length == 0 && name.Length > 0)
+        model = type switch { 0 => $"{name}:shs", 3 => $"{name}:bsh", _ => string.Empty };
       var lod = new VisualLod {
-        Type = Convert.ToInt32(BitConverter.ToUInt32(record, 0)),
-        Name = OvlRead.String(ovl, lodPtr + 4),
-        Model = FirstImport(ovl, lodPtr + 8, lodPtr + 16, lodPtr + 24),
+        Type = type,
+        Name = name,
+        Model = model,
         Distance = BitConverter.ToSingle(record, 56)
       };
       var animationCount = BitConverter.ToUInt32(record, 60);

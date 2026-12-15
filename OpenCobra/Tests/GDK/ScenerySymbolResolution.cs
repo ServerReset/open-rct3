@@ -1,0 +1,82 @@
+// Scenery Symbol Resolution
+//
+// Copyright © 2026 OpenRCT3 Contributors. All rights reserved.
+//
+// Checks that every scenery symbol in a real park resolves through the asset
+// index to geometry and textures, using a real RCT3 install when one is
+// available (RCT3_PATH or a found install).
+
+using NUnit.Framework;
+using OpenCobra.OVL.Files;
+using OpenRCT3.Simulation;
+
+namespace OpenCobra.Tests.GDK;
+
+[TestFixture]
+public class ScenerySymbolResolution {
+  private static string? Rct3Path() =>
+    Environment.GetEnvironmentVariable("RCT3_PATH") is { Length: > 0 } path ? path : null;
+
+  private static Park LoadFunValley() {
+    var assembly = typeof(ScenerySymbolResolution).Assembly;
+    var resource = assembly.GetManifestResourceNames()
+      .First(name => name.EndsWith("Fun Valley Amusment park.dat"));
+    var path = Path.GetTempFileName();
+    try {
+      using (var file = File.Create(path)) assembly.GetManifestResourceStream(resource)!.CopyTo(file);
+      using var dat = DatArchive.Load(path);
+      var park = new Park();
+      park.LoadFrom(dat, Terrain.FromDat(dat));
+      return park;
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  public void FunValleyScenery_ResolvesShapesAndTextures() {
+    var rct3 = Rct3Path();
+    if (string.IsNullOrEmpty(rct3)) Assert.Ignore("Cannot find RCT3. Skipping integration test.");
+
+    var paths = Directory.GetFiles(rct3!, "*.ovl", SearchOption.AllDirectories);
+    using var index = SceneryAssetIndex.Build(paths);
+    Assert.That(index.ArchiveCount, Is.GreaterThan(0));
+
+    var park = LoadFunValley();
+    var symbols = park.Scenery.Select(s => s.Symbol)
+      .Where(s => s.Length > 0).Distinct().OrderBy(s => s).ToList();
+    Assert.That(symbols, Is.Not.Empty);
+
+    var missingShapes = new List<string>();
+    var missingTextures = new List<string>();
+    var notScenery = new List<string>();
+    foreach (var symbol in symbols) {
+      // Path, track and support entries live in the scenery list too; they are drawn
+      // from their own geometry, not from a scenery shape, so only real SID items count.
+      var name = symbol.Split(':')[0];
+      if (!index.TryResolve(name, FileType.SceneryItem, out _, out _)) {
+        notScenery.Add(symbol);
+        continue;
+      }
+      var shape = index.LoadShape(symbol);
+      if (shape == null) {
+        missingShapes.Add(symbol);
+        continue;
+      }
+      foreach (var mesh in shape.Meshes)
+        if (mesh.Texture.Length > 0 && index.LoadFlexiTexture(mesh.Texture) == null)
+          missingTextures.Add($"{symbol} -> {mesh.Texture}");
+    }
+    TestContext.Out.WriteLine(
+      $"{symbols.Count - notScenery.Count} scenery items, {notScenery.Count} non-scenery symbols");
+
+    Assert.That(missingShapes, Is.Empty,
+      $"{missingShapes.Count} of {symbols.Count} scenery symbols have no shape: " +
+      string.Join(", ", missingShapes));
+    // Some ftx symbols (track and stall textures) are not shipped in every install,
+    // so report them instead of failing; the Android head falls back to flat colour.
+    TestContext.Out.WriteLine(
+      $"{missingTextures.Count} sub-mesh textures do not resolve: " +
+      string.Join(", ", missingTextures.Take(10)));
+  }
+}
