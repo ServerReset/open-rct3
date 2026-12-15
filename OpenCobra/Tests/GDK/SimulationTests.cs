@@ -863,6 +863,23 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_OnlyPickRidesTheyCanAfford() {
+    var park = NewPark(rides: 2);
+    park.Rides[1] = park.Rides[1] with { TicketPrice = 1_000_000 };
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(600));
+    guests.Update(TimeSpan.Zero);
+
+    var picked = guests.Guests.Where(g => g.TargetRide >= 0).ToList();
+    Assert.That(picked, Is.Not.Empty);
+    Assert.That(picked.Any(g => g.TargetRide == 1), Is.False, "nobody targets a ride they cannot pay for");
+  }
+
+  [Test]
   public void Guests_QueueTimeGrowsWhileWaiting() {
     var park = NewPark(rides: 1);
     park.QueueLines.Add(new ParkQueueLine(0, (0, 0), 100, [(0, 0)]));

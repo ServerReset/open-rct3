@@ -368,6 +368,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       // A broken ride attracts nobody while it is down.
       .Where(pair => !(IsRideBroken?.Invoke(pair.index) ?? false)).ToList();
     if (placed.Count == 0) return -1;
+    // A guest only heads for what it can afford; riding without paying serves nobody.
+    placed = placed.Where(pair => pair.ride.TicketPrice <= guest.Wallet).ToList();
+    if (placed.Count == 0) return -1;
     var hungry = guest.Hunger > 50 || guest.Thirst > 50;
     // Hungry or thirsty guests head for a stall when one is placed.
     if (hungry) {
