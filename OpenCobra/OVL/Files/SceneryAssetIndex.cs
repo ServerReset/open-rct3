@@ -92,10 +92,13 @@ public sealed class SceneryAssetIndex : IDisposable {
     foreach (var (sidOvl, sidFile) in ResolveAll(name, FileType.SceneryItem)) {
       try {
         var item = SceneryItem.Read(sidOvl, sidFile);
-        // Visuals are listed by the item; retail archives also name the visual after the item.
-        var visualName = item.Visuals.Count > 0 ? item.Visuals[0].Split(':')[0] : name;
-        var shape = LoadVisualShape(visualName);
-        if (shape != null) return shape;
+        // Visuals are alternatives (a themed and a 3D model, say), so use the first
+        // that draws; retail archives also name the visual after the item.
+        var visuals = item.Visuals.Count > 0 ? item.Visuals : new List<string> { name };
+        foreach (var visual in visuals) {
+          var shape = LoadVisualShape(visual.Split(':')[0]);
+          if (shape != null) return shape;
+        }
       } catch {
         // Try the next archive holding this item.
       }
