@@ -56,6 +56,8 @@ public class ParkGoals(Park park, ParkClock clock, ParkGuests guests, ParkRides 
 
     foreach (var objective in park.Objectives) {
       if (Completed.Contains(objective)) continue;
+      // An objective with no conditions has nothing to achieve; it never completes.
+      if (objective.Conditions.Count == 0) continue;
       if (!heldMonths.TryGetValue(objective, out var held)) {
         held = new int[objective.Conditions.Count];
         heldMonths[objective] = held;

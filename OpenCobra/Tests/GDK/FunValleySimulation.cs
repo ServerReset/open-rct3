@@ -108,6 +108,25 @@ public class FunValleySimulation {
   }
 
   [Test]
+  public void FunValley_HasNoInstantGoals() {
+    using var dat = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(dat, Terrain.FromDat(dat));
+    var clock = new ParkClock(new DateTime(2004, 3, 1, 12, 0, 0));
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var rating = new ParkRating(park, guests, clock);
+    var goals = new ParkGoals(park, clock, guests, rides, rating, economy);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    goals.Update(TimeSpan.Zero);
+
+    // The park's objectives carry no conditions, so there is nothing to complete.
+    Assert.That(goals.Completed, Is.Empty);
+  }
+
+  [Test]
   public void FunValley_SavingDoesNotChangeTheSimulation() {
     using var dat = LoadFunValley();
     var park = new Park();
