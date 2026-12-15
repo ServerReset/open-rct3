@@ -403,6 +403,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Umbrellas: {parkGuests?.UmbrellasSold ?? 0} sold, {parkGuests?.UmbrellaHolders ?? 0} carried",
         $"Vandalism: {parkGuests?.Vandalisms ?? 0} of {parkGuests?.VandalAttempts ?? 0} attempts",
         $"Entertained: {parkGuests?.EntertainedMinutes ?? 0:F0} guest-minutes",
+        ThoughtsLine(),
         $"Leaving: {parkGuests?.Leaving ?? 0}   Entrances: {gameHost?.Game.World.Park?.Entrances.Count ?? 0}"
       ],
       () => [
@@ -1150,6 +1151,19 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     var rides = gameHost?.Game.World.Park?.Rides;
     return rides != null && rideIndex >= 0 && rideIndex < rides.Count
       ? rides[rideIndex].Name : $"#{rideIndex}";
+  }
+
+  // What the guests are thinking right now, most common first.
+  private string ThoughtsLine() {
+    if (parkGuests == null) return "Thoughts: -";
+    var thoughts = parkGuests.Guests
+      .Where(guest => guest.Thought.Length > 0)
+      .GroupBy(guest => guest.Thought)
+      .OrderByDescending(group => group.Count())
+      .Take(4)
+      .Select(group => $"{group.Key} x{group.Count()}")
+      .ToList();
+    return thoughts.Count == 0 ? "Thoughts: none" : $"Thoughts: {string.Join("   ", thoughts)}";
   }
 
   // Ride names are localization keys like '#RideNameWagonWheel#'; show the words.

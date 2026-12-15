@@ -40,13 +40,14 @@ namespace OpenRCT3.Simulation;
 /// <param name="OnRide">In-game minutes left on the ride the guest is on, or 0.</param>
 /// <param name="LastRide">Index into Park.Rides of the ride the guest was last on, or -1.</param>
 /// <param name="QueueMinutes">In-game minutes the guest has waited in its current queue, or 0.</param>
+/// <param name="Thought">What the guest is most concerned about right now, or empty.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
   double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
   ulong GroupId = 0, double Consuming = 0, int QueueRide = -1, bool Umbrella = false,
   int SourceIndex = -1, bool Leaving = false, double OnRide = 0, int LastRide = -1,
-  double QueueMinutes = 0) {
+  double QueueMinutes = 0, string Thought = "") {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -90,6 +91,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double ConsumingMinutes = 10;
   /// <summary>In-game minutes of queueing that double the mood drain.</summary>
   public const double QueuePatienceMinutes = 30;
+  /// <summary>How far a need must go (0-100) before it becomes the guest's thought.</summary>
+  public const double ThoughtThreshold = 70;
   /// <summary>Chance in 1/1000 per guest-minute that a walking guest drops litter.</summary>
   public const int LitterChancePerMille = 1;
   /// <summary>Satisfaction below which a guest may vandalize the park.</summary>
@@ -512,6 +515,15 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           NextRandom() % 1000 < LitterChancePerMille * minutes))
         Littered?.Invoke((guest.TileX, guest.TileY));
       var mood = Math.Max(0, guest.Satisfaction - decay);
+      // The most pressing concern becomes the guest's thought, most urgent first.
+      var thought = queueMinutes > QueuePatienceMinutes ? "The line is too long"
+        : hunger > ThoughtThreshold ? "I'm hungry"
+        : thirst > ThoughtThreshold ? "I'm thirsty"
+        : guest.Nausea > ThoughtThreshold ? "I feel sick"
+        : guest.Energy < 100 - ThoughtThreshold ? "I'm tired"
+        : guest.OnRide > 0 ? "What a ride!"
+        : mood < ThoughtThreshold ? "I want to go home"
+        : string.Empty;
       // Entertainers nearby lift the mood instead of letting it drain.
       var fun = guest.TileX < 0 ? 0 : Entertainment?.Invoke((guest.TileX, guest.TileY)) ?? 0;
       if (fun > 0) EntertainedMinutes += minutes;
@@ -530,6 +542,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         Thirst = thirst,
         Consuming = consuming,
         QueueMinutes = queueMinutes,
+        Thought = thought,
         Energy = Math.Min(100, guest.Energy + EnergyRecoveryPerMinute * minutes),
         Nausea = Math.Max(0, guest.Nausea - NauseaRecoveryPerMinute * minutes),
         Satisfaction = mood

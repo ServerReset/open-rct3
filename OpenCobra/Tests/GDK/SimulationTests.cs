@@ -191,6 +191,43 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_ThinkAboutWhatBothersThem() {
+    // A long wait becomes the guest's thought.
+    var park = NewPark(rides: 1);
+    park.QueueLines.Add(new ParkQueueLine(0, (0, 0), 100, [(0, 0)]));
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    guests.Access = (_, _) => RideAccess.Wait;
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromSeconds(40));
+    guests.Update(TimeSpan.Zero);
+    Assert.That(guests.Guests.Any(g => g.Thought == "The line is too long"), Is.True);
+
+    // A plain park run: the first complaint is the fading mood.
+    var park2 = NewPark(rides: 4);
+    var clock2 = new OpenRCT3.Simulation.ParkClock();
+    var guests2 = new ParkGuests(park2, clock2, new ParkEconomy(park2, clock2));
+    clock2.Update(TimeSpan.FromSeconds(60));
+    guests2.Update(TimeSpan.Zero);
+    // Guests arrive during the first update; the next one ages them.
+    clock2.Update(TimeSpan.FromSeconds(50));
+    guests2.Update(TimeSpan.Zero);
+    Assert.That(guests2.Guests.Any(g => g.Satisfaction < ParkGuests.ThoughtThreshold), Is.True);
+    Assert.That(guests2.Guests.Any(g => g.Thought == "I want to go home"), Is.True);
+
+    // A fresh guest has no complaint yet.
+    var park3 = NewPark(rides: 1);
+    var clock3 = new OpenRCT3.Simulation.ParkClock();
+    var guests3 = new ParkGuests(park3, clock3, new ParkEconomy(park3, clock3));
+    clock3.Update(TimeSpan.FromSeconds(1));
+    guests3.Update(TimeSpan.Zero);
+    Assert.That(guests3.Guests.All(g => g.Thought.Length == 0), Is.True);
+  }
+
+  [Test]
   public void Stalls_ChargeTheirItemPrices() {
     var park = NewPark();
     park.Rides.Add(new ParkRide("stall", "Fries", "test:anr", Column: 6, Row: 0));
