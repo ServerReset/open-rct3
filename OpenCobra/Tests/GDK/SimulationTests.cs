@@ -905,6 +905,24 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Build_ChargesForPathsAndRides() {
+    var park = new Park();
+    var terrain = new Terrain();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+
+    Assert.That(park.TryBuildPath(5, 5, terrain, new OpenRCT3.Simulation.PathTile(), economy),
+      Is.False, "no cash, no build");
+    Assert.That(park.TryBuildRide(5, 5, economy), Is.False);
+
+    economy.Collect(Park.PathCost + Park.RideCost);
+    Assert.That(park.TryBuildPath(5, 5, terrain, new OpenRCT3.Simulation.PathTile(), economy), Is.True);
+    Assert.That(economy.Cash, Is.EqualTo(Park.RideCost), "the path was paid for");
+    Assert.That(park.TryBuildRide(8, 8, economy), Is.True);
+    Assert.That(economy.Cash, Is.Zero, "the ride was paid for");
+  }
+
+  [Test]
   public void Rating_FallsWithLitter() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();

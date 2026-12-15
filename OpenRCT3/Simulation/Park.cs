@@ -92,6 +92,12 @@ public class Park {
 
   /// <summary>Value of one placed scenery item, in game units.</summary>
   public const long SceneryValue = 50;
+  /// <summary>Cost of one path tile, in game units.</summary>
+  public const int PathCost = 100;
+  /// <summary>Cost of one placed ride, in game units.</summary>
+  public const int RideCost = 5000;
+  /// <summary>Cost of one scenery item, in game units.</summary>
+  public const int SceneryCost = 150;
 
   /// <summary>
   /// The park's worth: the assessed value of its rides plus its placed scenery.
@@ -511,6 +517,26 @@ public class Park {
     sceneryId is ulong id && dat.ObjectsById.TryGetValue(id, out var entry)
       ? entry.Values.GetValueOrDefault("SYMBOLNAME") as string ?? string.Empty
       : string.Empty;
+
+  /// <summary>
+  /// Places a path if the park can pay for it, charging <see cref="PathCost"/>.
+  /// </summary>
+  public bool TryBuildPath(int column, int row, Terrain terrain, PathTile tile, ParkEconomy economy) {
+    if (economy.Cash < PathCost) return false;
+    if (!TryPlacePath(column, row, terrain, tile)) return false;
+    economy.Charge(PathCost);
+    return true;
+  }
+
+  /// <summary>
+  /// Places a ride if the park can pay for it, charging <see cref="RideCost"/>.
+  /// </summary>
+  public bool TryBuildRide(int column, int row, ParkEconomy economy, string name = "New Ride") {
+    if (economy.Cash < RideCost) return false;
+    if (!TryPlaceRide(column, row, name)) return false;
+    economy.Charge(RideCost);
+    return true;
+  }
 
   /// <summary>
   /// Removes the path on the given tile.

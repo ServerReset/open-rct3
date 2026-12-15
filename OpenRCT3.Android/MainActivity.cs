@@ -1398,9 +1398,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3", "place path: no terrain hit");
       return;
     }
-    var placed = world.Park.TryPlacePath(column, row, world.Terrain!, new OpenRCT3.Simulation.PathTile());
+    var placed = parkEconomy != null
+      ? world.Park.TryBuildPath(column, row, world.Terrain!, new OpenRCT3.Simulation.PathTile(), parkEconomy)
+      : world.Park.TryPlacePath(column, row, world.Terrain!, new OpenRCT3.Simulation.PathTile());
     global::Android.Util.Log.Info("OpenRCT3",
-      $"place path at {column},{row}: {(placed ? "ok" : "rejected")} (paths {world.Park.Paths.Count})");
+      $"place path at {column},{row}: {(placed ? "ok" : "rejected")} " +
+      $"(paths {world.Park.Paths.Count}, cash {parkEconomy?.Cash ?? 0})");
     if (placed) AddPathMarker(column, row, surface);
   }
 
@@ -1410,9 +1413,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3", "place ride: no terrain hit");
       return;
     }
-    var placed = world.Park.TryPlaceRide(column, row);
+    var placed = parkEconomy != null
+      ? world.Park.TryBuildRide(column, row, parkEconomy)
+      : world.Park.TryPlaceRide(column, row);
     global::Android.Util.Log.Info("OpenRCT3",
-      $"place ride at {column},{row}: {(placed ? "ok" : "rejected")} (rides {world.Park.Rides.Count})");
+      $"place ride at {column},{row}: {(placed ? "ok" : "rejected")} " +
+      $"(rides {world.Park.Rides.Count}, cash {parkEconomy?.Cash ?? 0})");
   }
 
   // Removes the ride or path on the tapped tile.
@@ -1442,6 +1448,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3", $"place scenery: no shape for {sceneryToolSymbol}");
       return;
     }
+    if (parkEconomy != null && parkEconomy.Cash < OpenRCT3.Simulation.Park.SceneryCost) {
+      global::Android.Util.Log.Info("OpenRCT3", "place scenery: not enough cash");
+      return;
+    }
     var placement = Matrix4x4.CreateRotationX(MathF.PI / 2) *
       Matrix4x4.CreateTranslation(column * OpenRCT3.Simulation.Park.TileSize,
         row * OpenRCT3.Simulation.Park.TileSize, surface);
@@ -1452,8 +1462,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       });
     }
     world.Park.Scenery.Add(new OpenRCT3.Simulation.ParkScenery(sceneryToolSymbol, column, row, surface, 0));
+    parkEconomy?.Charge(OpenRCT3.Simulation.Park.SceneryCost);
     global::Android.Util.Log.Info("OpenRCT3",
-      $"place scenery {sceneryToolSymbol} at {column},{row} (scenery {world.Park.Scenery.Count})");
+      $"place scenery {sceneryToolSymbol} at {column},{row} " +
+      $"(scenery {world.Park.Scenery.Count}, cash {parkEconomy?.Cash ?? 0})");
   }
 
   private void AddPathMarker(int column, int row, float height) {
