@@ -35,19 +35,42 @@ public sealed class AndroidMouse : IMouse {
 
   public bool IsButtonPressed(MouseButton button) => pressed.Contains(button);
 
+  private bool releasePending;
+  private bool pressSeen;
+
   /// <summary>Feeds one touch event into the mouse.</summary>
   public void Touch(bool down, float x, float y) {
     Position = new(x, y);
     MouseMove?.Invoke(this, Position);
     if (down) {
+      releasePending = false;
       if (pressed.Add(MouseButton.Left)) {
         lastButton = MouseButton.Left;
         MouseDown?.Invoke(this, MouseButton.Left);
       }
-    } else if (pressed.Remove(MouseButton.Left)) {
-      MouseUp?.Invoke(this, MouseButton.Left);
-      if (lastButton is { } button) Click?.Invoke(this, button, Position);
+    } else if (pressed.Contains(MouseButton.Left)) {
+      releasePending = true;
     }
+  }
+
+  /// <summary>
+  /// Advances a latched touch press by one rendered frame. A quick tap that
+  /// starts and ends between frames would otherwise never be seen as a click,
+  /// because ImGui samples the button once per frame; holding the press for at
+  /// least one frame before releasing it makes every tap a click.
+  /// </summary>
+  public void Tick() {
+    if (pressed.Count == 0) return;
+    if (!pressSeen) {
+      pressSeen = true;
+      return;
+    }
+    if (!releasePending) return;
+    releasePending = false;
+    pressSeen = false;
+    pressed.Remove(MouseButton.Left);
+    MouseUp?.Invoke(this, MouseButton.Left);
+    if (lastButton is { } button) Click?.Invoke(this, button, Position);
   }
 
   public void Dispose() {

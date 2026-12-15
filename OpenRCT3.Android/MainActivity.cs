@@ -1139,6 +1139,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           gameLoop?.Tick(TimeSpan.FromMilliseconds(elapsedMs));
           renderer.Render(scene);
           if (gui != null) {
+            // Let a latched tap survive at least one frame before ImGui reads it.
+            gdkWindow?.Mouse.Tick();
             gui.Update(elapsedMs / 1000.0);
             gui.StartFrame();
             // First game screen: a fixed status bar plus a park window.
