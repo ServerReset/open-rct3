@@ -40,6 +40,8 @@ public class Park {
   private OpenCobra.OVL.Files.DatObject? simpleResearchObject;
   /// <summary>The park's Weather object, for write-back.</summary>
   private OpenCobra.OVL.Files.DatObject? weatherObject;
+  /// <summary>SID database objects in Park.SceneryTypes order, for write-back.</summary>
+  private readonly List<OpenCobra.OVL.Files.DatObject> sceneryTypeObjects = [];
   /// <summary>Guest objects in file order, for write-back.</summary>
   private readonly List<OpenCobra.OVL.Files.DatObject> guestObjects = [];
   /// <summary>Live guest states to write back on save, or null to keep the archive's.</summary>
@@ -159,6 +161,9 @@ public class Park {
   /// <summary>Every placed scenery item, in file order.</summary>
   public List<ParkScenery> Scenery { get; } = [];
 
+  /// <summary>Every scenery type the park knows, from the SID database, with its unlock flags.</summary>
+  public List<ParkSceneryType> SceneryTypes { get; } = [];
+
   /// <summary>Tiles the park entrance stands on, when the archive stores one.</summary>
   public List<(int X, int Y)> Entrances { get; } = [];
 
@@ -271,6 +276,7 @@ public class Park {
     LoadMessages(dat);
     LoadAnimals(dat);
     LoadWeather(dat);
+    LoadSceneryTypes(dat);
     LoadTrackPieces(dat);
     LoadQueueLines(dat);
     LoadScenery(dat);
@@ -433,6 +439,8 @@ public class Park {
       SetTyped(weather.Values, "ForecastDelay", Weather.ForecastDelay);
       SetTyped(weather.Values, "WindSpeed", Weather.WindSpeed);
     }
+    for (var i = 0; i < Math.Min(SceneryTypes.Count, sceneryTypeObjects.Count); i++)
+      SetTyped(sceneryTypeObjects[i].Values, "IsInvented", SceneryTypes[i].Invented ? 1 : 0);
     if (guestStates != null)
       foreach (var state in guestStates) {
         if (state.FileIndex < 0 || state.FileIndex >= guestObjects.Count) continue;
@@ -879,6 +887,26 @@ public class Park {
     Weather.WindSpeed = Convert.ToSingle(weather.Values.GetValueOrDefault("WindSpeed") ?? 0f);
     Weather.Climate = Convert.ToInt32(weather.Values.GetValueOrDefault("Climate") ?? 0);
   }
+
+  // The scenery catalog: every SID entry with its unlock flags.
+  private void LoadSceneryTypes(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var obj in dat.OfType("SIDDatabaseEntry")) {
+      SceneryTypes.Add(new ParkSceneryType(
+        obj.Values.GetValueOrDefault("SYMBOLNAME") as string ?? string.Empty,
+        obj.Values.GetValueOrDefault("OVERLAYFILENAME") as string ?? string.Empty,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsAvailable") ?? 0) != 0,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsHidden") ?? 0) != 0,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsInvented") ?? 0) != 0));
+      sceneryTypeObjects.Add(obj);
+    }
+  }
+
+  /// <summary>
+  /// The scenery symbols the park may place now: available, not hidden and researched.
+  /// </summary>
+  public IEnumerable<string> UnlockedScenery() =>
+    SceneryTypes.Where(type => type.Available && !type.Hidden && type.Invented && type.Symbol.Length > 0)
+      .Select(type => type.Symbol).Distinct(StringComparer.OrdinalIgnoreCase);
 
   // Placed scenery items and the guest population.
   private void LoadScenery(OpenCobra.OVL.Files.DatArchive dat) {

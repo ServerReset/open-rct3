@@ -1294,13 +1294,18 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                   ImGui.Checkbox("Path tool (tap the park to place)", ref pathTool);
                   ImGui.Checkbox("Scenery tool", ref sceneryTool);
                   if (sceneryTool) {
-                    var symbols = parkInfo.Scenery.Select(sc => sc.Symbol)
-                      .Where(sym => sym.Length > 0).Distinct().Take(6).ToList();
-                    if (symbols.Count > 0 && !symbols.Contains(sceneryToolSymbol))
-                      sceneryToolSymbol = symbols[0];
-                    foreach (var symbol in symbols)
+                    // The park's researched catalog first, then what it already has placed.
+                    var candidates = parkInfo.UnlockedScenery().OrderBy(sym => sym).ToList();
+                    if (candidates.Count == 0)
+                      candidates = parkInfo.Scenery.Select(sc => sc.Symbol)
+                        .Where(sym => sym.Length > 0).Distinct().OrderBy(sym => sym).ToList();
+                    if (candidates.Count > 0 && !candidates.Contains(sceneryToolSymbol))
+                      sceneryToolSymbol = candidates[0];
+                    ImGui.BeginChild("##scenery", new Vector2(340, 200));
+                    foreach (var symbol in candidates.Take(200))
                       if (ImGui.Selectable(symbol, sceneryToolSymbol == symbol))
                         sceneryToolSymbol = symbol;
+                    ImGui.EndChild();
                   }
                   ImGui.Separator();
                   ImGui.BeginChild("##rides", new Vector2(340, 0));

@@ -324,6 +324,24 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsTheSceneryCatalog() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    Assert.That(park.SceneryTypes, Has.Count.EqualTo(12162));
+    var unlocked = park.UnlockedScenery().ToList();
+    Assert.That(unlocked, Is.Not.Empty);
+    // A symbol can appear in several SID entries; it is only offered when one of them is
+    // available, visible and researched, so symbols with no such entry never appear.
+    var neverUnlocked = park.SceneryTypes
+      .GroupBy(type => type.Symbol, StringComparer.OrdinalIgnoreCase)
+      .Where(group => group.All(type => !type.Available || type.Hidden || !type.Invented))
+      .Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    Assert.That(unlocked.Any(neverUnlocked.Contains), Is.False);
+  }
+
+  [Test]
   public void Load_ReadsWeather() {
     using var file = LoadFunValley();
     var park = new Park();
