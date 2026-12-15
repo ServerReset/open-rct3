@@ -122,7 +122,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   // Archive guest indexes that have left the park, marked out of it on the next save.
   private readonly HashSet<int> departedSources = [];
   // The entrance tile guests walk in and out on, and the distance to it.
-  private (int X, int Y)? entranceTile;
+  private readonly List<(int X, int Y)> entranceTiles = [];
   private Dictionary<(int X, int Y), int>? entranceField;
   private int entrancePaths = -1;
   // Guests waiting in each queue line, head first, keyed like Park.QueueLines.
@@ -290,36 +290,43 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     return guest with { TileX = tile.X, TileY = tile.Y, TargetRide = PickRide(guest) };
   }
 
-  // The path tile guests walk in and out on: the one closest to the park entrance.
-  private (int X, int Y)? EntranceTile() {
+  // The path tiles guests walk in and out on: the one closest to each park entrance.
+  public IReadOnlyList<(int X, int Y)> EntranceTiles() {
     if (entrancePaths != park.Paths.Count) {
       entrancePaths = park.Paths.Count;
-      entranceTile = null;
+      entranceTiles.Clear();
       entranceField = null;
     }
-    if (entranceTile != null || park.Entrances.Count == 0 || park.Paths.Count == 0) return entranceTile;
-    var entrance = park.Entrances[0];
-    return entranceTile = park.Paths.Keys.OrderBy(path =>
-      Math.Abs(path.X - entrance.X) + Math.Abs(path.Y - entrance.Y)).First();
+    if (entranceTiles.Count > 0 || park.Entrances.Count == 0 || park.Paths.Count == 0) return entranceTiles;
+    foreach (var entrance in park.Entrances)
+      entranceTiles.Add(park.Paths.Keys.OrderBy(path =>
+        Math.Abs(path.X - entrance.X) + Math.Abs(path.Y - entrance.Y)).First());
+    return entranceTiles;
   }
 
-  // Walking distance from every path tile to the entrance.
+  // Arriving guests come in at a random gate.
+  private (int X, int Y)? EntranceTile() {
+    var tiles = EntranceTiles();
+    return tiles.Count == 0 ? null : tiles[(int)(NextRandom() % tiles.Count)];
+  }
+
+  // Walking distance from every path tile to the nearest entrance.
   private Dictionary<(int X, int Y), int> EntranceField() {
     if (entranceField != null) return entranceField;
     var field = new Dictionary<(int X, int Y), int>();
-    if (EntranceTile() is { } gate) {
-      var queue = new Queue<(int X, int Y)>();
+    var queue = new Queue<(int X, int Y)>();
+    foreach (var gate in EntranceTiles()) {
       field[gate] = 0;
       queue.Enqueue(gate);
-      while (queue.Count > 0) {
-        var tile = queue.Dequeue();
-        var next = field[tile] + 1;
-        foreach (var step in steps) {
-          var neighbour = (X: tile.X + step.X, Y: tile.Y + step.Y);
-          if (!park.Paths.ContainsKey(neighbour) || field.ContainsKey(neighbour)) continue;
-          field[neighbour] = next;
-          queue.Enqueue(neighbour);
-        }
+    }
+    while (queue.Count > 0) {
+      var tile = queue.Dequeue();
+      var next = field[tile] + 1;
+      foreach (var step in steps) {
+        var neighbour = (X: tile.X + step.X, Y: tile.Y + step.Y);
+        if (!park.Paths.ContainsKey(neighbour) || field.ContainsKey(neighbour)) continue;
+        field[neighbour] = next;
+        queue.Enqueue(neighbour);
       }
     }
     return entranceField = field;
@@ -663,7 +670,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         // neighbour that gets closer to it.
         var target = (X: -1, Y: -1);
         if (guest.Leaving) {
-          if (EntranceTile() is { } exit) target = exit;
+          // Leave by the nearest gate.
+          var exits = EntranceTiles();
+          if (exits.Count > 0) target = exits.OrderBy(gate =>
+            Math.Abs(gate.X - guest.TileX) + Math.Abs(gate.Y - guest.TileY)).First();
         } else if (guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count) {
           var ride = park.Rides[guest.TargetRide];
           if (ride.Column >= 0 && ride.Row >= 0) target = (ride.Column, ride.Row);
@@ -774,7 +784,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       .Where(guest => guest.GroupId != 0 &&
         (guest.LeavesAt <= gameMinutes || guest.Satisfaction <= 0 || guest.Wallet <= 0))
       .Select(guest => guest.GroupId).ToHashSet();
-    var gate = EntranceTile();
+    var gates = EntranceTiles();
     for (var i = inPark.Count - 1; i >= 0; i--) {
       var guest = inPark[i];
       var wantsOut = guest.LeavesAt <= gameMinutes || guest.Satisfaction <= 0 ||
@@ -793,9 +803,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         guest = guest with { Leaving = true, QueueRide = -1, TargetRide = -1 };
         inPark[i] = guest;
       }
-      // The guest is gone once it reaches the gate (or at once when there is none).
-      if (gate != null &&
-          Math.Abs(guest.TileX - gate.Value.X) + Math.Abs(guest.TileY - gate.Value.Y) > 1) continue;
+      // The guest is gone once it reaches a gate (or at once when there is none).
+      if (gates.Count > 0 && gates.All(gate =>
+          Math.Abs(guest.TileX - gate.X) + Math.Abs(guest.TileY - gate.Y) > 1)) continue;
       inPark.RemoveAt(i);
       Departures++;
       // Its archive entry is marked out of the park on the next save.

@@ -191,6 +191,19 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_UseEveryParkEntrance() {
+    var park = NewPark();
+    for (var x = 0; x < 21; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    park.Entrances.Add((0, 0));
+    park.Entrances.Add((20, 0));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var guests = new ParkGuests(park, clock, new ParkEconomy(park, clock));
+
+    Assert.That(guests.EntranceTiles(), Is.EquivalentTo(new[] { (0, 0), (20, 0) }),
+      "each entrance gets the path beside it");
+  }
+
+  [Test]
   public void Guests_ThinkAboutWhatBothersThem() {
     // A long wait becomes the guest's thought.
     var park = NewPark(rides: 1);
