@@ -423,7 +423,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         var lines = new List<string> {
           $"Monthly budget: ${target.ResearchMonthlyBudget:N0}   " +
             $"Priorities: {string.Join(",", target.ResearchPriorities)}",
-          $"Spent: {parkResearch?.Spent ?? 0:N0}   Levels gained: {parkResearch?.LevelsGained ?? 0}"
+          $"Spent: {parkResearch?.Spent ?? 0:N0}   Levels gained: {parkResearch?.LevelsGained ?? 0}   " +
+            $"Items invented: {parkResearch?.Invented ?? 0}"
         };
         foreach (var category in target.ResearchCategories.OrderByDescending(c => c.Level))
           lines.Add($"{category.Name}  Lv {category.Level}  " +

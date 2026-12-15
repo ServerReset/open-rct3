@@ -84,17 +84,26 @@ public class ParkResearch(Park park, ParkClock clock, ParkEconomy economy)
 
   // A category names its themed set: "Adventure" covers Style\Themed\Adventure and
   // "FrightNight_Unlockable" covers Themed\FrightNight. A level-up invents the first
-  // matching item that is not invented yet.
+  // matching item that is not invented yet, scenery before attractions.
   private void UnlockFor(string categoryName) {
     const string unlockable = "_Unlockable";
     var theme = categoryName.EndsWith(unlockable, StringComparison.OrdinalIgnoreCase)
       ? categoryName[..^unlockable.Length] : categoryName;
+    bool Matches(string overlay) =>
+      overlay.Contains($"Themed\\{theme}\\", StringComparison.OrdinalIgnoreCase) ||
+      overlay.StartsWith($"Style\\{theme}\\", StringComparison.OrdinalIgnoreCase);
+
     for (var i = 0; i < park.SceneryTypes.Count; i++) {
       var type = park.SceneryTypes[i];
-      if (type.Invented || !type.Available || type.Hidden) continue;
-      if (!type.Overlay.Contains($"Themed\\{theme}\\", StringComparison.OrdinalIgnoreCase) &&
-          !type.Overlay.StartsWith($"Style\\{theme}\\", StringComparison.OrdinalIgnoreCase)) continue;
+      if (type.Invented || !type.Available || type.Hidden || !Matches(type.Overlay)) continue;
       park.SceneryTypes[i] = type with { Invented = true };
+      Invented++;
+      return;
+    }
+    for (var i = 0; i < park.AttractionTypes.Count; i++) {
+      var type = park.AttractionTypes[i];
+      if (type.Invented || !type.Available || type.Hidden || !Matches(type.Overlay)) continue;
+      park.AttractionTypes[i] = type with { Invented = true };
       Invented++;
       return;
     }

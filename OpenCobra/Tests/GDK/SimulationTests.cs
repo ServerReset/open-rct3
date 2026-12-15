@@ -1092,6 +1092,26 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Research_UnlocksThemedAttractions() {
+    var park = NewPark();
+    park.ResearchMonthlyBudget = 100;
+    park.ResearchCategories.Add(new ParkResearchCategory("Adventure",
+      Level: 0, DevelopCost: 10, Available: true));
+    park.AttractionTypes.Add(new ParkAttractionType("AdvStall",
+      "Style\\Themed\\Adventure\\style", Available: true, Invented: false));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var research = new ParkResearch(park, clock, new ParkEconomy(park, clock));
+
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+
+    Assert.That(park.AttractionTypes[0].Invented, Is.True, "the themed attraction is invented");
+    Assert.That(research.Invented, Is.EqualTo(1));
+  }
+
+  [Test]
   public void Research_PriorityGetsMoreOfTheBudget() {
     var park = NewPark();
     park.ResearchMonthlyBudget = 100;
