@@ -33,6 +33,8 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
 
   /// <summary>Whether the weather shuts the rides right now; hosts wire this to the weather.</summary>
   public Func<bool>? RidesClosed;
+  /// <summary>Whether a stall still has something to sell; hosts wire this to the shops.</summary>
+  public Func<int, bool>? StallOpen;
 
   /// <summary>Riders the ride serves in one dispatch (at least one).</summary>
   public int SeatsFor(int rideIndex) {
@@ -72,8 +74,9 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   /// <param name="waiting">Whether the guest is already waiting in this ride's queue.</param>
   public RideAccess Access(int rideIndex, bool waiting) {
     if (rideIndex < 0 || rideIndex >= park.Rides.Count) return RideAccess.Board;
-    // Shops and stalls serve everyone who walks up.
-    if (park.Rides[rideIndex].Kind == "stall") return RideAccess.Board;
+    // Shops and stalls serve everyone who walks up, while they have stock.
+    if (park.Rides[rideIndex].Kind == "stall")
+      return (StallOpen?.Invoke(rideIndex) ?? true) ? RideAccess.Board : RideAccess.GiveUp;
     // Storms shut the outdoor rides; indoor ones keep running.
     if ((RidesClosed?.Invoke() ?? false) && !park.Rides[rideIndex].UnderCover) {
       ClosedForWeather++;

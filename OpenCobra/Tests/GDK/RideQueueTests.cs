@@ -88,6 +88,15 @@ public class RideQueueTests {
   }
 
   [Test]
+  public void Queue_ClosesEmptyStalls() {
+    var park = NewPark(kind: "stall");
+    var clock = new ParkClock();
+    var queue = new RideQueue(park, clock) { StallOpen = _ => false };
+
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.GiveUp));
+  }
+
+  [Test]
   public void Queue_ServesStallsImmediately() {
     var park = NewPark(kind: "stall");
     var clock = new ParkClock();

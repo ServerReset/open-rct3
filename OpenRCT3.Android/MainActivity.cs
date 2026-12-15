@@ -50,6 +50,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkRating? parkRating;
   private OpenRCT3.Simulation.ParkLitter? parkLitter;
   private OpenRCT3.Simulation.ParkStaff? parkStaff;
+  private OpenRCT3.Simulation.ParkShops? parkShops;
   private OpenRCT3.Simulation.ParkMechanics? parkMechanics;
   private OpenRCT3.Simulation.ParkSecurity? parkSecurity;
   private OpenRCT3.Simulation.ParkEntertainers? parkEntertainers;
@@ -325,7 +326,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"broken={BrokenRideCount()} cash={parkEconomy?.Cash ?? 0} " +
         $"handymen={parkStaff?.Handymen ?? 0} mechanics={parkMechanics?.Mechanics ?? 0} repairs={parkMechanics?.Repaired ?? 0} inspections={parkMechanics?.Inspections ?? 0} litter={parkLitter?.Total ?? 0} " +
         $"ads={parkMarketing?.Active ?? 0} boost={(parkMarketing?.ArrivalFactor ?? 1):F2} " +
-        $"umbrellas={parkGuests?.UmbrellasSold ?? 0} " +
+        $"umbrellas={parkGuests?.UmbrellasSold ?? 0} stock={parkShops?.TotalStock ?? 0} restocks={parkShops?.Restocked ?? 0} " +
         $"guards={parkSecurity?.Guards ?? 0} vandal={parkGuests?.Vandalisms ?? 0}/{parkGuests?.VandalAttempts ?? 0} " +
         $"entertainers={parkEntertainers?.Entertainers ?? 0} cheered={parkGuests?.EntertainedMinutes ?? 0:F0} " +
         $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0} " +
@@ -474,6 +475,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkStaff = new OpenRCT3.Simulation.ParkStaff(target.Park, parkClock, parkEconomy, parkLitter);
       target.AddSystem(parkStaff);
       parkStaff.Start();
+      parkShops = new OpenRCT3.Simulation.ParkShops(target.Park, parkClock, parkStaff);
+      target.AddSystem(parkShops);
+      parkShops.Start();
       parkSecurity = new OpenRCT3.Simulation.ParkSecurity(target.Park, parkClock, parkEconomy);
       target.AddSystem(parkSecurity);
       parkSecurity.Start();
@@ -509,6 +513,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkGuests.Access = (rideIndex, waiting) => rideQueue.Access(rideIndex, waiting);
       parkGuests.RideBoarded += rideIndex => rideQueue.OnBoarded(rideIndex);
       parkGuests.QueueAbandoned += rideIndex => rideQueue.OnAbandoned(rideIndex);
+      // Stalls with nothing left in stock serve nobody, and a sale takes an item.
+      rideQueue.StallOpen = rideIndex => parkShops.CanServe(rideIndex);
+      parkGuests.RideBoarded += rideIndex => parkShops.OnSold(rideIndex);
       parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides, parkLitter);
       target.AddSystem(parkRating);
       parkRating.Start();
