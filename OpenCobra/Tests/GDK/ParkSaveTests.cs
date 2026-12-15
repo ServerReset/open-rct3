@@ -209,6 +209,61 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackGuestPositionsAndDepartures() {
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
+    var park = new Park();
+    park.LoadFrom(file.Archive, terrain);
+
+    park.UpdateGuestStates([
+      new Park.GuestState(0, 100, 0.5f, 0f, 0.5f, TileX: 12, TileY: 34),
+      new Park.GuestState(1, 0, 0, 0, 0, InPark: false)
+    ]);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path)) reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      Assert.That(reloaded.GuestTileX[0], Is.EqualTo(12));
+      Assert.That(reloaded.GuestTileY[0], Is.EqualTo(34));
+      Assert.That(reloaded.GuestInPark[0], Is.True);
+      Assert.That(reloaded.GuestInPark[1], Is.False, "the departed guest is marked out");
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
+  public void Save_KeepsDepartedGuestsOutOfThePark() {
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
+    var park = new Park();
+    park.LoadFrom(file.Archive, terrain);
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    // Four in-game hours: guests whose stay ended have left by then.
+    clock.Update(TimeSpan.FromSeconds(240));
+    guests.Update(TimeSpan.Zero);
+    var states = guests.GuestStates();
+    var departed = states.FirstOrDefault(state => !state.InPark);
+    Assert.That(departed.FileIndex, Is.GreaterThanOrEqualTo(0), "some guest left");
+    park.UpdateGuestStates(states);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path)) reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      Assert.That(reloaded.GuestInPark[departed.FileIndex], Is.False);
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);

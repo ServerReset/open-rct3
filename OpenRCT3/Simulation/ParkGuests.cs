@@ -107,6 +107,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   private readonly (int X, int Y)[] steps = [(1, 0), (-1, 0), (0, 1), (0, -1)];
   // Path distance to each ride, rebuilt when the path network changes.
   private readonly Dictionary<int, (int PathCount, Dictionary<(int X, int Y), int> Field)> distanceFields = [];
+  // Archive guest indexes that have left the park, marked out of it on the next save.
+  private readonly HashSet<int> departedSources = [];
 
   /// <summary>Guests currently in the park.</summary>
   public IReadOnlyList<ParkGuest> Guests => inPark;
@@ -156,14 +158,19 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
   /// <summary>
   /// The live state of the guests the park file seeded, keyed by file order, for saving.
-  /// Guests who arrived later have no archive object and are left out.
+  /// Departed guests are reported out of the park; guests who arrived later have no
+  /// archive object and are left out.
   /// </summary>
-  public IReadOnlyList<Park.GuestState> GuestStates() =>
-    inPark.Where(guest => guest.SourceIndex >= 0)
+  public IReadOnlyList<Park.GuestState> GuestStates() {
+    var states = inPark.Where(guest => guest.SourceIndex >= 0)
       .Select(guest => new Park.GuestState(guest.SourceIndex, guest.Wallet,
         (float)(guest.Satisfaction / 100), (float)(guest.Nausea / 100),
-        (float)(guest.Energy / 100)))
+        (float)(guest.Energy / 100), guest.TileX, guest.TileY))
       .ToList();
+    states.AddRange(departedSources.Select(index =>
+      new Park.GuestState(index, 0, 0, 0, 0, InPark: false)));
+    return states;
+  }
   /// <summary>Entrance fees collected since the park loaded.</summary>
   public long EntranceIncome { get; private set; }
   /// <summary>Money the guests in the park have spent since the park loaded.</summary>
@@ -552,6 +559,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       Departures++;
       // A guest who leaves the park also leaves its queue.
       if (guest.QueueRide >= 0) QueueAbandoned?.Invoke(guest.QueueRide);
+      // Its archive entry is marked out of the park on the next save.
+      if (guest.SourceIndex >= 0) departedSources.Add(guest.SourceIndex);
       var early = guest.LeavesAt > gameMinutes;
       if (early && guest.Satisfaction <= 0) UnhappyDepartures++;
       if (early && guest.Wallet <= 0) BrokeDepartures++;
@@ -559,8 +568,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
 
     // Closing time sends everyone home.
     if (closed) {
-      foreach (var guest in inPark)
+      foreach (var guest in inPark) {
         if (guest.QueueRide >= 0) QueueAbandoned?.Invoke(guest.QueueRide);
+        if (guest.SourceIndex >= 0) departedSources.Add(guest.SourceIndex);
+      }
       Departures += inPark.Count;
       inPark.Clear();
     }

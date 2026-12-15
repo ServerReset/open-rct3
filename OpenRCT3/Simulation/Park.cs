@@ -253,8 +253,11 @@ public class Park {
   /// <param name="Happiness">Satisfaction 0-1, stored as CurrentHealth.HappinessF.</param>
   /// <param name="Nausea">Nausea 0-1, stored as CurrentHealth.NauseaF.</param>
   /// <param name="Energy">Energy 0-1, stored as CurrentHealth.EnergyF.</param>
+  /// <param name="TileX">Path tile column the guest stands on, or -1 to keep the archive's.</param>
+  /// <param name="TileY">Path tile row the guest stands on, or -1 to keep the archive's.</param>
+  /// <param name="InPark">Whether the guest is still in the park; when false only IsInPark is written.</param>
   public readonly record struct GuestState(int FileIndex, long Wallet, float Happiness,
-    float Nausea, float Energy);
+    float Nausea, float Energy, int TileX = -1, int TileY = -1, bool InPark = true);
 
   /// <summary>
   /// Records the live state of individual guests so the next <see cref="Save"/>
@@ -328,6 +331,9 @@ public class Park {
       foreach (var state in guestStates) {
         if (state.FileIndex < 0 || state.FileIndex >= guestObjects.Count) continue;
         var guest = guestObjects[state.FileIndex];
+        guest.Values["IsInPark"] = state.InPark ? (byte)1 : (byte)0;
+        // A guest who left has no live values worth keeping; only the departure is written.
+        if (!state.InPark) continue;
         if (guest.Values.GetValueOrDefault("CashInfo") is Dictionary<string, object?> cash)
           cash["CurrentCash"] = state.Wallet;
         if (guest.Values.GetValueOrDefault("CurrentHealth") is Dictionary<string, object?> health) {
@@ -335,6 +341,8 @@ public class Park {
           health["NauseaF"] = state.Nausea;
           health["EnergyF"] = state.Energy;
         }
+        if (state.TileX >= 0) guest.Values["AvgTileCol"] = (float)state.TileX;
+        if (state.TileY >= 0) guest.Values["AvgTileRow"] = (float)state.TileY;
       }
   }
 
