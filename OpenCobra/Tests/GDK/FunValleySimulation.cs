@@ -77,6 +77,37 @@ public class FunValleySimulation {
   }
 
   [Test]
+  public void FunValley_StaysConsistentForHalfADay() {
+    using var dat = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(dat, Terrain.FromDat(dat));
+    var (clock, guests, rides, queue) = SystemsFor(park);
+
+    var problems = new List<string>();
+    // Half a day, sampled every ten in-game minutes.
+    for (var step = 0; step < 12 * 30; step++) {
+      clock.Update(TimeSpan.FromSeconds(2));
+      guests.Update(TimeSpan.Zero);
+      rides.Update(TimeSpan.Zero);
+      queue.Update(TimeSpan.Zero);
+      if (step % 5 != 0) continue;
+      foreach (var guest in guests.Guests) {
+        if (!double.IsFinite(guest.Satisfaction) || !double.IsFinite(guest.Wallet) ||
+            !double.IsFinite(guest.QueueMinutes) || !double.IsFinite(guest.OnRide))
+          problems.Add($"guest {guest.Id} has a non-finite field");
+        if (guest.Satisfaction is < 0 or > 100)
+          problems.Add($"guest {guest.Id} satisfaction {guest.Satisfaction}");
+        if (guest.QueueMinutes < 0) problems.Add($"guest {guest.Id} queue minutes {guest.QueueMinutes}");
+        if (guest.Wallet < 0) problems.Add($"guest {guest.Id} wallet {guest.Wallet}");
+      }
+    }
+
+    Assert.That(problems, Is.Empty, string.Join("; ", problems.Take(5)));
+    Assert.That(guests.Guests, Is.Not.Empty);
+    Assert.That(rides.Riders, Is.GreaterThan(0));
+  }
+
+  [Test]
   public void FunValley_SavingDoesNotChangeTheSimulation() {
     using var dat = LoadFunValley();
     var park = new Park();
