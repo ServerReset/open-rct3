@@ -59,6 +59,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkMarketing? parkMarketing;
   private OpenRCT3.Simulation.ParkGoals? parkGoals;
   private OpenRCT3.Simulation.ParkAwards? parkAwards;
+  private OpenRCT3.Simulation.ParkInspector? parkInspector;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private OpenRCT3.Simulation.RideCars? rideCars;
   private readonly Dictionary<ulong, Model> carMarkers = [];
@@ -331,6 +332,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"entertainers={parkEntertainers?.Entertainers ?? 0} cheered={parkGuests?.EntertainedMinutes ?? 0:F0} " +
         $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0} " +
         $"awards={parkAwards?.Held.Count ?? 0}:{string.Join('/', parkAwards?.Held ?? [])} " +
+        $"inspector={parkInspector?.Passed ?? 0}/{parkInspector?.Failed ?? 0} fines={parkInspector?.Fines ?? 0} " +
         $"queues={gameHost?.Game.World.Park?.QueueLines.Count ?? 0}");
       summary.PostDelayed(LogSummary, 30000);
     }
@@ -532,6 +534,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         parkRating, parkLitter);
       target.AddSystem(parkAwards);
       parkAwards.Start();
+      parkInspector = new OpenRCT3.Simulation.ParkInspector(target.Park, parkClock, parkEconomy,
+        parkStaff, parkRides, parkLitter);
+      target.AddSystem(parkInspector);
+      parkInspector.Start();
       rideCars = new OpenRCT3.Simulation.RideCars(target.Park);
       // Broken rides keep their trains standing.
       rideCars.IsRideBroken = rideIndex => parkRides.IsBroken(rideIndex);
