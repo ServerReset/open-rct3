@@ -848,6 +848,70 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Research_SpendsTheBudgetAndAdvancesLevels() {
+    var park = NewPark();
+    park.ResearchMonthlyBudget = 100;
+    park.ResearchCategories.Add(new ParkResearchCategory("A", Level: 0, DevelopCost: 10, Available: true));
+    park.ResearchCategories.Add(new ParkResearchCategory("B", Level: 0, DevelopCost: 10, Available: true));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var cash = economy.Cash;
+    var research = new ParkResearch(park, clock, economy);
+
+    // The first month boundary only records the month; the next one pays out.
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+
+    Assert.That(research.Spent, Is.EqualTo(100), "one month's budget");
+    Assert.That(economy.Cash, Is.EqualTo(cash - 100), "research comes out of the park's cash");
+    Assert.That(park.ResearchCategories[0].Level, Is.EqualTo(1));
+    Assert.That(park.ResearchCategories[1].Level, Is.EqualTo(1));
+    Assert.That(research.LevelsGained, Is.EqualTo(2));
+    // Each category got half the budget and paid its 10-unit item.
+    Assert.That(park.ResearchCategories[0].Budget, Is.EqualTo(40));
+    Assert.That(park.ResearchCategories[0].Invented, Is.True);
+  }
+
+  [Test]
+  public void Research_PriorityGetsMoreOfTheBudget() {
+    var park = NewPark();
+    park.ResearchMonthlyBudget = 100;
+    park.ResearchPriorities.AddRange([3, 1]);
+    park.ResearchCategories.Add(new ParkResearchCategory("A", Level: 0, DevelopCost: 1000, Available: true));
+    park.ResearchCategories.Add(new ParkResearchCategory("B", Level: 0, DevelopCost: 1000, Available: true));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var research = new ParkResearch(park, clock, economy);
+
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+
+    Assert.That(park.ResearchCategories[0].Budget, Is.EqualTo(75), "priority 3 of 4");
+    Assert.That(park.ResearchCategories[1].Budget, Is.EqualTo(25), "priority 1 of 4");
+  }
+
+  [Test]
+  public void Research_WithoutABudgetChangesNothing() {
+    var park = NewPark();
+    park.ResearchCategories.Add(new ParkResearchCategory("A", Level: 0, DevelopCost: 10, Available: true));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var research = new ParkResearch(park, clock, economy);
+
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+
+    Assert.That(research.Spent, Is.Zero);
+    Assert.That(park.ResearchCategories[0].Level, Is.Zero);
+  }
+
+  [Test]
   public void Guests_DropLitterAfterEating() {
     var park = NewPark();
     park.Rides.Add(new ParkRide("stall", "Food", "test:anr", Column: 11, Row: 0, TicketPrice: 50));
