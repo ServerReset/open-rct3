@@ -342,6 +342,18 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsTrainDistances() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    var ride = park.Rides.First(r => r.ObjectId == 11482);
+    Assert.That(ride.TrainDistances, Is.Not.Null);
+    Assert.That(ride.TrainDistances!.Length, Is.GreaterThan(0));
+    Assert.That(ride.TrainDistances.All(distance => distance >= 0), Is.True);
+  }
+
+  [Test]
   public void Save_WritesBackAnimalPositions() {
     using var file = LoadFunValley();
     var park = new Park();

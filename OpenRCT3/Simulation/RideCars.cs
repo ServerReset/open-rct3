@@ -141,12 +141,19 @@ public class RideCars : OpenCobra.GDK.Game.System {
       var ride = park.Rides.FirstOrDefault(ride => ride.ObjectId == rideId);
       var carsPerTrain = ride?.CarsPerTrain ?? (int)CarsPerRide;
       var trains = Math.Max(1, ride?.Trains ?? 1);
+      // The archive's train distances space the trains as the park had them, but only
+      // when they fit the circuit (their units are not otherwise known).
+      var saved = ride?.TrainDistances;
+      var useSaved = saved is { Length: > 0 } && saved.Max() <= circuit.Length;
       for (var i = 0; i < carsPerTrain * trains; i++) {
-        // Trains are spread evenly around the circuit; cars trail within a train.
+        // Trains start at their saved distances, or spread evenly when unknown;
+        // cars trail within a train.
         var train = i / carsPerTrain;
         var carInTrain = i % carsPerTrain;
-        var carDistance = distance - carInTrain * CarSpacing -
-          train * (circuit.Length / trains);
+        var trainOffset = useSaved && train < saved!.Length
+          ? saved[train] - saved[0]
+          : -train * (circuit.Length / trains);
+        var carDistance = distance - carInTrain * CarSpacing + trainOffset;
         var position = circuit.PositionAt(carDistance);
         // Heading from a point slightly ahead on the circuit.
         var ahead = circuit.PositionAt(carDistance + 1f);

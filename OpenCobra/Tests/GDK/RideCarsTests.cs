@@ -133,6 +133,21 @@ public class RideCarsTests {
   }
 
   [Test]
+  public void TrainsUseTheirSavedDistances() {
+    var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
+    // Two one-car trains, the second saved 60 m ahead of the first.
+    park.Rides.Add(new ParkRide("coaster", "Coaster", "test:anr", ObjectId: 7,
+      CarsPerTrain: 1, Trains: 2, TrainDistances: [40f, 100f]));
+    var cars = new RideCars(park, speed: 0f);
+
+    var trains = cars.Cars.OrderBy(car => car.Car).ToList();
+    Assert.That(trains, Has.Count.EqualTo(2));
+    Assert.That(trains[0].Position.X, Is.Zero);
+    Assert.That(trains[1].Position.X, Is.EqualTo(60f).Within(0.01f),
+      "the saved distance spaces the trains, not the even split");
+  }
+
+  [Test]
   public void TrainSpansTheCircuitBehindTheLeadCar() {
     var park = ParkWith(Piece(7, 0, 0), Piece(7, 100, 0));
     var cars = new RideCars(park, speed: 10f) { CarsPerRide = 3, CarSpacing = 10f };

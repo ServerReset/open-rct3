@@ -754,6 +754,15 @@ public class Park {
       var symbol = SymbolOf(dat, platform.Values.GetValueOrDefault("SIDDatabaseEntry"));
       if (symbol.Length > 0) platformSymbols.TryAdd(owner, symbol);
     }
+    // Each ride's trains store how far along the track they were, in train order.
+    var trainDistances = new Dictionary<ulong, List<(int Index, float Distance)>>();
+    foreach (var train in dat.OfType("RideTrainInstance")) {
+      if (train.Values.GetValueOrDefault("TrackedRideInstance") is not ulong owner) continue;
+      var index = Convert.ToInt32(train.Values.GetValueOrDefault("WhichTrain") ?? 0);
+      var distance = Convert.ToSingle(train.Values.GetValueOrDefault("Distance") ?? 0f);
+      if (!trainDistances.TryGetValue(owner, out var list)) trainDistances[owner] = list = [];
+      list.Add((index, distance));
+    }
 
     foreach (var obj in dat.Objects) {
       var kind = obj.TypeName switch {
@@ -796,7 +805,10 @@ public class Park {
         Convert.ToInt32(obj.Values.GetValueOrDefault("Popularity") ?? 0),
         underCover,
         Convert.ToSingle(assessments?.GetValueOrDefault("AssessmentValue") ?? 0f),
-        gates.Entrance, gates.Exit));
+        gates.Entrance, gates.Exit,
+        trainDistances.TryGetValue(obj.Id, out var trains)
+          ? trains.OrderBy(train => train.Index).Select(train => train.Distance).ToArray()
+          : null));
       rideObjects.Add(obj);
     }
   }

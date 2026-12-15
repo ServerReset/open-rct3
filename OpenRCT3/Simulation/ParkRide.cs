@@ -47,4 +47,5 @@ public sealed record ParkRide(string Kind, string Name, string Type, int Running
   ulong ObjectId = 0, int CarsPerTrain = 3, int Trains = 1, int ArchiveStatus = 0,
   int ArchiveState = 0, float Excitement = 0, float Intensity = 0, float Nausea = 0,
   int Popularity = 0, bool UnderCover = false, float AssessmentValue = 0,
-  (int Column, int Row)? StationEntrance = null, (int Column, int Row)? StationExit = null);
+  (int Column, int Row)? StationEntrance = null, (int Column, int Row)? StationExit = null,
+  float[]? TrainDistances = null);
