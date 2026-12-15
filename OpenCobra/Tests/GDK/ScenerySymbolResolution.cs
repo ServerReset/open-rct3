@@ -49,6 +49,7 @@ public class ScenerySymbolResolution {
 
     var missingShapes = new List<string>();
     var missingTextures = new List<string>();
+    var substituted = new List<string>();
     var notScenery = new List<string>();
     foreach (var symbol in symbols) {
       // Path, track and support entries live in the scenery list too; they are drawn
@@ -63,12 +64,20 @@ public class ScenerySymbolResolution {
         missingShapes.Add(symbol);
         continue;
       }
-      foreach (var mesh in shape.Meshes)
-        if (mesh.Texture.Length > 0 && index.LoadFlexiTexture(mesh.Texture) == null)
+      foreach (var mesh in shape.Meshes) {
+        if (mesh.Texture.Length == 0) continue;
+        if (index.LoadFlexiTexture(mesh.Texture, out var used) == null) {
           missingTextures.Add($"{symbol} -> {mesh.Texture}");
+        } else if (used != mesh.Texture.Split(':')[0]) {
+          substituted.Add($"{mesh.Texture}->{used}");
+        }
+      }
     }
     TestContext.Out.WriteLine(
       $"{symbols.Count - notScenery.Count} scenery items, {notScenery.Count} non-scenery symbols");
+    TestContext.Out.WriteLine(
+      $"{substituted.Distinct().Count()} textures resolved by base name: " +
+      string.Join(", ", substituted.Distinct()));
 
     Assert.That(missingShapes, Is.Empty,
       $"{missingShapes.Count} of {symbols.Count} scenery symbols have no shape: " +

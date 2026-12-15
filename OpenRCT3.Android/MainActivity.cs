@@ -1065,12 +1065,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     Material material = new AndroidFlat();
     if (textureSymbol.Length > 0 && assetIndex != null) {
       try {
-        var flexi = assetIndex.LoadFlexiTexture(textureSymbol);
+        // The exact symbol first, then shorter base names the install may ship.
+        var flexi = assetIndex.LoadFlexiTexture(textureSymbol, out var used);
         if (flexi != null) {
+          if (used != textureSymbol.Split(':')[0])
+            global::Android.Util.Log.Info("OpenRCT3", $"texture {textureSymbol} drawn as {used}");
           var frame = flexi.Value.Frames[0];
           material = new AndroidTextured {
             AlbedoTexture = new OpenCobra.GDK.Materials.Texture(
-              textureSymbol, frame.Texture.Width, frame.Texture.Height, frame.Texture)
+              used, frame.Texture.Width, frame.Texture.Height, frame.Texture)
           };
         }
       } catch (Exception e) {

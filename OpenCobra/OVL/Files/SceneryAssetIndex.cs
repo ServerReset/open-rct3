@@ -158,6 +158,46 @@ public sealed class SceneryAssetIndex : IDisposable {
       : null;
   }
 
+  /// <summary>The shortest base name a missing texture may fall back to.</summary>
+  public const int MinFallbackLength = 8;
+
+  /// <summary>
+  /// Loads a flexible texture by symbol, falling back to progressively shorter base
+  /// names when the exact symbol is not in the archives, e.g. <c>trackbased21</c> for
+  /// <c>trackbased21bowl</c>: installs ship some track and stall textures only under
+  /// their base name.
+  /// </summary>
+  /// <param name="symbol">The texture symbol, with or without an <c>:ftx</c> tag.</param>
+  /// <param name="usedSymbol">The symbol that resolved, or empty when none did.</param>
+  public FlexiTextureList? LoadFlexiTexture(string symbol, out string usedSymbol) {
+    usedSymbol = string.Empty;
+    var candidate = symbol.Split(':')[0];
+    if (TryResolve(candidate, FileType.FlexibleTexture, out var ovl, out var file)) {
+      usedSymbol = candidate;
+      return FlexiTextureList.Load(ovl, file);
+    }
+    while (BaseName(candidate) is { } next) {
+      candidate = next;
+      if (!TryResolve(candidate, FileType.FlexibleTexture, out ovl, out file)) continue;
+      usedSymbol = candidate;
+      return FlexiTextureList.Load(ovl, file);
+    }
+    return null;
+  }
+
+  // Cuts the last name segment: after a _separator or at a camel-case boundary.
+  private static string? BaseName(string name) {
+    var cut = name.LastIndexOf('_');
+    if (cut <= 0)
+      for (var i = name.Length - 1; i > 0; i--)
+        if ((char.IsLower(name[i - 1]) && char.IsUpper(name[i])) ||
+            (char.IsDigit(name[i - 1]) && char.IsLetter(name[i]))) {
+          cut = i;
+          break;
+        }
+    return cut >= MinFallbackLength ? name[..cut] : null;
+  }
+
   private Shape? LoadVisualShape(string visualName) {
     foreach (var (svdOvl, svdFile) in ResolveAll(visualName, FileType.SceneryItemVisual)) {
       try {
