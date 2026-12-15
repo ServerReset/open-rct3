@@ -39,6 +39,33 @@ public class RideQueueTests {
   }
 
   [Test]
+  public void Queue_EstimatesTheWaitFromSeatsAhead() {
+    var park = NewPark();
+    var clock = new ParkClock();
+    var queue = new RideQueue(park, clock);
+    var seats = queue.SeatsFor(0);
+
+    Assert.That(queue.WaitMinutes(0), Is.Zero, "an empty queue waits for nothing");
+
+    // Fill the current dispatch, then everyone after has to wait for one.
+    for (var i = 0; i < seats; i++) {
+      queue.Access(0, waiting: false);
+      queue.OnBoarded(0);
+    }
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Wait));
+    Assert.That(queue.WaitMinutes(0), Is.EqualTo(RideQueue.DispatchMinutes),
+      "one guest waits out one dispatch");
+
+    // A full extra batch of seats ahead adds another dispatch of wait.
+    for (var i = 0; i < seats; i++) queue.Access(0, waiting: false);
+    Assert.That(queue.WaitMinutes(0), Is.EqualTo(RideQueue.DispatchMinutes * 2));
+
+    // Stalls serve on the spot.
+    var stallPark = NewPark("stall");
+    Assert.That(new RideQueue(stallPark, clock).WaitMinutes(0), Is.Zero);
+  }
+
+  [Test]
   public void Queue_UsesTheParksQueueLineCapacity() {
     var park = NewPark();
     park.QueueLines.Add(new ParkQueueLine(0, (0, 0), 2, [(0, 0)]));

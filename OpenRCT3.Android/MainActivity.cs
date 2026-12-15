@@ -363,7 +363,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           var stats = parkRides?.StatsFor(i) ?? (Riders: 0L, Income: 0L);
           rows.Add(new ParkWindows.RideRow(
             $"{ride.Name} ({ride.Kind}) ${ride.TicketPrice / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar:F2}  " +
-            $"riders {stats.Riders}  income {stats.Income}  excitement {ride.Excitement:F1}  " +
+            $"riders {stats.Riders}  income {stats.Income}  wait {rideQueue?.WaitMinutes(i) ?? 0:F0}m  " +
+            $"excitement {ride.Excitement:F1}  " +
             $"{(parkRides?.IsBroken(i) ?? false ? "BROKEN " : "")}{(ride.UnderCover ? "indoor" : "")}", i));
         }
         return [.. rows];

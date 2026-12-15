@@ -67,6 +67,18 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
     rideIndex >= 0 && rideIndex < served.Length ? served[rideIndex] : 0;
 
   /// <summary>
+  /// In-game minutes a guest joining a ride's queue now would wait: one
+  /// dispatch per batch of seats ahead of it. Stalls and empty queues wait none.
+  /// </summary>
+  public double WaitMinutes(int rideIndex) {
+    if (rideIndex < 0 || rideIndex >= park.Rides.Count) return 0;
+    if (park.Rides[rideIndex].Kind == "stall") return 0;
+    var seats = SeatsFor(rideIndex);
+    if (seats <= 0) return 0;
+    return Math.Ceiling(waitingGuests[rideIndex] / (double)seats) * DispatchMinutes;
+  }
+
+  /// <summary>
   /// Decides what a guest at a ride does: board now, wait in the queue, or give
   /// up when the queue is full.
   /// </summary>
