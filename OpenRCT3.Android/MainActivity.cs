@@ -364,7 +364,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Awards: {string.Join(", ", parkAwards?.Held ?? [])}",
         $"Inspector: {parkInspector?.Report}",
         $"Messages: {gameHost?.Game.World.Park?.Messages.Count ?? 0} in file, {parkMessages?.Posted ?? 0} new" +
-          (parkMessages?.Recent.Count > 0 ? $"   last: {parkMessages.Recent[^1].Text}" : "")
+          (parkMessages?.Recent.Count > 0 ? $"   last: {parkMessages.Recent[^1].Text}" : ""),
+        .. GoalLines()
       ],
       () => [
         $"Cash: ${(parkEconomy?.CashDollars ?? 0):N0}   " +
@@ -1151,6 +1152,20 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     "ParkValueCondition" => parkEconomy != null ? $"{(parkEconomy.Cash / 100.0):C0}" : null,
     _ => null
   };
+
+  // Each objective's conditions with their progress, for the Park tab.
+  private IEnumerable<string> GoalLines() {
+    var park = gameHost?.Game.World.Park;
+    if (park == null || park.Objectives.Count == 0) yield break;
+    foreach (var objective in park.Objectives) {
+      yield return $"{GoalDifficulty(objective.Difficulty)} goal   prize {objective.Prize}";
+      foreach (var condition in objective.Conditions) {
+        var current = parkGoals?.CurrentFor(condition);
+        yield return $"   {condition.Type}: {current?.ToString() ?? "-"} / {condition.Value}" +
+          (parkGoals?.IsMet(condition) ?? false ? "  met" : "");
+      }
+    }
+  }
 
   private static string GoalDifficulty(int difficulty) => difficulty switch {
     0 => "Apprentice",
