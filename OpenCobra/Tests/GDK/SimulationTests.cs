@@ -923,6 +923,16 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Economy_CannotBorrowBeyondTheLimitOrRepayNothing() {
+    var park = new Park();
+    var economy = new ParkEconomy(park, new OpenRCT3.Simulation.ParkClock());
+
+    Assert.That(economy.MaxLoan, Is.Zero);
+    Assert.That(economy.TakeLoan(100), Is.False, "no loan limit, no borrowing");
+    Assert.That(economy.RepayLoan(100), Is.False, "nothing owed");
+  }
+
+  [Test]
   public void Rating_FallsWithLitter() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();

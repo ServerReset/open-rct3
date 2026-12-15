@@ -15,7 +15,8 @@ namespace OpenRCT3.Android;
 
 /// <summary>Tabbed park information panel over the running simulation.</summary>
 public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
-  Func<string[]> rides, Func<string[]> guests, Func<string[]> staff) : IWindow {
+  Func<string[]> rides, Func<string[]> guests, Func<string[]> staff,
+  Action? borrow = null, Action? repay = null) : IWindow {
   /// <summary>The tab labels, in display order.</summary>
   public static readonly string[] Tabs = ["Park", "Finances", "Rides", "Guests", "Staff"];
 
@@ -50,6 +51,15 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
       ButtonRect?.Invoke(Tabs[i], ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     }
     ImGui.Separator();
+
+    // Loan actions live with the finances they change.
+    if (selected == 1 && (borrow != null || repay != null)) {
+      if (borrow != null && ImGui.Button("Borrow $1k", new Vector2(180, 48))) borrow();
+      if (borrow != null) ButtonRect?.Invoke("Borrow", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+      if (borrow != null && repay != null) ImGui.SameLine();
+      if (repay != null && ImGui.Button("Repay $1k", new Vector2(180, 48))) repay();
+      if (repay != null) ButtonRect?.Invoke("Repay", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    }
 
     var lines = selected switch {
       0 => park(),

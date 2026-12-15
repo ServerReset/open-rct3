@@ -29,6 +29,8 @@ public class ParkEconomy(Park park, ParkClock clock) : OpenCobra.GDK.Game.System
   public double CashDollars => Cash / (double)UnitsPerDollar;
   /// <summary>Outstanding loan principal.</summary>
   public long Loan { get; private set; } = park.Loan;
+  /// <summary>Most the park may owe at once.</summary>
+  public long MaxLoan => park.MaxLoan;
   /// <summary>The interest charged at the last month boundary.</summary>
   public long LastInterest { get; private set; }
   /// <summary>The ride upkeep charged at the last month boundary.</summary>
@@ -41,6 +43,29 @@ public class ParkEconomy(Park park, ParkClock clock) : OpenCobra.GDK.Game.System
 
   /// <summary>Takes a cost (e.g. staff wages) out of the park's cash.</summary>
   public void Charge(long amount) => Cash -= amount;
+
+  /// <summary>
+  /// Borrows against the park's loan limit, adding the money to its cash.
+  /// </summary>
+  /// <returns>False when the amount is not positive or would exceed <see cref="MaxLoan"/>.</returns>
+  public bool TakeLoan(long amount) {
+    if (amount <= 0 || Loan + amount > MaxLoan) return false;
+    Loan += amount;
+    Cash += amount;
+    return true;
+  }
+
+  /// <summary>
+  /// Pays part of the loan back from the park's cash.
+  /// </summary>
+  /// <returns>False when there is nothing to repay or the park cannot pay it.</returns>
+  public bool RepayLoan(long amount) {
+    amount = Math.Min(amount, Loan);
+    if (amount <= 0 || Cash < amount) return false;
+    Loan -= amount;
+    Cash -= amount;
+    return true;
+  }
 
   public override void Update(TimeSpan delta) {
     var now = clock.Now;

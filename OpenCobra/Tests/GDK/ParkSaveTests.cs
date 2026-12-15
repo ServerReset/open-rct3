@@ -290,6 +290,26 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Economy_BorrowsAndRepaysTheLoan() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    var economy = new ParkEconomy(park, new ParkClock());
+    Assert.That(economy.MaxLoan, Is.GreaterThan(0), "the park allows a loan");
+    var cash = economy.Cash;
+    var loan = economy.Loan;
+
+    Assert.That(economy.TakeLoan(economy.MaxLoan - loan + 1), Is.False, "beyond the limit");
+    Assert.That(economy.TakeLoan(1000), Is.True);
+    Assert.That(economy.Cash, Is.EqualTo(cash + 1000));
+    Assert.That(economy.Loan, Is.EqualTo(loan + 1000));
+
+    Assert.That(economy.RepayLoan(400), Is.True);
+    Assert.That(economy.Cash, Is.EqualTo(cash + 600));
+    Assert.That(economy.Loan, Is.EqualTo(loan + 600));
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);

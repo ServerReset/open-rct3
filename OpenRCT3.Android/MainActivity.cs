@@ -374,7 +374,17 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Repairs: {parkMechanics?.Repaired ?? 0}   Inspections: {parkMechanics?.Inspections ?? 0}",
         $"Guests turned away: {rideQueue?.TurnedAway ?? 0}   Weather closures: {rideQueue?.ClosedForWeather ?? 0}",
         $"Stock left: {parkShops?.TotalStock ?? 0}   Restocked: {parkShops?.Restocked ?? 0}"
-      ]));
+      ],
+      () => {
+        var taken = parkEconomy?.TakeLoan(100000) ?? false;
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"borrow $1k: {(taken ? "ok" : "refused")} loan {parkEconomy?.Loan ?? 0}");
+      },
+      () => {
+        var paid = parkEconomy?.RepayLoan(100000) ?? false;
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"repay $1k: {(paid ? "ok" : "refused")} loan {parkEconomy?.Loan ?? 0}");
+      }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
