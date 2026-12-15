@@ -16,13 +16,14 @@ namespace OpenRCT3.Android;
 /// <summary>Tabbed park information panel over the running simulation.</summary>
 public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<IReadOnlyList<ParkWindows.RideRow>> rides, Func<string[]> guests, Func<string[]> staff,
-  Action<int, int>? adjustPrice = null, Action? borrow = null, Action? repay = null) : IWindow {
+  Func<string[]>? research = null, Action<int, int>? adjustPrice = null,
+  Action? borrow = null, Action? repay = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
   public sealed record RideRow(string Text, int Index);
   /// <summary>The tab labels, in display order.</summary>
-  public static readonly string[] Tabs = ["Park", "Finances", "Rides", "Guests", "Staff"];
+  public static readonly string[] Tabs = ["Park", "Finances", "Rides", "Guests", "Staff", "Research"];
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
@@ -86,7 +87,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         0 => park(),
         1 => finances(),
         3 => guests(),
-        _ => staff()
+        4 => staff(),
+        _ => research?.Invoke() ?? []
       };
       // Long lists scroll instead of stretching the window off the screen.
       ImGui.BeginChild("page", new Vector2(0, 420));

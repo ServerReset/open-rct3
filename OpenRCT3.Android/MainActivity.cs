@@ -388,6 +388,19 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Guests turned away: {rideQueue?.TurnedAway ?? 0}   Weather closures: {rideQueue?.ClosedForWeather ?? 0}",
         $"Stock left: {parkShops?.TotalStock ?? 0}   Restocked: {parkShops?.Restocked ?? 0}"
       ],
+      () => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null || target.ResearchCategories.Count == 0) return ["No research loaded."];
+        var lines = new List<string> {
+          $"Monthly budget: ${target.ResearchMonthlyBudget:N0}   " +
+            $"Priorities: {string.Join(",", target.ResearchPriorities)}"
+        };
+        foreach (var category in target.ResearchCategories.OrderByDescending(c => c.Level))
+          lines.Add($"{category.Name}  Lv {category.Level}  " +
+            $"${category.Budget:N0}/${category.DevelopCost:N0}" +
+            (category.Available ? "" : "  unavailable") + (category.Invented ? "  invented" : ""));
+        return [.. lines];
+      },
       (index, delta) => {
         var target = gameHost?.Game.World.Park;
         if (target == null || index < 0 || index >= target.Rides.Count) return;
