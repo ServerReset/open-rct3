@@ -82,9 +82,12 @@ public class ScenerySymbolResolution {
     Assert.That(missingShapes, Is.Empty,
       $"{missingShapes.Count} of {symbols.Count} scenery symbols have no shape: " +
       string.Join(", ", missingShapes));
-    // Some ftx symbols (track and stall textures) are not shipped in every install,
-    // so report them instead of failing; the Android head falls back to flat colour.
-    TestContext.Out.WriteLine(
+    // Chrome, water and the ad texture are engine-provided, not shipped as files, so
+    // they are the only textures allowed to stay unresolved on a complete install.
+    var engineTextures = new[] { "chrome:ftx", "siwater:ftx", "UseAdTexture:ftx" };
+    var missingNames = missingTextures
+      .Select(entry => entry.Split(" -> ")[1]).Distinct().ToList();
+    Assert.That(missingNames, Is.SubsetOf(engineTextures),
       $"{missingTextures.Count} sub-mesh textures do not resolve: " +
       string.Join(", ", missingTextures.Take(10)));
   }
