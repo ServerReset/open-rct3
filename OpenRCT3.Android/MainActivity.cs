@@ -478,6 +478,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkShops = new OpenRCT3.Simulation.ParkShops(target.Park, parkClock, parkStaff);
       target.AddSystem(parkShops);
       parkShops.Start();
+      // Handymen head for stalls that are short of stock as well as litter.
+      parkStaff.RestockTiles = () => parkShops.LowStalls;
       parkSecurity = new OpenRCT3.Simulation.ParkSecurity(target.Park, parkClock, parkEconomy);
       target.AddSystem(parkSecurity);
       parkSecurity.Start();

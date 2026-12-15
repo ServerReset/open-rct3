@@ -40,6 +40,20 @@ public class ParkShops(Park park, ParkClock clock, ParkStaff? staff = null) : Op
   /// <summary>Items left in all the park's stalls.</summary>
   public int TotalStock => stock.Sum();
 
+  /// <summary>Where stalls short of stock stand, for the handymen to head to.</summary>
+  public IReadOnlyList<(int X, int Y)> LowStalls {
+    get {
+      Open();
+      var lows = new List<(int X, int Y)>();
+      for (var i = 0; i < stock.Length && i < park.Rides.Count; i++) {
+        var ride = park.Rides[i];
+        if (ride.Kind != "stall" || stock[i] >= InitialStock || ride.Column < 0) continue;
+        lows.Add((ride.Column, ride.Row));
+      }
+      return lows;
+    }
+  }
+
   /// <summary>Whether a ride can serve a guest: stalls need stock, rides always can.</summary>
   public bool CanServe(int rideIndex) {
     if (rideIndex < 0 || rideIndex >= park.Rides.Count) return true;

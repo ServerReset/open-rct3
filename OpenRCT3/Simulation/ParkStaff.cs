@@ -36,9 +36,12 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
   private static readonly (int X, int Y)[] Steps = [(1, 0), (-1, 0), (0, 1), (0, -1)];
   private int lastMonth = -1;
   private TimeSpan lastGameTime;
-  // Distance from every path tile to the nearest litter, rebuilt when the litter changes.
-  private Dictionary<(int X, int Y), int>? litterField;
-  private int litterFieldTotal = -1;
+  // Distance from every path tile to the nearest duty (litter or a stall short
+  // of stock), rebuilt when the duties change.
+  private Dictionary<(int X, int Y), int>? dutyField;
+  private string dutyFieldKey = "";
+  /// <summary>Stalls that need restocking; hosts wire this to the shops.</summary>
+  public Func<IReadOnlyList<(int X, int Y)>>? RestockTiles;
 
   /// <summary>Handymen currently employed.</summary>
   public int Handymen => handymen.Count;
@@ -74,12 +77,14 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
     return true;
   }
 
-  // Multi-source breadth-first from every litter tile, so each handyman can walk downhill.
-  private Dictionary<(int X, int Y), int> LitterField() {
-    if (litterField != null && litterFieldTotal == litter.Total) return litterField;
+  // Multi-source breadth-first from every litter tile and every stall that
+  // needs stock, so each handyman can walk downhill to the nearest duty.
+  private Dictionary<(int X, int Y), int> DutyField(IReadOnlyList<(int X, int Y)> restock) {
+    var key = $"{litter.Total}|{string.Join(";", restock)}";
+    if (dutyField != null && dutyFieldKey == key) return dutyField;
     var field = new Dictionary<(int X, int Y), int>();
     var queue = new Queue<(int X, int Y)>();
-    foreach (var tile in litter.Pieces.Keys) {
+    foreach (var tile in litter.Pieces.Keys.Concat(restock)) {
       if (!park.Paths.ContainsKey(tile)) continue;
       field[tile] = 0;
       queue.Enqueue(tile);
@@ -94,8 +99,8 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
         queue.Enqueue(neighbour);
       }
     }
-    litterField = field;
-    litterFieldTotal = litter.Total;
+    dutyField = field;
+    dutyFieldKey = key;
     return field;
   }
 
@@ -118,7 +123,7 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
     }
 
     if (handymen.Count == 0 || park.Paths.Count == 0) return;
-    var field = LitterField();
+    var field = DutyField(RestockTiles?.Invoke() ?? []);
     foreach (var man in handymen) {
       if (!park.Paths.ContainsKey((man.X, man.Y))) {
         var tile = park.Paths.Keys.First();
@@ -141,7 +146,7 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
           if (!park.Paths.ContainsKey(neighbour)) continue;
           var distance = field.TryGetValue(neighbour, out var d) ? d : int.MaxValue / 2;
           if (distance >= bestDistance) continue;
-          // Wandering: when there is no litter, prefer a random direction.
+          // Wandering: when there is no duty, prefer a random direction.
           if (field.Count == 0 && NextRandom(man) % 2 == 0) continue;
           bestDistance = distance;
           best = neighbour;
