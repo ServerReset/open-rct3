@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using OpenCobra.GDK.GUI;
 using Silk.NET.Core;
 using Silk.NET.Input;
 
@@ -13,7 +14,8 @@ namespace OpenRCT3.Android;
 
 /// <summary>Touch-backed implementation of <see cref="IMouse"/>.</summary>
 public sealed class AndroidMouse : IMouse {
-  private readonly HashSet<MouseButton> pressed = [];
+  // A quick tap must survive the frame boundary; see TouchLatch.
+  private readonly TouchLatch latch = new();
   private MouseButton? lastButton;
 
   public string Name => "Touch";
@@ -37,49 +39,34 @@ public sealed class AndroidMouse : IMouse {
   public event Action<IMouse, MouseButton, Vector2>? DoubleClick;
 #pragma warning restore CS0067
 
-  public bool IsButtonPressed(MouseButton button) => pressed.Contains(button);
-
-  private bool releasePending;
-  private bool pressSeen;
+  public bool IsButtonPressed(MouseButton button) =>
+    button == MouseButton.Left && latch.IsPressed;
 
   /// <summary>Feeds one touch event into the mouse.</summary>
   public void Touch(bool down, float x, float y) {
     Position = new(x, y);
     MouseMove?.Invoke(this, Position);
-    if (down) {
-      releasePending = false;
-      if (pressed.Add(MouseButton.Left)) {
-        lastButton = MouseButton.Left;
-        MouseDown?.Invoke(this, MouseButton.Left);
-      }
-    } else if (pressed.Contains(MouseButton.Left)) {
-      releasePending = true;
+    if (!down) {
+      latch.OnTouch(false);
+      return;
     }
+    if (!latch.OnTouch(true)) return;
+    lastButton = MouseButton.Left;
+    MouseDown?.Invoke(this, MouseButton.Left);
   }
 
   /// <summary>
-  /// Advances a latched touch press by one rendered frame. A quick tap that
-  /// starts and ends between frames would otherwise never be seen as a click,
-  /// because ImGui samples the button once per frame; holding the press for at
-  /// least one frame before releasing it makes every tap a click.
+  /// Advances the latched press by one rendered frame, reporting the release
+  /// (and the click) when it is due.
   /// </summary>
   public void Tick() {
-    if (pressed.Count == 0) return;
-    if (!pressSeen) {
-      pressSeen = true;
-      return;
-    }
-    if (!releasePending) return;
-    releasePending = false;
-    pressSeen = false;
-    pressed.Remove(MouseButton.Left);
+    if (!latch.OnFrame()) return;
     MouseUp?.Invoke(this, MouseButton.Left);
     if (lastButton is { } button) Click?.Invoke(this, button, Position);
   }
 
   public void Dispose() {
     IsConnected = false;
-    pressed.Clear();
   }
 
   /// <summary>Cursor state; Android owns the physical cursor, so this is inert.</summary>
