@@ -29,10 +29,8 @@ public class SurfaceSettings : ISurfaceSettings {
   ISurfaceSettings ISurfaceSettings.Clone() => Clone();
 
   public override string ToString() => string.Format("{0} v{1} {2}", API, Version, Profile switch {
-    ContextProfileMask.CoreProfileBit or ContextProfileMask.ContextCoreProfileBit
-      => "Core profile",
-    ContextProfileMask.CompatibilityProfileBit or ContextProfileMask.ContextCompatibilityProfileBit
-      => "Compatibility profile",
+    ContextProfileMask.CoreProfileBit => "Core profile",
+    ContextProfileMask.CompatibilityProfileBit => "Compatibility profile",
     _ => throw new InvalidOperationException()
   });
 }

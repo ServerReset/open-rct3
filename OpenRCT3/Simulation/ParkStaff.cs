@@ -17,7 +17,7 @@ namespace OpenRCT3.Simulation;
 /// network), cleans it when he gets there and wanders otherwise. Wages are
 /// charged once per in-game month, like ride upkeep.
 /// </remarks>
-public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitter litter, ParkRides? rides = null) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
+public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitter litter) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
   /// <summary>One-time cost of hiring a handyman, in game units (one month's wage).</summary>
   public const int HireCost = WagePerMonth;
   /// <summary>Monthly wage of one handyman, in game units.</summary>

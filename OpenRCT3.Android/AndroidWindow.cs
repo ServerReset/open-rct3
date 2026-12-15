@@ -76,7 +76,7 @@ public sealed class AndroidWindow : IWindow, IDisposable {
   public Vector2D<int> PointToScreen(Vector2D<int> point) => point;
   public Vector2D<int> PointToFramebuffer(Vector2D<int> point) => point;
 
-  public object? Invoke(Delegate d, params object[] args) => d.DynamicInvoke(args);
+  public object Invoke(Delegate d, params object[] args) => d.DynamicInvoke(args)!;
 
   public void Run(Action onFrame) {
     while (!IsClosing) {
@@ -122,10 +122,14 @@ public sealed class AndroidWindow : IWindow, IDisposable {
   // --- IWindow ---------------------------------------------------------------
 
   public Rectangle<int> BorderSize => default;
+#pragma warning disable CS0067 // Part of IWindow; nothing on Android drops files or moves the window.
   public event Action<string[]>? FileDrop;
   public event Action<Vector2D<int>>? Move;
+#pragma warning restore CS0067
   public IMonitor Monitor { get; set; } = null!;
+#pragma warning disable CS0067 // Part of IWindow; the window state never changes on Android.
   public event Action<WindowState>? StateChanged;
+#pragma warning restore CS0067
   public IWindowHost Parent => null!;
   public void SetWindowIcon(ReadOnlySpan<RawImage> icons) { }
 

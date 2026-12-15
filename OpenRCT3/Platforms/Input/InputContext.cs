@@ -17,7 +17,9 @@ public abstract class InputContext(nint handle) : IInputContext {
   protected List<IMouse> mice = [];
   protected List<IInputDevice> otherDevices = [];
 
+#pragma warning disable CS0067 // Part of IInputContext; device hotplug is not reported on this platform.
   public event Action<IInputDevice, bool>? ConnectionChanged;
+#pragma warning restore CS0067
 
   public nint Handle { get; } = handle;
 

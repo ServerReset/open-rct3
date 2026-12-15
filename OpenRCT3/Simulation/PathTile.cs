@@ -19,8 +19,8 @@ namespace OpenRCT3.Simulation;
 /// <para>
 /// A raised path is fully decoupled from terrain for slope/connectivity purposes and stores its own
 /// <see cref="RaisedHeight"/> plus a discrete <see cref="PathRaisedSlope"/>, with
-/// <see cref="RaisedSlopeDirection"/> naming the tile's high edge for <see cref="Sloped"/>/
-/// <see cref="SteepStair"/> shapes. The only remaining terrain interaction is support-post placement
+/// <see cref="RaisedSlopeDirection"/> naming the tile's high edge for <see cref="PathRaisedSlope.Sloped"/>/
+/// <see cref="PathRaisedSlope.SteepStair"/> shapes. The only remaining terrain interaction is support-post placement
 /// (post height = raised height minus terrain height at that point), which is a rendering concern.
 /// </para>
 /// </remarks>

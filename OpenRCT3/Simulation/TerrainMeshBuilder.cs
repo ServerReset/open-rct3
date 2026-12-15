@@ -20,7 +20,7 @@ namespace OpenRCT3.Simulation;
 /// detached edge. Checking only South/West per tile (rather than all four) emits each interior edge's
 /// cliff face exactly once, since a tile's South edge is the same world edge as its southern
 /// neighbor's North edge. Surface painting (<see cref="TerrainCorner.SurfaceIndex"/>) isn't wired up
-/// yet — every vertex gets the same flat <paramref name="color"/>.
+/// yet: every vertex gets the same flat <c>color</c>.
 /// </remarks>
 public static class TerrainMeshBuilder {
   public static Mesh Build(Terrain terrain, Vector4 color, string? name = "Terrain") {

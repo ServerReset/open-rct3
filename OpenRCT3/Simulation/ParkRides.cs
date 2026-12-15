@@ -13,9 +13,8 @@ namespace OpenRCT3.Simulation;
 /// Operates the park's rides: guests take rides over time, paying each ride's ticket price.
 /// </summary>
 /// <remarks>
-/// A simplified aggregate model: on average a guest takes one ride every
-/// <see cref="MinutesPerGuestRide"/> in-game minutes, spread round-robin across the park's
-/// rides so each ride's own ticket price applies.
+/// A simplified aggregate model: guests board rides over time, spread round-robin across the
+/// park's rides so each ride's own ticket price applies.
 /// </remarks>
 public class ParkRides : OpenCobra.GDK.Game.System {
   private readonly Park park;

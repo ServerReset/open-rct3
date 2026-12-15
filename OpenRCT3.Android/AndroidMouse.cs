@@ -29,9 +29,13 @@ public sealed class AndroidMouse : IMouse {
   public event Action<IMouse, Vector2>? MouseMove;
   public event Action<IMouse, MouseButton>? MouseDown;
   public event Action<IMouse, MouseButton>? MouseUp;
+#pragma warning disable CS0067 // Part of IMouse; a touch screen has no scroll wheel or double click.
   public event Action<IMouse, ScrollWheel>? Scroll;
+#pragma warning restore CS0067
   public event Action<IMouse, MouseButton, Vector2>? Click;
+#pragma warning disable CS0067 // Part of IMouse; taps are delivered as single clicks.
   public event Action<IMouse, MouseButton, Vector2>? DoubleClick;
+#pragma warning restore CS0067
 
   public bool IsButtonPressed(MouseButton button) => pressed.Contains(button);
 

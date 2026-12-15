@@ -59,7 +59,7 @@ public class World : GDK.Game.World {
     Park.LoadFrom(dat, Terrain);
   }
 
-  protected virtual void Dispose(bool disposing) {
+  protected override void Dispose(bool disposing) {
     if (disposing) {
       Terrain?.GrassTexture?.Dispose();
     }

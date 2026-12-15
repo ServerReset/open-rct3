@@ -551,9 +551,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     var start = new DateTime(2004, 3, 1).AddMinutes(target.Park?.StartTimeMinutes ?? 0);
     parkClock = new OpenRCT3.Simulation.ParkClock(start);
     // A staged clock_speed.txt fast-forwards the test head; normal speed is 1.
-    var speedFile = System.IO.Path.Combine(rct3Install, "clock_speed.txt");
-    if (File.Exists(speedFile) && double.TryParse(File.ReadAllText(speedFile).Trim(), out var clockSpeed))
-      parkClock.Speed = clockSpeed;
+    if (rct3Install is { } install) {
+      var speedFile = System.IO.Path.Combine(install, "clock_speed.txt");
+      if (File.Exists(speedFile) && double.TryParse(File.ReadAllText(speedFile).Trim(), out var clockSpeed))
+        parkClock.Speed = clockSpeed;
+    }
     target.AddSystem(parkClock);
     parkClock.Start();
     if (target.Park != null) {
@@ -807,9 +809,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   // Replaces the test quad with the loaded terrain and frames the camera on it.
   private void AttachWorld(OpenRCT3.Simulation.World loaded) {
     if (gl == null || scene == null || loaded.Terrain == null) return;
+    // A local keeps the compiler's null analysis across the calls below.
+    var sc = scene;
     world = loaded;
     StartSimulation(loaded);
-    if (scene != null) AttachRideCarMarkers(scene);
+    AttachRideCarMarkers(sc);
     var terrain = loaded.Terrain;
     global::Android.Util.Log.Info("OpenRCT3",
       $"world loaded: terrain {terrain.Width}x{terrain.Height} park={loaded.Park != null} " +
@@ -821,17 +825,17 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     var mesh = OpenRCT3.Simulation.TerrainMeshBuilder.Build(
       terrain, new Vector4(79 / 255f, 129 / 255f, 14 / 255f, 1f), "Terrain");
     var model = new Model(mesh) { Material = new AndroidFlat() };
-    foreach (var old in scene.Models) old.Dispose();
-    scene.Models.Clear();
-    scene.Models.Add(model);
+    foreach (var old in sc.Models) old.Dispose();
+    sc.Models.Clear();
+    sc.Models.Add(model);
 
-    scene.Camera.Frame(new Vector3(terrain.Width * 2f, terrain.Height * 2f, 0), 900f);
+    sc.Camera.Frame(new Vector3(terrain.Width * 2f, terrain.Height * 2f, 0), 900f);
 
     // One loop drives every simulation system.
     gameLoop = new OpenCobra.GDK.Game.GameLoop(loaded);
     gameLoop.Start();
 
-    LoadSceneryModel(scene, loaded);
+    LoadSceneryModel(sc, loaded);
 
     // Markers for the mapped park objects: a vertical quad at each scenery position.
     var markerMesh = BuildMarkerMesh(Vector4.One);
