@@ -295,7 +295,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       () => { parkStaff?.Fire(); },
       () => { parkMechanics?.Hire(); },
       () => { parkMechanics?.Fire(); },
-      () => $"Handymen {parkStaff?.Handymen ?? 0}   Litter {parkLitter?.Total ?? 0}   " +
+      () => $"Handymen {parkStaff?.Handymen ?? 0}   Vendors {parkStaff?.Vendors ?? 0}   Litter {parkLitter?.Total ?? 0}   " +
         $"Mechanics {parkMechanics?.Mechanics ?? 0}   Repairs {parkMechanics?.Repaired ?? 0}   " +
         $"Inspections {parkMechanics?.Inspections ?? 0}   " +
         $"Ads {parkMarketing?.Active ?? 0} x{(parkMarketing?.ArrivalFactor ?? 1):F2}   " +
@@ -307,6 +307,25 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       () => { parkSecurity?.Fire(); },
       () => { parkEntertainers?.Hire(); },
       () => { parkEntertainers?.Fire(); },
+      () => {
+        // Staff the first stall without a vendor.
+        var target = gameHost?.Game.World.Park;
+        if (target == null || parkStaff == null) return;
+        var stall = -1;
+        for (var i = 0; i < target.Rides.Count; i++)
+          if (target.Rides[i].Kind == "stall" && !parkStaff.HasVendor(i)) { stall = i; break; }
+        var hired = stall >= 0 && parkStaff.HireVendor(stall);
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"hire vendor: {(hired ? $"ok stall {stall}" : "refused")} vendors {parkStaff.Vendors}");
+      },
+      () => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null || parkStaff == null) return;
+        var stall = target.VendorStalls.LastOrDefault(-1);
+        var fired = stall >= 0 && parkStaff.FireVendor(stall);
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"fire vendor: {(fired ? $"ok stall {stall}" : "refused")} vendors {parkStaff.Vendors}");
+      },
       [
         new ParkHud.AdButton("Ad radio",
           () => { parkMarketing?.Launch(OpenRCT3.Simulation.ParkMarketing.Channel.ParkRadio); }),
@@ -381,7 +400,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Leaving: {parkGuests?.Leaving ?? 0}   Entrances: {gameHost?.Game.World.Park?.Entrances.Count ?? 0}"
       ],
       () => [
-        $"Handymen: {parkStaff?.Handymen ?? 0}   Mechanics: {parkMechanics?.Mechanics ?? 0}",
+        $"Handymen: {parkStaff?.Handymen ?? 0}   Mechanics: {parkMechanics?.Mechanics ?? 0}   " +
+          $"Vendors: {parkStaff?.Vendors ?? 0}",
         $"Guards: {parkSecurity?.Guards ?? 0}   Entertainers: {parkEntertainers?.Entertainers ?? 0}",
         $"Patrol areas: {(parkStaff?.Patrols ?? 0) + (parkSecurity?.Patrols ?? 0) + (parkEntertainers?.Patrols ?? 0)}",
         $"Repairs: {parkMechanics?.Repaired ?? 0}   Inspections: {parkMechanics?.Inspections ?? 0}",
@@ -633,7 +653,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkGuests.RideBoarded += rideIndex => rideQueue.OnBoarded(rideIndex);
       parkGuests.QueueAbandoned += rideIndex => rideQueue.OnAbandoned(rideIndex);
       // Stalls with nothing left in stock serve nobody, and a sale takes an item.
-      rideQueue.StallOpen = rideIndex => parkShops.CanServe(rideIndex);
+      // A stall also needs its vendor to sell anything.
+      rideQueue.StallOpen = rideIndex =>
+        parkShops.CanServe(rideIndex) && (parkStaff?.HasVendor(rideIndex) ?? true);
       parkGuests.RideBoarded += rideIndex => parkShops.OnSold(rideIndex);
       parkRating = new OpenRCT3.Simulation.ParkRating(target.Park, parkGuests, parkClock, parkRides, parkLitter);
       target.AddSystem(parkRating);

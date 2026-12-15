@@ -817,6 +817,37 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Staff_HiresAndFiresVendors() {
+    var park = NewPark(rides: 1);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var staff = new ParkStaff(park, clock, economy, new ParkLitter());
+    Assert.That(staff.Vendors, Is.Zero);
+    Assert.That(staff.HasVendor(0), Is.False);
+
+    economy.Collect(ParkStaff.HireCost * 2);
+    Assert.That(staff.HireVendor(0), Is.True);
+    Assert.That(staff.Vendors, Is.EqualTo(1));
+    Assert.That(staff.HasVendor(0), Is.True);
+    Assert.That(economy.Cash, Is.EqualTo(ParkStaff.HireCost), "hiring charges the hire cost");
+    Assert.That(staff.HireVendor(0), Is.False, "a staffed ride needs no second vendor");
+    Assert.That(staff.HireVendor(9), Is.False, "there is no such ride");
+
+    // Vendors are paid with the other staff each month.
+    var before = economy.Cash;
+    clock.Update(TimeSpan.FromDays(40));
+    staff.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromDays(40));
+    staff.Update(TimeSpan.Zero);
+    Assert.That(before - economy.Cash, Is.EqualTo(ParkStaff.WagePerMonth));
+    Assert.That(staff.Wages, Is.EqualTo(ParkStaff.WagePerMonth));
+
+    Assert.That(staff.FireVendor(0), Is.True);
+    Assert.That(staff.Vendors, Is.Zero);
+    Assert.That(staff.FireVendor(0), Is.False);
+  }
+
+  [Test]
   public void Guests_DropLitterAfterEating() {
     var park = NewPark();
     park.Rides.Add(new ParkRide("stall", "Food", "test:anr", Column: 11, Row: 0, TicketPrice: 50));

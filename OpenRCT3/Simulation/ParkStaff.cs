@@ -49,6 +49,10 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
 
   /// <summary>Handymen currently employed.</summary>
   public int Handymen => handymen.Count;
+  /// <summary>Vendors currently employed, one per staffed attraction.</summary>
+  public int Vendors => park.VendorStalls.Count;
+  /// <summary>Whether an attraction has a vendor to run it.</summary>
+  public bool HasVendor(int rideIndex) => park.VendorStalls.Contains(rideIndex);
   /// <summary>Where the handymen are standing.</summary>
   public IReadOnlyList<(int X, int Y)> Positions => handymen.Select(man => (man.X, man.Y)).ToList();
   /// <summary>Pieces of litter cleaned up since the park loaded.</summary>
@@ -95,6 +99,22 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
     return true;
   }
 
+  /// <summary>
+  /// Hires a vendor for an attraction that has none, charging the hiring cost.
+  /// </summary>
+  /// <returns>False when the ride already has a vendor or the park cannot pay.</returns>
+  public bool HireVendor(int rideIndex) {
+    if (rideIndex < 0 || rideIndex >= park.Rides.Count) return false;
+    if (park.VendorStalls.Contains(rideIndex) || economy.Cash < HireCost) return false;
+    economy.Charge(HireCost);
+    park.VendorStalls.Add(rideIndex);
+    return true;
+  }
+
+  /// <summary>Lets an attraction's vendor go.</summary>
+  /// <returns>False when the attraction has no vendor.</returns>
+  public bool FireVendor(int rideIndex) => park.VendorStalls.Remove(rideIndex);
+
   // Multi-source breadth-first from every litter tile and every stall that
   // needs stock, so each handyman can walk downhill to the nearest duty.
   private Dictionary<(int X, int Y), int> DutyField(IReadOnlyList<(int X, int Y)> restock) {
@@ -133,7 +153,8 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
     if (lastMonth < 0) lastMonth = month;
     else if (month != lastMonth) {
       lastMonth = month;
-      var wages = (long)handymen.Count * WagePerMonth;
+      // Vendors are paid the same monthly wage as handymen.
+      var wages = (long)(handymen.Count + park.VendorStalls.Count) * WagePerMonth;
       if (wages > 0) {
         economy.Charge(wages);
         Wages += wages;

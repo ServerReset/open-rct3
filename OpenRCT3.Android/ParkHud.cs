@@ -16,6 +16,7 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
   Action? fire = null, Action? hireMechanic = null, Action? fireMechanic = null,
   Func<string>? staff = null, Action? hireGuard = null, Action? fireGuard = null,
   Action? hireEntertainer = null, Action? fireEntertainer = null,
+  Action? hireVendor = null, Action? fireVendor = null,
   IReadOnlyList<ParkHud.AdButton>? ads = null, Action? stopAds = null,
   Action? savePark = null, Action? loadSave = null) : IWindow {
   /// <summary>One advertising button: its label and what a tap does.</summary>
@@ -64,6 +65,11 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
     if (hireEntertainer != null && fireEntertainer != null) ImGui.SameLine();
     if (fireEntertainer != null && ImGui.Button("Fire entertainer")) fireEntertainer();
     if (fireEntertainer != null) ButtonRect?.Invoke("FireEntertainer", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    if (hireVendor != null && ImGui.Button("Hire vendor")) hireVendor();
+    if (hireVendor != null) ButtonRect?.Invoke("HireVendor", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    if (hireVendor != null && fireVendor != null) ImGui.SameLine();
+    if (fireVendor != null && ImGui.Button("Fire vendor")) fireVendor();
+    if (fireVendor != null) ButtonRect?.Invoke("FireVendor", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     // Advertising: three channels per row, then the rest beside Stop ads.
     if (ads != null) {
       for (var i = 0; i < ads.Count; i++) {

@@ -96,6 +96,9 @@ public class Park {
   /// <summary>Every ride, stall and attraction, in file order.</summary>
   public List<ParkRide> Rides { get; } = [];
 
+  /// <summary>Ride indexes of the stalls each staffed by a vendor, from the park file.</summary>
+  public List<int> VendorStalls { get; } = [];
+
   /// <summary>Value of one placed scenery item, in game units.</summary>
   public const long SceneryValue = 50;
   /// <summary>Cost of one path tile, in game units.</summary>
@@ -247,6 +250,7 @@ public class Park {
     LoadWater(dat, terrain);
     LoadRides(dat);
     LoadResearch(dat);
+    LoadVendors(dat);
     LoadTrackPieces(dat);
     LoadQueueLines(dat);
     LoadScenery(dat);
@@ -744,6 +748,15 @@ public class Park {
     if (research.Values.GetValueOrDefault("PreviousResearchItem") is ulong previous) PreviousResearchItem = previous;
     if (research.Values.GetValueOrDefault("ResearchPriorities") is List<object> priorities)
       foreach (var priority in priorities) ResearchPriorities.Add(Convert.ToInt32(priority));
+  }
+
+  // Vendors run the park's stalls; each is assigned to a stall instance.
+  private void LoadVendors(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var vendor in dat.OfType("Vendor")) {
+      if (vendor.Values.GetValueOrDefault("AttractionInstance") is not ulong attraction) continue;
+      var index = rideObjects.FindIndex(ride => ride.Id == attraction);
+      if (index >= 0) VendorStalls.Add(index);
+    }
   }
 
   // Placed scenery items and the guest population.

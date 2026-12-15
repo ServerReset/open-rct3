@@ -310,6 +310,19 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsVendorAssignments() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    Assert.That(park.VendorStalls, Has.Count.EqualTo(45));
+    var stalls = park.Rides.Select((ride, index) => (ride, index))
+      .Where(pair => pair.ride.Kind == "stall").Select(pair => pair.index).ToList();
+    Assert.That(stalls, Is.Not.Empty);
+    Assert.That(stalls.All(park.VendorStalls.Contains), Is.True, "every stall has a vendor");
+  }
+
+  [Test]
   public void Load_ReadsResearchState() {
     using var file = LoadFunValley();
     var park = new Park();
