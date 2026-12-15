@@ -265,6 +265,42 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_AvoidRidesWithLongQueues() {
+    var park = NewPark(rides: 2);
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    // A big queue line, so ride 0 can build up a long wait.
+    park.QueueLines.Add(new ParkQueueLine(0, (0, 0), 100, [(0, 0)]));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var queue = new RideQueue(park, clock);
+    guests.QueueMinutes = rideIndex => queue.WaitMinutes(rideIndex);
+
+    // Fill ride 0's dispatch, then pile guests into its queue past the wait limit.
+    for (var i = 0; i < queue.SeatsFor(0); i++) {
+      queue.Access(0, waiting: false);
+      queue.OnBoarded(0);
+    }
+    while (queue.WaitMinutes(0) <= ParkGuests.MaxWaitMinutes)
+      queue.Access(0, waiting: false);
+
+    clock.Update(TimeSpan.FromSeconds(600));
+    guests.Update(TimeSpan.Zero);
+
+    var picked = guests.Guests.Where(g => g.TargetRide >= 0).ToList();
+    Assert.That(picked, Is.Not.Empty, "guests arrived and picked a ride");
+    Assert.That(picked.Any(g => g.TargetRide == 0), Is.False,
+      "nobody heads for the long line while ride 1 is free");
+    Assert.That(picked.Any(g => g.TargetRide == 1), Is.True);
+
+    // When every line is long, guests still pick one instead of giving up.
+    guests.QueueMinutes = _ => 999;
+    clock.Update(TimeSpan.FromSeconds(600));
+    guests.Update(TimeSpan.Zero);
+    Assert.That(guests.Guests.Any(g => g.TargetRide >= 0), Is.True);
+  }
+
+  [Test]
   public void Guests_DoNotBoardBrokenRides() {
     var park = new Park();
     park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", TicketPrice: 100, Column: 6, Row: 0));

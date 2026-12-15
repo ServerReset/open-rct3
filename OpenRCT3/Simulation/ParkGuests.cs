@@ -142,6 +142,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public Func<int, bool>? IsRideBroken;
   /// <summary>Decides what a guest at a ride does; the flag says it is already queued. Hosts wire this to the ride queue.</summary>
   public Func<int, bool, RideAccess>? Access;
+  /// <summary>Estimated queue wait for a ride, in in-game minutes; hosts wire this to the ride queue.</summary>
+  public Func<int, double>? QueueMinutes;
+  /// <summary>In-game minutes of queueing a guest accepts before trying another ride.</summary>
+  public const double MaxWaitMinutes = 20;
   /// <summary>Scales guest arrivals, e.g. by the weather; hosts wire this to the weather system.</summary>
   public Func<double>? ArrivalFactor;
   /// <summary>Raised after each update with a snapshot of the guests; hosts use it for rendering.</summary>
@@ -369,6 +373,12 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       // Otherwise only real rides are worth walking to.
       var rides = placed.Where(pair => pair.ride.Kind != "stall").ToList();
       if (rides.Count == 0) return -1;
+      // Guests skip rides whose queue would make them wait too long, as long
+      // as a shorter line exists.
+      if (QueueMinutes != null) {
+        var shortLines = rides.Where(pair => QueueMinutes(pair.index) <= MaxWaitMinutes).ToList();
+        if (shortLines.Count > 0) rides = shortLines;
+      }
       placed = rides;
     }
     // The favourite ride wins when it is placed.

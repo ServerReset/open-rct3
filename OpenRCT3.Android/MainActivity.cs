@@ -615,6 +615,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         parkWeather?.Weather is OpenRCT3.Simulation.ParkWeather.Kind.Rain
           or OpenRCT3.Simulation.ParkWeather.Kind.Storm;
       parkGuests.Access = (rideIndex, waiting) => rideQueue.Access(rideIndex, waiting);
+      // Guests pick shorter lines when one is long.
+      parkGuests.QueueMinutes = rideIndex => rideQueue.WaitMinutes(rideIndex);
       parkGuests.RideBoarded += rideIndex => rideQueue.OnBoarded(rideIndex);
       parkGuests.QueueAbandoned += rideIndex => rideQueue.OnAbandoned(rideIndex);
       // Stalls with nothing left in stock serve nobody, and a sale takes an item.
