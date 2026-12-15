@@ -44,6 +44,8 @@ public class Park {
   private float[]? rideDownTime;
   /// <summary>Live ride distances to write back on save, or null to keep the archive's.</summary>
   private float[]? rideDistances;
+  /// <summary>Live ride ticket prices to write back on save, or null to keep the archive's.</summary>
+  private int[]? ridePrices;
   /// <summary>
   /// The size of a single grid square in meters.
   /// </summary>
@@ -304,6 +306,12 @@ public class Park {
   public void UpdateRideDistances(float[] distances) => rideDistances = distances;
 
   /// <summary>
+  /// Records the live ticket prices (indexed like <see cref="Rides"/>) so the
+  /// next <see cref="Save"/> persists them.
+  /// </summary>
+  public void UpdateRidePrices(int[] prices) => ridePrices = prices;
+
+  /// <summary>
   /// Updates the calendar position from the running clock so the next
   /// <see cref="Save"/> persists it.
   /// </summary>
@@ -347,6 +355,9 @@ public class Park {
       for (var i = 0; i < Math.Min(rideDistances.Length, rideObjects.Count); i++)
         if (rideObjects[i].Values.GetValueOrDefault("TrackedRideStats") is Dictionary<string, object?> stats)
           stats["DistanceTravelled"] = rideDistances[i];
+    if (ridePrices != null)
+      for (var i = 0; i < Math.Min(ridePrices.Length, rideObjects.Count); i++)
+        rideObjects[i].Values["TicketPrice"] = ridePrices[i];
     if (guestStates != null)
       foreach (var state in guestStates) {
         if (state.FileIndex < 0 || state.FileIndex >= guestObjects.Count) continue;

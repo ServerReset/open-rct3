@@ -310,6 +310,28 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackRidePrices() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    Assert.That(park.Rides, Is.Not.Empty);
+    Assert.That(park.SetTicketPrice(0, 777), Is.True);
+    var prices = new int[park.Rides.Count];
+    for (var i = 0; i < prices.Length; i++) prices[i] = park.Rides[i].TicketPrice;
+    park.UpdateRidePrices(prices);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path)) reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      Assert.That(reloaded.Rides[0].TicketPrice, Is.EqualTo(777));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);

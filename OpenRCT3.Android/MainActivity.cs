@@ -277,6 +277,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3",
         $"HUD button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
     };
+    var parkWindowRects = new Dictionary<string, string>();
+    ParkWindows.ButtonRect = (label, min, max) => {
+      var rect = $"{min.X},{min.Y},{max.X},{max.Y}";
+      if (parkWindowRects.TryGetValue(label, out var old) && old == rect) return;
+      parkWindowRects[label] = rect;
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"Park Info button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
+    };
     gameHost.Game.Scene.Windows.Add(new ParkHud(
       () => $"{gameHost?.Game.World.Park?.ScenarioName ?? "Park"}   {parkClock?.Now:MMM d HH:mm}   " +
         $"${(parkEconomy?.CashDollars ?? 0):N0}   Rating {(parkRating?.Rating ?? 0):F0}",
@@ -1414,6 +1422,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     }
     park.UpdateRideStates(states);
     park.UpdateRideDownTime(downTime);
+    var prices = new int[park.Rides.Count];
+    for (var i = 0; i < prices.Length; i++) prices[i] = park.Rides[i].TicketPrice;
+    park.UpdateRidePrices(prices);
     if (rideCars == null) return;
     var distances = new float[park.Rides.Count];
     for (var i = 0; i < distances.Length; i++) distances[i] = rideCars.DistanceAt(i);
