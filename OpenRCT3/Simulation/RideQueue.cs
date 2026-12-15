@@ -79,6 +79,15 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   }
 
   /// <summary>
+  /// Riders a ride can serve per in-game hour while it runs: its seats per
+  /// dispatch times the dispatches in an hour.
+  /// </summary>
+  public double RidersPerHour(int rideIndex) =>
+    rideIndex >= 0 && rideIndex < park.Rides.Count
+      ? SeatsFor(rideIndex) * 60.0 / DispatchMinutes
+      : 0;
+
+  /// <summary>
   /// Decides what a guest at a ride does: board now, wait in the queue, or give
   /// up when the queue is full.
   /// </summary>

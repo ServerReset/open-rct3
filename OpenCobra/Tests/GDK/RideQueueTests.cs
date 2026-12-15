@@ -66,6 +66,19 @@ public class RideQueueTests {
   }
 
   [Test]
+  public void Queue_EstimatesTheHourlyCapacity() {
+    var park = NewPark();
+    var queue = new RideQueue(park, new ParkClock());
+    // One car of four seats, dispatched every five minutes.
+    Assert.That(queue.RidersPerHour(0), Is.EqualTo(RideQueue.RidersPerCar * 12.0));
+
+    park.Rides[0] = park.Rides[0] with { CarsPerTrain = 2, Trains = 2 };
+    Assert.That(queue.RidersPerHour(0), Is.EqualTo(RideQueue.RidersPerCar * 4 * 12.0),
+      "more cars and trains serve more riders");
+    Assert.That(queue.RidersPerHour(9), Is.Zero, "there is no such ride");
+  }
+
+  [Test]
   public void Queue_UsesTheParksQueueLineCapacity() {
     var park = NewPark();
     park.QueueLines.Add(new ParkQueueLine(0, (0, 0), 2, [(0, 0)]));
