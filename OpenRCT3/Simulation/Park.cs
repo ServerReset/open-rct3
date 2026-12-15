@@ -50,6 +50,8 @@ public class Park {
   private float[]? rideDistances;
   /// <summary>Live ride ticket prices to write back on save, or null to keep the archive's.</summary>
   private int[]? ridePrices;
+  /// <summary>Shop item objects in Park.ShopItems order, for write-back.</summary>
+  private readonly List<OpenCobra.OVL.Files.DatObject> shopItemObjects = [];
   /// <summary>
   /// The size of a single grid square in meters.
   /// </summary>
@@ -98,6 +100,9 @@ public class Park {
 
   /// <summary>Ride indexes of the stalls each staffed by a vendor, from the park file.</summary>
   public List<int> VendorStalls { get; } = [];
+
+  /// <summary>What each stall sells, from the park file's ShopItemInstance objects.</summary>
+  public List<ParkShopItem> ShopItems { get; } = [];
 
   /// <summary>Message console entries, oldest first, from the park file.</summary>
   public List<ParkMessage> Messages { get; } = [];
@@ -257,6 +262,7 @@ public class Park {
     LoadRides(dat);
     LoadResearch(dat);
     LoadVendors(dat);
+    LoadShopItems(dat);
     LoadMessages(dat);
     LoadAnimals(dat);
     LoadTrackPieces(dat);
@@ -390,6 +396,8 @@ public class Park {
     if (ridePrices != null)
       for (var i = 0; i < Math.Min(ridePrices.Length, rideObjects.Count); i++)
         rideObjects[i].Values["TicketPrice"] = ridePrices[i];
+    for (var i = 0; i < Math.Min(ShopItems.Count, shopItemObjects.Count); i++)
+      SetTyped(shopItemObjects[i].Values, "Price", ShopItems[i].Price);
     for (var i = 0; i < Math.Min(ResearchCategories.Count, researchObjects.Count); i++) {
       var category = ResearchCategories[i];
       var values = researchObjects[i].Values;
@@ -611,6 +619,37 @@ public class Park {
   }
 
   /// <summary>
+  /// What a guest pays at a ride: the average of a stall's item prices, else its ticket
+  /// price. Stalls store 0 as their ticket price; their ShopItemInstance objects hold it.
+  /// </summary>
+  public int PriceFor(int rideIndex) {
+    if (rideIndex < 0 || rideIndex >= Rides.Count) return 0;
+    var items = Rides[rideIndex].Kind == "stall"
+      ? ShopItems.Where(item => item.RideIndex == rideIndex).ToList() : [];
+    return items.Count > 0
+      ? (int)Math.Round(items.Average(item => item.Price))
+      : Rides[rideIndex].TicketPrice;
+  }
+
+  /// <summary>
+  /// Changes what a ride charges: every item price of a stall, or the ticket price of
+  /// anything else. Prices never go below zero.
+  /// </summary>
+  public void AdjustPrice(int rideIndex, int delta) {
+    if (rideIndex < 0 || rideIndex >= Rides.Count) return;
+    var items = Rides[rideIndex].Kind == "stall"
+      ? ShopItems.Select((item, index) => (item, index))
+        .Where(pair => pair.item.RideIndex == rideIndex).ToList()
+      : [];
+    if (items.Count == 0) {
+      SetTicketPrice(rideIndex, Rides[rideIndex].TicketPrice + delta);
+      return;
+    }
+    foreach (var (item, index) in items)
+      ShopItems[index] = item with { Price = Math.Max(0, item.Price + delta) };
+  }
+
+  /// <summary>
   /// Places a ride if the park can pay for it, charging <see cref="RideCost"/>.
   /// </summary>
   public bool TryBuildRide(int column, int row, ParkEconomy economy, string name = "New Ride") {
@@ -764,6 +803,19 @@ public class Park {
       if (vendor.Values.GetValueOrDefault("AttractionInstance") is not ulong attraction) continue;
       var index = rideObjects.FindIndex(ride => ride.Id == attraction);
       if (index >= 0) VendorStalls.Add(index);
+    }
+  }
+
+  // What each stall sells: its items' prices and how many have sold.
+  private void LoadShopItems(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var obj in dat.OfType("ShopItemInstance")) {
+      if (obj.Values.GetValueOrDefault("Stall") is not ulong stall) continue;
+      var index = rideObjects.FindIndex(ride => ride.Id == stall);
+      if (index < 0) continue;
+      ShopItems.Add(new ParkShopItem(index,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("Price") ?? 0),
+        Convert.ToInt32(obj.Values.GetValueOrDefault("TotalSold") ?? 0)));
+      shopItemObjects.Add(obj);
     }
   }
 

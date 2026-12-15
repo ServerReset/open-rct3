@@ -191,6 +191,29 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Stalls_ChargeTheirItemPrices() {
+    var park = NewPark();
+    park.Rides.Add(new ParkRide("stall", "Fries", "test:anr", Column: 6, Row: 0));
+    // The stall's real price lives in its shop items, not its ticket price.
+    park.ShopItems.Add(new ParkShopItem(RideIndex: 0, Price: 60));
+    park.ShopItems.Add(new ParkShopItem(RideIndex: 0, Price: 240));
+    Assert.That(park.PriceFor(0), Is.EqualTo(150), "the average item price");
+
+    park.AdjustPrice(0, 30);
+    Assert.That(park.ShopItems.Select(item => item.Price), Is.EqualTo(new[] { 90, 270 }));
+    Assert.That(park.Rides[0].TicketPrice, Is.Zero, "the ticket price is untouched");
+
+    park.AdjustPrice(0, -1000);
+    Assert.That(park.ShopItems.All(item => item.Price == 0), Is.True, "prices clamp at zero");
+
+    // A ride without items keeps using its ticket price.
+    park.Rides[0] = park.Rides[0] with { Kind = "ride", TicketPrice = 100 };
+    Assert.That(park.PriceFor(0), Is.EqualTo(100));
+    park.AdjustPrice(0, 50);
+    Assert.That(park.Rides[0].TicketPrice, Is.EqualTo(150));
+  }
+
+  [Test]
   public void Guests_SpendFromTheirWallet() {
     var park = new Park();
     // Cheap enough that no guest empties their wallet and leaves.

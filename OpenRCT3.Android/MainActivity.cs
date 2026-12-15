@@ -387,7 +387,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           var ride = target.Rides[i];
           var stats = parkRides?.StatsFor(i) ?? (Riders: 0L, Income: 0L);
           rows.Add(new ParkWindows.RideRow(
-            $"{ride.Name} ({ride.Kind}) ${ride.TicketPrice / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar:F2}  " +
+            $"{ride.Name} ({ride.Kind}) ${target.PriceFor(i) / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar:F2}  " +
             $"riders {stats.Riders}  income {stats.Income}  wait {rideQueue?.WaitMinutes(i) ?? 0:F0}m  " +
             $"excitement {ride.Excitement:F1}  " +
             $"{(parkRides?.IsBroken(i) ?? false ? "BROKEN " : "")}{(ride.UnderCover ? "indoor" : "")}", i));
@@ -431,9 +431,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       (index, delta) => {
         var target = gameHost?.Game.World.Park;
         if (target == null || index < 0 || index >= target.Rides.Count) return;
-        target.SetTicketPrice(index, target.Rides[index].TicketPrice + delta);
+        target.AdjustPrice(index, delta);
         global::Android.Util.Log.Info("OpenRCT3",
-          $"ride {target.Rides[index].Name} price {target.Rides[index].TicketPrice}");
+          $"ride {target.Rides[index].Name} price {target.PriceFor(index)}");
       },
       () => {
         var taken = parkEconomy?.TakeLoan(100000) ?? false;

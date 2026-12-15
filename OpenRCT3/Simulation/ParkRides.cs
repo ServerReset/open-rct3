@@ -161,7 +161,7 @@ public class ParkRides : OpenCobra.GDK.Game.System {
       brokenUntil[rideIndex] = gameMinutes + RepairMinutes;
       rideBreakdowns[rideIndex]++;
     }
-    var income = (long)park.Rides[rideIndex].TicketPrice;
+    var income = (long)park.PriceFor(rideIndex);
     if (income <= 0) return;
     // Only guests in the park can pay; the ride income is their spending.
     if (!guests.TrySpend(income, out _)) return;

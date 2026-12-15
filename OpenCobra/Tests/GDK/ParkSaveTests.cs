@@ -310,6 +310,20 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsShopItems() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    Assert.That(park.ShopItems, Has.Count.EqualTo(75));
+    Assert.That(park.ShopItems.All(item => park.Rides[item.RideIndex].Kind == "stall"), Is.True,
+      "every item belongs to a stall");
+    // A stall's real price comes from its items; the ride's own price field is 0.
+    Assert.That(park.ShopItems.Any(item => item.Price > 0), Is.True);
+    Assert.That(park.Rides.All(ride => ride.Kind != "stall" || ride.TicketPrice == 0), Is.True);
+  }
+
+  [Test]
   public void Load_ReadsAnimals() {
     using var file = LoadFunValley();
     var park = new Park();
