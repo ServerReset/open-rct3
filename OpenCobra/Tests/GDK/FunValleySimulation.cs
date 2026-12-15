@@ -127,6 +127,31 @@ public class FunValleySimulation {
   }
 
   [Test]
+  public void FunValley_ItsMechanicsRepairDownRides() {
+    using var dat = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(dat, Terrain.FromDat(dat));
+    var (clock, guests, rides, queue) = SystemsFor(park);
+    var mechanics = new ParkMechanics(park, clock, new ParkEconomy(park, clock), rides);
+    foreach (var tile in park.Mechanics) mechanics.Adopt(tile.X, tile.Y);
+
+    var down = Enumerable.Range(0, park.Rides.Count).Count(rides.IsBroken);
+    Assert.That(mechanics.Mechanics, Is.EqualTo(20), "the park file's mechanics are on duty");
+    Assert.That(down, Is.GreaterThan(0), "the park file has down rides");
+
+    for (var step = 0; step < 180; step++) {
+      clock.Update(TimeSpan.FromSeconds(2));
+      guests.Update(TimeSpan.Zero);
+      rides.Update(TimeSpan.Zero);
+      queue.Update(TimeSpan.Zero);
+      mechanics.Update(TimeSpan.Zero);
+    }
+
+    Assert.That(mechanics.Repaired, Is.GreaterThan(0),
+      $"the park's mechanics repaired rides (got {mechanics.Repaired} of {down} down)");
+  }
+
+  [Test]
   public void FunValley_SavingDoesNotChangeTheSimulation() {
     using var dat = LoadFunValley();
     var park = new Park();

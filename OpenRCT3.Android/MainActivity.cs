@@ -627,6 +627,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       // Guests cannot board a ride that is broken down.
       parkGuests.IsRideBroken = rideIndex => parkRides.IsBroken(rideIndex);
       parkStaff = new OpenRCT3.Simulation.ParkStaff(target.Park, parkClock, parkEconomy, parkLitter);
+      // The park file's own staff start on the payroll.
+      foreach (var tile in target.Park.Handymen) parkStaff.Adopt(tile.X, tile.Y);
       target.AddSystem(parkStaff);
       parkStaff.Start();
       parkShops = new OpenRCT3.Simulation.ParkShops(target.Park, parkClock, parkStaff);
@@ -635,6 +637,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       // Handymen head for stalls that are short of stock as well as litter.
       parkStaff.RestockTiles = () => parkShops.LowStalls;
       parkSecurity = new OpenRCT3.Simulation.ParkSecurity(target.Park, parkClock, parkEconomy);
+      foreach (var tile in target.Park.Guards) parkSecurity.Adopt(tile.X, tile.Y);
       target.AddSystem(parkSecurity);
       parkSecurity.Start();
       // Guards nearby stop unhappy guests from vandalizing, and vandalism dirties the paths.
@@ -655,6 +658,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       // Entertainers nearby cheer guests up.
       parkGuests.Entertainment = tile => parkEntertainers.BonusAt(tile.X, tile.Y);
       parkMechanics = new OpenRCT3.Simulation.ParkMechanics(target.Park, parkClock, parkEconomy, parkRides);
+      foreach (var tile in target.Park.Mechanics) parkMechanics.Adopt(tile.X, tile.Y);
       target.AddSystem(parkMechanics);
       parkMechanics.Start();
       rideQueue = new OpenRCT3.Simulation.RideQueue(target.Park, parkClock);

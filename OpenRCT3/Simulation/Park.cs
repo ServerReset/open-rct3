@@ -118,6 +118,15 @@ public class Park {
   /// <summary>Free-roaming animals (ducks, seagulls), from the park file.</summary>
   public List<ParkAnimal> Animals { get; } = [];
 
+  /// <summary>Where the park file's handymen stand.</summary>
+  public List<(int X, int Y)> Handymen { get; } = [];
+  /// <summary>Where the park file's mechanics stand.</summary>
+  public List<(int X, int Y)> Mechanics { get; } = [];
+  /// <summary>Where the park file's security guards stand.</summary>
+  public List<(int X, int Y)> Guards { get; } = [];
+  /// <summary>Where the park file's entertainers stand.</summary>
+  public List<(int X, int Y)> Entertainers { get; } = [];
+
   /// <summary>The park's weather state, from the park file's Weather object.</summary>
   public ParkWeatherState Weather { get; } = new();
 
@@ -282,6 +291,7 @@ public class Park {
     LoadShopItems(dat);
     LoadMessages(dat);
     LoadAnimals(dat);
+    LoadStaff(dat);
     LoadWeather(dat);
     LoadSceneryTypes(dat);
     LoadAttractionTypes(dat);
@@ -957,6 +967,26 @@ public class Park {
   public IEnumerable<string> UnlockedAttractions() =>
     AttractionTypes.Where(type => type.Available && !type.Hidden && type.Invented && type.Symbol.Length > 0)
       .Select(type => type.Symbol).Distinct(StringComparer.OrdinalIgnoreCase);
+
+  // Staff the park file saved: each role stands on its average tile when it has one.
+  private void LoadStaff(OpenCobra.OVL.Files.DatArchive dat) {
+    void Load(string typeName, List<(int X, int Y)> into) {
+      foreach (var obj in dat.OfType(typeName)) {
+        var column = obj.Values.GetValueOrDefault("AvgTileCol");
+        var row = obj.Values.GetValueOrDefault("AvgTileRow");
+        var x = column is float columnF ? (int)columnF : Convert.ToInt32(column ?? -1);
+        var y = row is float rowF ? (int)rowF : Convert.ToInt32(row ?? -1);
+        if (x < 0 || y < 0) {
+          x = Convert.ToInt32(obj.Values.GetValueOrDefault("StartCol") ?? -1);
+          y = Convert.ToInt32(obj.Values.GetValueOrDefault("StartRow") ?? -1);
+        }
+        if (x >= 0 && y >= 0) into.Add((x, y));
+      }
+    }
+    Load("Handyman", Handymen);
+    Load("Mechanic", Mechanics);
+    Load("SecurityGuard", Guards);
+  }
 
   // Placed scenery items and the guest population.
   private void LoadScenery(OpenCobra.OVL.Files.DatArchive dat) {

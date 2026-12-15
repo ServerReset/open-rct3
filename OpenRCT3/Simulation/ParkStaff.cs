@@ -91,6 +91,9 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
     return true;
   }
 
+  /// <summary>Puts a handyman the park file already has on the payroll, at no cost.</summary>
+  public void Adopt(int x, int y) => handymen.Add(new Handyman { X = x, Y = y });
+
   /// <summary>Lets the newest handyman go.</summary>
   /// <returns>False when there is nobody to fire.</returns>
   public bool Fire() {

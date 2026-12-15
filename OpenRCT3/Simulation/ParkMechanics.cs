@@ -72,6 +72,9 @@ public class ParkMechanics(Park park, ParkClock clock, ParkEconomy economy,
     return true;
   }
 
+  /// <summary>Puts a mechanic the park file already has on the payroll, at no cost.</summary>
+  public void Adopt(int x, int y) => mechanics.Add(new Mechanic { X = x, Y = y });
+
   /// <summary>Lets the newest mechanic go.</summary>
   public bool Fire() {
     if (mechanics.Count == 0) return false;

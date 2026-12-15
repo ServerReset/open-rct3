@@ -79,6 +79,9 @@ public class ParkSecurity(Park park, ParkClock clock, ParkEconomy economy) : Ope
     return true;
   }
 
+  /// <summary>Puts a guard the park file already has on the payroll, at no cost.</summary>
+  public void Adopt(int x, int y) => guards.Add(new Guard { X = x, Y = y });
+
   /// <summary>Lets the newest guard go.</summary>
   /// <returns>False when there is nobody to fire.</returns>
   public bool Fire() {

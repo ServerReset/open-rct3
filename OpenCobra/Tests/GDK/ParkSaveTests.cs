@@ -359,6 +359,19 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsStaff() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    Assert.That(park.Handymen, Has.Count.EqualTo(20));
+    Assert.That(park.Mechanics, Has.Count.EqualTo(20));
+    Assert.That(park.Guards, Has.Count.EqualTo(2));
+    Assert.That(park.Handymen.All(tile => tile.X >= 0 && tile.Y >= 0), Is.True,
+      "staff stand on real tiles");
+  }
+
+  [Test]
   public void Load_ReadsTrainDistances() {
     using var file = LoadFunValley();
     var park = new Park();
