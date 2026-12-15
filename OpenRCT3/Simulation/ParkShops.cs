@@ -11,14 +11,14 @@ namespace OpenRCT3.Simulation;
 /// empty stall serves nobody until it is restocked.
 /// </summary>
 /// <remarks>
-/// Handymen do the restocking: a stall within <see cref="RestockRadius"/> tiles
-/// of a handyman gains <see cref="RestockPerMinute"/> items per in-game minute.
-/// Rides are not shops and are always open.
+/// Stalls restock themselves at <see cref="RestockPerMinute"/> items per
+/// in-game minute, doubled while a handyman is within <see cref="RestockRadius"/>
+/// tiles. Rides are not shops and are always open.
 /// </remarks>
 public class ParkShops(Park park, ParkClock clock, ParkStaff? staff = null) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
   /// <summary>Items one stall starts with.</summary>
   public const int InitialStock = 20;
-  /// <summary>Items a handyman restocks per in-game minute within reach of a stall.</summary>
+  /// <summary>Items a stall restocks per in-game minute on its own.</summary>
   public const int RestockPerMinute = 1;
   /// <summary>How close (tiles, Manhattan) a handyman must be to restock a stall.</summary>
   public const int RestockRadius = 3;
@@ -92,17 +92,16 @@ public class ParkShops(Park park, ParkClock clock, ParkStaff? staff = null) : Op
     lastGameTime = clock.GameTime;
     if (minutes <= 0) return;
     Open();
-    if (staff == null) return;
-    var positions = staff.Positions;
-    if (positions.Count == 0) return;
+    var positions = staff?.Positions ?? [];
     var perMinute = Math.Max(1, (int)(RestockPerMinute * minutes));
     for (var i = 0; i < stock.Length && i < park.Rides.Count; i++) {
       var ride = park.Rides[i];
       if (ride.Kind != "stall" || stock[i] >= InitialStock) continue;
       var spot = Reachable((ride.Column, ride.Row));
-      if (!positions.Any(man =>
-          Math.Abs(man.X - spot.X) + Math.Abs(man.Y - spot.Y) <= RestockRadius)) continue;
-      var added = Math.Min(perMinute, InitialStock - stock[i]);
+      // A handyman on the doorstep doubles the deliveries.
+      var rate = positions.Any(man =>
+        Math.Abs(man.X - spot.X) + Math.Abs(man.Y - spot.Y) <= RestockRadius) ? 2 : 1;
+      var added = Math.Min(perMinute * rate, InitialStock - stock[i]);
       stock[i] += added;
       Restocked += added;
     }
