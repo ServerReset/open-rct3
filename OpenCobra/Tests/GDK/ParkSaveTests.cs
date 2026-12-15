@@ -332,6 +332,18 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsStationEntranceAndExit() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    // The Lunar Loop's station gates are scenery placements referenced by its RideStations.
+    var ride = park.Rides.First(r => r.ObjectId == 13503);
+    Assert.That(ride.StationEntrance, Is.EqualTo((73, 38)));
+    Assert.That(ride.StationExit, Is.EqualTo((73, 37)));
+  }
+
+  [Test]
   public void Save_WritesBackTheGuestPopulationAndRating() {
     using var file = LoadFunValley();
     var terrain = Terrain.FromDat(file.Archive);

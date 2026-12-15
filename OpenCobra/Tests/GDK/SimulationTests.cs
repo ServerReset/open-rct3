@@ -127,6 +127,32 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_LeaveRidesAtTheStationExit() {
+    // The exit gate sits off the path row, so only a guest stepping off the ride
+    // ever stands on it.
+    var park = new Park();
+    park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", TicketPrice: 100,
+      Column: 6, Row: 1, StationExit: (7, 3)));
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+
+    var stoodAtExit = false;
+    // Two real seconds are two in-game minutes, one walk step, so no rider
+    // leaves the exit tile between checks.
+    for (var i = 0; i < 2000 && !stoodAtExit; i++) {
+      clock.Update(TimeSpan.FromSeconds(2));
+      guests.Update(TimeSpan.Zero);
+      stoodAtExit = guests.Guests.Any(g => g.LastRide >= 0 && g.TileX == 7 && g.TileY == 3);
+    }
+
+    Assert.That(rides.Riders, Is.GreaterThan(0), "a guest rode the ride");
+    Assert.That(stoodAtExit, Is.True, "a rider stepped out at the station exit");
+  }
+
+  [Test]
   public void Guests_GetHungrierOverTime() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();

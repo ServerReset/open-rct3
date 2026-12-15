@@ -38,12 +38,13 @@ namespace OpenRCT3.Simulation;
 /// <param name="SourceIndex">Position among the park file's Guest objects, or -1 for guests who arrived later.</param>
 /// <param name="Leaving">Whether the guest is walking to the park entrance to leave.</param>
 /// <param name="OnRide">In-game minutes left on the ride the guest is on, or 0.</param>
+/// <param name="LastRide">Index into Park.Rides of the ride the guest was last on, or -1.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
   double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
   ulong GroupId = 0, double Consuming = 0, int QueueRide = -1, bool Umbrella = false,
-  int SourceIndex = -1, bool Leaving = false, double OnRide = 0) {
+  int SourceIndex = -1, bool Leaving = false, double OnRide = 0, int LastRide = -1) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -252,7 +253,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       Nausea = fed ? guest.Nausea : Math.Min(100, guest.Nausea + RideNausea(guest)),
       RidesTaken = guest.RidesTaken + 1,
       // A real ride keeps the guest on it for a while; a stall is a quick stop.
-      OnRide = stall ? 0 : RideMinutes
+      OnRide = stall ? 0 : RideMinutes,
+      LastRide = guest.TargetRide
     };
   }
 
@@ -328,10 +330,12 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         ? park.QueueLines[lineIndex].Tiles[^1] : ((int X, int Y)?)null;
       var start = queueTail is { } tail && park.Paths.ContainsKey(tail)
         ? tail
-        : park.Paths.ContainsKey((ride.Column, ride.Row))
-          ? (X: ride.Column, Y: ride.Row)
-          : park.Paths.Keys.OrderBy(tile =>
-              Math.Abs(tile.X - ride.Column) + Math.Abs(tile.Y - ride.Row)).First();
+        : ride.StationEntrance is { } gate && park.Paths.ContainsKey(gate)
+          ? gate
+          : park.Paths.ContainsKey((ride.Column, ride.Row))
+            ? (X: ride.Column, Y: ride.Row)
+            : park.Paths.Keys.OrderBy(tile =>
+                Math.Abs(tile.X - ride.Column) + Math.Abs(tile.Y - ride.Row)).First();
       var queue = new Queue<(int X, int Y)>();
       field[start] = 0;
       queue.Enqueue(start);
@@ -570,9 +574,19 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         // A guest on a ride stays there until it ends, then looks for the next one.
         if (guest.OnRide > 0) {
           var left = guest.OnRide - MinutesPerTile;
-          inPark[i] = left > 0
-            ? guest with { OnRide = left }
-            : guest with { OnRide = 0, TargetRide = PickRide(guest) };
+          if (left > 0) {
+            inPark[i] = guest with { OnRide = left };
+          } else {
+            // Riders step out at the station exit gate before picking their next ride.
+            var exit = guest.LastRide >= 0 && guest.LastRide < park.Rides.Count
+              ? park.Rides[guest.LastRide].StationExit : null;
+            inPark[i] = guest with {
+              OnRide = 0,
+              TileX = exit?.Column ?? guest.TileX,
+              TileY = exit?.Row ?? guest.TileY,
+              TargetRide = PickRide(guest)
+            };
+          }
           continue;
         }
 

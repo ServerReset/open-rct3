@@ -594,16 +594,30 @@ public class Park {
   private void LoadRides(OpenCobra.OVL.Files.DatArchive dat) {
     // Ride pieces are placed through SceneryItemPlacementSingle objects owned by the ride.
     var placements = new Dictionary<ulong, (int Column, int Row, float Height)>();
+    // The same objects also carry the station gates, looked up by their own id.
+    var placementTiles = new Dictionary<ulong, (int Column, int Row)>();
     var entranceSymbols = new Dictionary<ulong, string>();
     foreach (var obj in dat.OfType("SceneryItemPlacementSingle")) {
       if (obj.Values.GetValueOrDefault("Owner") is not ulong owner) continue;
       if (obj.Values.GetValueOrDefault("SceneryItemDataField") is not Dictionary<string, object?> field) continue;
-      placements.TryAdd(owner, (
+      var tile = (
         Convert.ToInt32(field.GetValueOrDefault("POSX") ?? 0),
-        Convert.ToInt32(field.GetValueOrDefault("POSZ") ?? 0),
+        Convert.ToInt32(field.GetValueOrDefault("POSZ") ?? 0));
+      placementTiles.TryAdd(obj.Id, tile);
+      placements.TryAdd(owner, (tile.Item1, tile.Item2,
         Convert.ToSingle(field.GetValueOrDefault("HEIGHT") ?? 0f)));
       var entrance = SymbolOf(dat, obj.Values.GetValueOrDefault("SIDDatabaseEntry"));
       if (entrance.Length > 0) entranceSymbols.TryAdd(owner, entrance);
+    }
+    // Each ride's stations name the gate scenery for the station entrance and exit.
+    var stationGates = new Dictionary<ulong, ((int, int)? Entrance, (int, int)? Exit)>();
+    foreach (var obj in dat.OfType("RideStations")) {
+      if (obj.Values.GetValueOrDefault("RideStations") is not List<object> stations) continue;
+      if (stations.FirstOrDefault() is not Dictionary<string, object?> station) continue;
+      (int, int)? TileOf(string key) =>
+        station.GetValueOrDefault(key) is ulong id && placementTiles.TryGetValue(id, out var tile)
+          ? tile : null;
+      stationGates[obj.Id] = (TileOf("Entrance"), TileOf("Exit"));
     }
     // Station platforms give tracked rides a model of their own.
     var platformSymbols = new Dictionary<ulong, string>();
@@ -641,6 +655,8 @@ public class Park {
         ? vector : Vector3.Zero;
       var underCover = Convert.ToSingle(
         assessments?.GetValueOrDefault("AssessmentUnderCover") ?? 0f) > 0.5f;
+      var gates = obj.Values.GetValueOrDefault("RideStationsObj") is ulong stationsId &&
+        stationGates.TryGetValue(stationsId, out var found) ? found : default;
       Rides.Add(new ParkRide(kind, name, type, runningCost,
         placement.Item1, placement.Item2, placement.Item3, ticketPrice, modelSymbol,
         obj.Id,
@@ -651,7 +667,8 @@ public class Park {
         ratings.X, ratings.Y, ratings.Z,
         Convert.ToInt32(obj.Values.GetValueOrDefault("Popularity") ?? 0),
         underCover,
-        Convert.ToSingle(assessments?.GetValueOrDefault("AssessmentValue") ?? 0f)));
+        Convert.ToSingle(assessments?.GetValueOrDefault("AssessmentValue") ?? 0f),
+        gates.Entrance, gates.Exit));
       rideObjects.Add(obj);
     }
   }
