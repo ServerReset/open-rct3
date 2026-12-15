@@ -127,6 +127,41 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_StayOnRidesForTheRideTime() {
+    var park = NewPark(rides: 2);
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var queue = new RideQueue(park, clock);
+    guests.Access = (rideIndex, waiting) => queue.Access(rideIndex, waiting);
+    guests.RideBoarded += rideIndex => queue.OnBoarded(rideIndex);
+    guests.QueueAbandoned += rideIndex => queue.OnAbandoned(rideIndex);
+
+    var lastSeen = new Dictionary<long, double>();
+    var counted = 0;
+    for (var step = 0; step < 600; step++) {
+      clock.Update(TimeSpan.FromSeconds(2));
+      guests.Update(TimeSpan.Zero);
+      rides.Update(TimeSpan.Zero);
+      queue.Update(TimeSpan.Zero);
+      foreach (var guest in guests.Guests) {
+        // Mid-ride, the time left drops by exactly one walk step per update.
+        if (lastSeen.TryGetValue(guest.Id, out var before) && before > 0 && guest.OnRide > 0) {
+          Assert.That(before - guest.OnRide, Is.EqualTo(OpenRCT3.Simulation.ParkGuests.MinutesPerTile)
+            .Within(0.001), $"guest {guest.Id} ride time");
+          counted++;
+        }
+        lastSeen[guest.Id] = guest.OnRide;
+      }
+    }
+
+    Assert.That(counted, Is.GreaterThan(0), "some guest was observed on a ride");
+    Assert.That(rides.Riders, Is.GreaterThan(0));
+  }
+
+  [Test]
   public void Guests_LeaveRidesAtTheStationExit() {
     // The exit gate sits off the path row, so only a guest stepping off the ride
     // ever stands on it.
