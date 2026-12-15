@@ -17,7 +17,7 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
   Func<string>? staff = null, Action? hireGuard = null, Action? fireGuard = null,
   Action? hireEntertainer = null, Action? fireEntertainer = null,
   IReadOnlyList<ParkHud.AdButton>? ads = null, Action? stopAds = null,
-  Action? savePark = null) : IWindow {
+  Action? savePark = null, Action? loadSave = null) : IWindow {
   /// <summary>One advertising button: its label and what a tap does.</summary>
   /// <param name="Label">Button text, also the name logged with its rect.</param>
   /// <param name="Launch">Starts the campaign when the button is pressed.</param>
@@ -79,6 +79,9 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
     }
     if (savePark != null && ImGui.Button("Save park")) savePark();
     if (savePark != null) ButtonRect?.Invoke("SavePark", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    if (savePark != null && loadSave != null) ImGui.SameLine();
+    if (loadSave != null && ImGui.Button("Load save")) loadSave();
+    if (loadSave != null) ButtonRect?.Invoke("LoadSave", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
 
     var pos = ImGui.GetWindowPos();
     var windowSize = ImGui.GetWindowSize();

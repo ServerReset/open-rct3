@@ -201,9 +201,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       install = external;
     rct3Install = install;
     // Prefer a staged scenario/save file over the procedural default.
-    var parkFile = Directory.Exists(install)
-      ? Directory.GetFiles(install, "*.dat", SearchOption.AllDirectories).FirstOrDefault()
-      : null;
+    var parkFile = Directory.Exists(install) ? ChooseParkFile(install) : null;
     OpenRCT3.Platforms.AppConfig.Initialize(new() { InstallPath = install, ParkFile = parkFile });
 
     // The game resolves its renderer from IoC; the EGL-backed one swaps frames
@@ -300,7 +298,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           () => { parkMarketing?.Launch(OpenRCT3.Simulation.ParkMarketing.Channel.Newspaper); })
       ],
       () => { parkMarketing?.CancelAll(); },
-      SavePark));
+      SavePark, LoadSave));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
@@ -432,8 +430,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // the runtime's embedded-assembly loader and segfaults (see libmonodroid tombstone).
     try {
       var loaded = new OpenRCT3.Simulation.World();
-      // Prefer a staged scenario/park file over the procedural default.
-      var parkFile = Directory.GetFiles(install, "*.dat", SearchOption.AllDirectories).FirstOrDefault();
+      // Prefer a staged scenario/save file over the procedural default.
+      var parkFile = ChooseParkFile(install);
       if (parkFile != null) {
         global::Android.Util.Log.Info("OpenRCT3", $"loading park file {parkFile}");
         loaded.LoadPark(parkFile);
@@ -1282,6 +1280,16 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     park.UpdateRideDistances(distances);
   }
 
+  // The park file to open: the save chosen last, else the first staged DAT.
+  private static string? ChooseParkFile(string install) {
+    var current = System.IO.Path.Combine(install, "current_park.txt");
+    if (System.IO.File.Exists(current)) {
+      var path = System.IO.File.ReadAllText(current).Trim();
+      if (path.Length > 0 && System.IO.File.Exists(path)) return path;
+    }
+    return Directory.GetFiles(install, "*.dat", SearchOption.AllDirectories).FirstOrDefault();
+  }
+
   // Writes the live park to a timestamped DAT under the install's saves folder.
   private void SavePark() {
     if (gameHost?.Game.World.Park is not { } park) return;
@@ -1295,6 +1303,27 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     } catch (Exception e) {
       global::Android.Util.Log.Error("OpenRCT3", "save failed: " + e);
     }
+  }
+
+  // Reopens the newest save the next time the activity starts.
+  private void LoadSave() {
+    if (rct3Install == null) return;
+    var folder = System.IO.Path.Combine(rct3Install, "saves");
+    if (!Directory.Exists(folder)) {
+      global::Android.Util.Log.Info("OpenRCT3", "no saves to load");
+      return;
+    }
+    var newest = new DirectoryInfo(folder).GetFiles("*.dat")
+      .OrderByDescending(file => file.LastWriteTimeUtc).FirstOrDefault();
+    if (newest == null) {
+      global::Android.Util.Log.Info("OpenRCT3", "no saves to load");
+      return;
+    }
+    System.IO.File.WriteAllText(
+      System.IO.Path.Combine(rct3Install, "current_park.txt"), newest.FullName);
+    global::Android.Util.Log.Info("OpenRCT3", $"loading saved park {newest.Name}");
+    // Restart after the frame so the surface and game host are rebuilt around the save.
+    new Handler(Looper.MainLooper!).Post(() => Recreate());
   }
 
   // How many rides are currently broken down.
