@@ -445,6 +445,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         var paid = parkEconomy?.RepayLoan(100000) ?? false;
         global::Android.Util.Log.Info("OpenRCT3",
           $"repay $1k: {(paid ? "ok" : "refused")} loan {parkEconomy?.Loan ?? 0}");
+      },
+      delta => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null) return;
+        target.SetEntranceFee(Math.Max(0, target.EntranceFee + delta));
+        global::Android.Util.Log.Info("OpenRCT3", $"entrance fee {target.EntranceFee}");
       }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +

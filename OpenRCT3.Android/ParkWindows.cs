@@ -17,7 +17,7 @@ namespace OpenRCT3.Android;
 public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<IReadOnlyList<ParkWindows.RideRow>> rides, Func<string[]> guests, Func<string[]> staff,
   Func<string[]>? research = null, Action<int, int>? adjustPrice = null,
-  Action? borrow = null, Action? repay = null) : IWindow {
+  Action? borrow = null, Action? repay = null, Action<int>? adjustFee = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -64,6 +64,14 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
       if (borrow != null && repay != null) ImGui.SameLine();
       if (repay != null && ImGui.Button("Repay $1k", new Vector2(180, 48))) repay();
       if (repay != null) ButtonRect?.Invoke("Repay", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    }
+    // The entrance fee is set where it is shown.
+    if (selected == 1 && adjustFee != null) {
+      if (ImGui.Button("Entrance -$", new Vector2(180, 48))) adjustFee(-100);
+      ButtonRect?.Invoke("FeeDown", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+      ImGui.SameLine();
+      if (ImGui.Button("Entrance +$", new Vector2(180, 48))) adjustFee(100);
+      ButtonRect?.Invoke("FeeUp", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     }
 
     // The rides page has per-ride price buttons; the other pages are plain lines.
