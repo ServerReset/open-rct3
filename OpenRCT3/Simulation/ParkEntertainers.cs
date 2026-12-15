@@ -26,10 +26,14 @@ public class ParkEntertainers(Park park, ParkClock clock, ParkEconomy economy) :
   public const int Radius = 4;
   /// <summary>Satisfaction per in-game minute a guest near an entertainer gains.</summary>
   public const double BonusPerMinute = 0.5;
+  /// <summary>Path tiles (Manhattan) an entertainer stays within around its patrol tile.</summary>
+  public const int PatrolRadius = 8;
 
   private sealed class Entertainer {
     public int X;
     public int Y;
+    public int PatrolX = -1;
+    public int PatrolY = -1;
     public double WalkCredit;
     public uint Random = 0x7F4A7C15;
   }
@@ -45,6 +49,20 @@ public class ParkEntertainers(Park park, ParkClock clock, ParkEconomy economy) :
   public IReadOnlyList<(int X, int Y)> Positions => entertainers.Select(e => (e.X, e.Y)).ToList();
   /// <summary>Wages paid since the park loaded.</summary>
   public long Wages { get; private set; }
+  /// <summary>Entertainers with a patrol area assigned.</summary>
+  public int Patrols => entertainers.Count(e => e.PatrolX >= 0);
+
+  /// <summary>
+  /// Moves an entertainer's patrol area to the tile, keeping it within
+  /// <see cref="PatrolRadius"/> of there.
+  /// </summary>
+  /// <returns>False when there is no such entertainer.</returns>
+  public bool SetPatrol(int index, int x, int y) {
+    if (index < 0 || index >= entertainers.Count) return false;
+    entertainers[index].PatrolX = x;
+    entertainers[index].PatrolY = y;
+    return true;
+  }
 
   private uint NextRandom(Entertainer entertainer) {
     entertainer.Random ^= entertainer.Random << 13;
@@ -109,6 +127,14 @@ public class ParkEntertainers(Park park, ParkClock clock, ParkEconomy economy) :
           var step = Steps[(start + attempt) % 4];
           var next = (X: entertainer.X + step.X, Y: entertainer.Y + step.Y);
           if (!park.Paths.ContainsKey(next)) continue;
+          // Stay inside the assigned patrol area, but walk back in when outside it.
+          if (entertainer.PatrolX >= 0) {
+            var here = Math.Abs(entertainer.X - entertainer.PatrolX)
+              + Math.Abs(entertainer.Y - entertainer.PatrolY);
+            var there = Math.Abs(next.X - entertainer.PatrolX)
+              + Math.Abs(next.Y - entertainer.PatrolY);
+            if (there > PatrolRadius && there >= here) continue;
+          }
           entertainer.X = next.X;
           entertainer.Y = next.Y;
           break;

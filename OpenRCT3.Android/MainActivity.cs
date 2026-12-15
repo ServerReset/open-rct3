@@ -249,6 +249,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       rideTool = tool == "Ride";
       bulldozeTool = tool == "Bulldoze";
       sceneryTool = tool == "Scenery";
+      patrolTool = tool == "Patrol";
       if (symbol != null) {
         sceneryToolSymbol = symbol;
         global::Android.Util.Log.Info("OpenRCT3", $"scenery symbol: {symbol}");
@@ -331,7 +332,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0} " +
         $"awards={parkAwards?.Held.Count ?? 0}:{string.Join('/', parkAwards?.Held ?? [])} " +
         $"inspector={parkInspector?.Passed ?? 0}/{parkInspector?.Failed ?? 0} fines={parkInspector?.Fines ?? 0} " +
-        $"queues={gameHost?.Game.World.Park?.QueueLines.Count ?? 0} value={gameHost?.Game.World.Park?.Value ?? 0}");
+        $"queues={gameHost?.Game.World.Park?.QueueLines.Count ?? 0} value={gameHost?.Game.World.Park?.Value ?? 0} " +
+        $"patrols={(parkStaff?.Patrols ?? 0) + (parkSecurity?.Patrols ?? 0) + (parkEntertainers?.Patrols ?? 0)}");
       summary.PostDelayed(LogSummary, 30000);
     }
     summary.PostDelayed(LogSummary, 30000);
@@ -1326,6 +1328,43 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     new Handler(Looper.MainLooper!).Post(() => Recreate());
   }
 
+  // Moves the nearest wandering staff member's patrol area to the tapped path tile.
+  private void AssignPatrolAt(float screenX, float screenY) {
+    var world = ActiveWorld;
+    if (!TryPickTile(screenX, screenY, out var column, out var row, out _) || world?.Park == null) {
+      global::Android.Util.Log.Info("OpenRCT3", "patrol: no terrain hit");
+      return;
+    }
+    if (!world.Park.Paths.ContainsKey((column, row))) {
+      global::Android.Util.Log.Info("OpenRCT3", $"patrol: {column},{row} is not a path");
+      return;
+    }
+    // The nearest staff member of any kind takes the area.
+    var kind = "none";
+    var index = -1;
+    var bestDistance = int.MaxValue;
+    void Consider(string staffKind, IReadOnlyList<(int X, int Y)> positions) {
+      for (var i = 0; i < positions.Count; i++) {
+        var distance = Math.Abs(positions[i].X - column) + Math.Abs(positions[i].Y - row);
+        if (distance >= bestDistance) continue;
+        bestDistance = distance;
+        kind = staffKind;
+        index = i;
+      }
+    }
+    Consider("handyman", parkStaff?.Positions ?? []);
+    Consider("guard", parkSecurity?.Positions ?? []);
+    Consider("entertainer", parkEntertainers?.Positions ?? []);
+    var assigned = kind switch {
+      "handyman" => parkStaff?.SetPatrol(index, column, row) ?? false,
+      "guard" => parkSecurity?.SetPatrol(index, column, row) ?? false,
+      "entertainer" => parkEntertainers?.SetPatrol(index, column, row) ?? false,
+      _ => false
+    };
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"patrol at {column},{row}: {kind}#{index} {(assigned ? "assigned" : "none")}");
+  }
+
   // How many rides are currently broken down.
   private int BrokenRideCount() {
     if (parkRides == null || gameHost?.Game.World.Park is not { } park) return 0;
@@ -1442,6 +1481,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private bool rideTool;
   private bool bulldozeTool;
   private bool sceneryTool;
+  private bool patrolTool;
   private string sceneryToolSymbol = "";
   private bool moved;
   private float downX, downY;
@@ -1508,6 +1548,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           else if (rideTool) PlaceRideAt(e.GetX(), e.GetY());
           else if (bulldozeTool) BulldozeAt(e.GetX(), e.GetY());
           else if (sceneryTool) PlaceSceneryAt(e.GetX(), e.GetY());
+          else if (patrolTool) AssignPatrolAt(e.GetX(), e.GetY());
         }
         break;
     }

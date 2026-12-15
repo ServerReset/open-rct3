@@ -24,10 +24,14 @@ public class ParkSecurity(Park park, ParkClock clock, ParkEconomy economy) : Ope
   public const double MinutesPerTile = 1;
   /// <summary>How far (in path tiles, Manhattan) a guard watches over the park.</summary>
   public const int GuardRadius = 6;
+  /// <summary>Path tiles (Manhattan) a guard stays within around its patrol tile.</summary>
+  public const int PatrolRadius = 8;
 
   private sealed class Guard {
     public int X;
     public int Y;
+    public int PatrolX = -1;
+    public int PatrolY = -1;
     public double WalkCredit;
     public uint Random = 0xC2B2AE35;
   }
@@ -43,6 +47,20 @@ public class ParkSecurity(Park park, ParkClock clock, ParkEconomy economy) : Ope
   public IReadOnlyList<(int X, int Y)> Positions => guards.Select(guard => (guard.X, guard.Y)).ToList();
   /// <summary>Wages paid since the park loaded.</summary>
   public long Wages { get; private set; }
+  /// <summary>Guards with a patrol area assigned.</summary>
+  public int Patrols => guards.Count(guard => guard.PatrolX >= 0);
+
+  /// <summary>
+  /// Moves a guard's patrol area to the tile, keeping it within
+  /// <see cref="PatrolRadius"/> of there.
+  /// </summary>
+  /// <returns>False when there is no such guard.</returns>
+  public bool SetPatrol(int index, int x, int y) {
+    if (index < 0 || index >= guards.Count) return false;
+    guards[index].PatrolX = x;
+    guards[index].PatrolY = y;
+    return true;
+  }
 
   private uint NextRandom(Guard guard) {
     guard.Random ^= guard.Random << 13;
@@ -107,6 +125,12 @@ public class ParkSecurity(Park park, ParkClock clock, ParkEconomy economy) : Ope
           var step = Steps[(start + attempt) % 4];
           var next = (X: guard.X + step.X, Y: guard.Y + step.Y);
           if (!park.Paths.ContainsKey(next)) continue;
+          // Stay inside the assigned patrol area, but walk back in when outside it.
+          if (guard.PatrolX >= 0) {
+            var here = Math.Abs(guard.X - guard.PatrolX) + Math.Abs(guard.Y - guard.PatrolY);
+            var there = Math.Abs(next.X - guard.PatrolX) + Math.Abs(next.Y - guard.PatrolY);
+            if (there > PatrolRadius && there >= here) continue;
+          }
           guard.X = next.X;
           guard.Y = next.Y;
           break;

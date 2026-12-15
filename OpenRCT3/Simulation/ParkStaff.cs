@@ -24,10 +24,14 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
   public const int WagePerMonth = 4500;
   /// <summary>In-game minutes a handyman takes to walk from one path tile to the next.</summary>
   public const double MinutesPerTile = 1;
+  /// <summary>Path tiles (Manhattan) a handyman stays within around its patrol tile.</summary>
+  public const int PatrolRadius = 8;
 
   private sealed class Handyman {
     public int X;
     public int Y;
+    public int PatrolX = -1;
+    public int PatrolY = -1;
     public double WalkCredit;
     public uint Random = 0x9E3779B9;
   }
@@ -51,6 +55,20 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
   public int Cleaned { get; private set; }
   /// <summary>Wages paid since the park loaded.</summary>
   public long Wages { get; private set; }
+  /// <summary>Handymen with a patrol area assigned.</summary>
+  public int Patrols => handymen.Count(man => man.PatrolX >= 0);
+
+  /// <summary>
+  /// Moves a handyman's patrol area to the tile, keeping it within
+  /// <see cref="PatrolRadius"/> of there.
+  /// </summary>
+  /// <returns>False when there is no such handyman.</returns>
+  public bool SetPatrol(int index, int x, int y) {
+    if (index < 0 || index >= handymen.Count) return false;
+    handymen[index].PatrolX = x;
+    handymen[index].PatrolY = y;
+    return true;
+  }
 
   private uint NextRandom(Handyman man) {
     man.Random ^= man.Random << 13;
@@ -144,6 +162,12 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
         foreach (var step in Steps) {
           var neighbour = (X: man.X + step.X, Y: man.Y + step.Y);
           if (!park.Paths.ContainsKey(neighbour)) continue;
+          // Stay inside the assigned patrol area, but walk back in when outside it.
+          if (man.PatrolX >= 0) {
+            var here = Math.Abs(man.X - man.PatrolX) + Math.Abs(man.Y - man.PatrolY);
+            var there = Math.Abs(neighbour.X - man.PatrolX) + Math.Abs(neighbour.Y - man.PatrolY);
+            if (there > PatrolRadius && there >= here) continue;
+          }
           var distance = field.TryGetValue(neighbour, out var d) ? d : int.MaxValue / 2;
           if (distance >= bestDistance) continue;
           // Wandering: when there is no duty, prefer a random direction.
