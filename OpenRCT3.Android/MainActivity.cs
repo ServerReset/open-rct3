@@ -1434,27 +1434,20 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       $"patrol at {column},{row}: {kind}#{index} {(assigned ? "assigned" : "none")}");
   }
 
-  // One flat quad per path tile, in the park's own colours, so the path network
-  // reads on the terrain instead of being invisible.
+  // One flat quad per path and water tile, in the park's own colours, so the
+  // network and ponds read on the terrain instead of being invisible.
   private void AttachParkGeometry(Scene target, OpenRCT3.Simulation.World loaded) {
     var park = loaded.Park;
     var terrain = loaded.Terrain;
-    if (park == null || terrain == null || park.Paths.Count == 0) return;
+    if (park == null || terrain == null) return;
     List<Vertex> vertices = [];
     List<uint> indices = [];
     const float tile = OpenRCT3.Simulation.Park.TileSize;
     const float half = tile / 2f;
     var slots = Enum.GetValues<OpenRCT3.Simulation.TerrainCornerSlot>();
-    foreach (var ((column, row), path) in park.Paths) {
-      // The path sits on the highest terrain corner of its tile.
-      var highest = 0;
-      foreach (var slot in slots) highest = Math.Max(highest, terrain.GetCorner(column, row, slot).Height);
-      var z = highest / 100f + 0.06f;
+    void Quad(int column, int row, float z, Vector4 color) {
       var centerX = column * tile + half;
       var centerY = row * tile + half;
-      var color = path.IsQueue
-        ? new Vector4(0.72f, 0.6f, 0.32f, 1f)
-        : new Vector4(0.6f, 0.55f, 0.48f, 1f);
       var first = (uint)vertices.Count;
       vertices.Add(new Vertex { Position = new(centerX - half, centerY - half, z), Normal = Vector3.UnitZ, Color = color });
       vertices.Add(new Vertex { Position = new(centerX + half, centerY - half, z), Normal = Vector3.UnitZ, Color = color });
@@ -1462,9 +1455,22 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       vertices.Add(new Vertex { Position = new(centerX - half, centerY + half, z), Normal = Vector3.UnitZ, Color = color });
       indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
     }
-    var mesh = new Mesh(vertices, indices) { Name = "Paths" };
+    foreach (var ((column, row), path) in park.Paths) {
+      // The path sits on the highest terrain corner of its tile.
+      var highest = 0;
+      foreach (var slot in slots) highest = Math.Max(highest, terrain.GetCorner(column, row, slot).Height);
+      Quad(column, row, highest / 100f + 0.06f, path.IsQueue
+        ? new Vector4(0.72f, 0.6f, 0.32f, 1f)
+        : new Vector4(0.6f, 0.55f, 0.48f, 1f));
+    }
+    // Water pools sit at their own surface height.
+    foreach (var (position, pool) in park.WaterTiles)
+      Quad(position.X, position.Y, pool.Height / 100f + 0.04f, new Vector4(0.15f, 0.35f, 0.62f, 1f));
+    if (vertices.Count == 0) return;
+    var mesh = new Mesh(vertices, indices) { Name = "Park" };
     target.Models.Add(new Model(mesh) { Material = new AndroidFlat() });
-    global::Android.Util.Log.Info("OpenRCT3", $"path geometry: {park.Paths.Count} tiles");
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"park geometry: {park.Paths.Count} path tiles, {park.WaterTiles.Count} water tiles");
   }
 
   // How many rides are currently broken down.
