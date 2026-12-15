@@ -102,6 +102,9 @@ public class Park {
   /// <summary>Message console entries, oldest first, from the park file.</summary>
   public List<ParkMessage> Messages { get; } = [];
 
+  /// <summary>Free-roaming animals (ducks, seagulls), from the park file.</summary>
+  public List<ParkAnimal> Animals { get; } = [];
+
   /// <summary>Value of one placed scenery item, in game units.</summary>
   public const long SceneryValue = 50;
   /// <summary>Cost of one path tile, in game units.</summary>
@@ -255,6 +258,7 @@ public class Park {
     LoadResearch(dat);
     LoadVendors(dat);
     LoadMessages(dat);
+    LoadAnimals(dat);
     LoadTrackPieces(dat);
     LoadQueueLines(dat);
     LoadScenery(dat);
@@ -778,6 +782,21 @@ public class Park {
         Convert.ToInt32(obj.Values.GetValueOrDefault("Panel") ?? 0)));
     }
     Messages.Sort((a, b) => a.Time.CompareTo(b.Time));
+  }
+
+  // Free-roaming animals: each stores its world position as a vector.
+  private void LoadAnimals(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var obj in dat.Objects) {
+      var kind = obj.TypeName switch {
+        "Duck" => "duck",
+        "Seagull" => "seagull",
+        "Fish" => "fish",
+        _ => null
+      };
+      if (kind == null) continue;
+      if (obj.Values.GetValueOrDefault("TargetPos") is not System.Numerics.Vector3 position) continue;
+      Animals.Add(new ParkAnimal(kind, position));
+    }
   }
 
   // Placed scenery items and the guest population.

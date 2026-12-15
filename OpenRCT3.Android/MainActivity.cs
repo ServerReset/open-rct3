@@ -62,6 +62,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private OpenRCT3.Simulation.ParkInspector? parkInspector;
   private OpenRCT3.Simulation.ParkResearch? parkResearch;
   private OpenRCT3.Simulation.ParkMessages? parkMessages;
+  private OpenRCT3.Simulation.ParkAnimals? parkAnimals;
   private OpenCobra.GDK.Game.GameLoop? gameLoop;
   private OpenRCT3.Simulation.RideCars? rideCars;
   private readonly Dictionary<ulong, Model> carMarkers = [];
@@ -350,6 +351,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     AttachRideMarkers(gameHost.Game.Scene);
     AttachGuestMarkers(gameHost.Game.Scene);
     AttachStaffMarkers(gameHost.Game.Scene);
+    AttachAnimalMarkers(gameHost.Game.Scene);
     AttachParkGeometry(gameHost.Game.Scene, gameHost.Game.World);
 
     // Game-facing information windows over the live simulation.
@@ -686,6 +688,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkResearch = new OpenRCT3.Simulation.ParkResearch(target.Park, parkClock, parkEconomy);
       target.AddSystem(parkResearch);
       parkResearch.Start();
+      parkAnimals = new OpenRCT3.Simulation.ParkAnimals(target.Park, parkClock,
+        target.Terrain?.Width ?? 0, target.Terrain?.Height ?? 0);
+      target.AddSystem(parkAnimals);
+      parkAnimals.Start();
       rideCars = new OpenRCT3.Simulation.RideCars(target.Park);
       // Broken rides keep their trains standing.
       rideCars.IsRideBroken = rideIndex => parkRides.IsBroken(rideIndex);
@@ -818,6 +824,35 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         guestMarkers.Remove(id);
       }
     });
+  }
+
+  // One small marker per animal, moved with the roaming positions every second.
+  private void AttachAnimalMarkers(Scene target) {
+    var park = gameHost?.Game.World.Park;
+    if (park == null || park.Animals.Count == 0) return;
+    var duckMesh = BuildBoxMesh(new Vector4(1f, 1f, 0.85f, 1f), new Vector3(0.25f, 0.25f, 0.15f));
+    var gullMesh = BuildBoxMesh(new Vector4(0.95f, 0.95f, 0.95f, 1f), new Vector3(0.4f, 0.4f, 0.1f));
+    var material = new AndroidFlat();
+    List<Model> markers = [];
+    foreach (var animal in park.Animals) {
+      var marker = new Model(animal.Kind == "seagull" ? gullMesh : duckMesh) { Material = material };
+      target.Models.Add(marker);
+      markers.Add(marker);
+    }
+    var main = new Handler(Looper.MainLooper!);
+    void Sync() {
+      var animals = gameHost?.Game.World.Park?.Animals;
+      if (animals == null) return;
+      for (var i = 0; i < Math.Min(animals.Count, markers.Count); i++) {
+        var animal = animals[i];
+        markers[i].Transform.Matrix = Matrix4x4.CreateTranslation(
+          animal.Position.X * OpenRCT3.Simulation.Park.TileSize,
+          animal.Position.Y * OpenRCT3.Simulation.Park.TileSize,
+          animal.Position.Z + (animal.Kind == "seagull" ? 6f : 0.3f));
+      }
+      main.PostDelayed(Sync, 1000);
+    }
+    Sync();
   }
 
   // One orange marker per handyman, re-synced with the staff positions every second.

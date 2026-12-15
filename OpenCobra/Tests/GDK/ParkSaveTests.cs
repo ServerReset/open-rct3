@@ -310,6 +310,16 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsAnimals() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    Assert.That(park.Animals.Count(a => a.Kind == "duck"), Is.EqualTo(31));
+    Assert.That(park.Animals.Count(a => a.Kind == "seagull"), Is.EqualTo(2));
+  }
+
+  [Test]
   public void Load_ReadsMessageConsole() {
     using var file = LoadFunValley();
     var park = new Park();

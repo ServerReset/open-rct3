@@ -848,6 +848,30 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Animals_KeepDucksOnTheWater() {
+    var park = NewPark();
+    // One pond tile is all a duck may swim to.
+    park.WaterTiles[(5, 5)] = new OpenRCT3.Simulation.WaterPool(0, [(5, 5)]);
+    park.Animals.Add(new ParkAnimal("duck", new System.Numerics.Vector3(0, 0, 0)));
+    park.Animals.Add(new ParkAnimal("seagull", new System.Numerics.Vector3(20, 0, 5)));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var animals = new ParkAnimals(park, clock, mapWidth: 40, mapHeight: 40);
+
+    // Twenty in-game minutes: the duck swims ten tiles, more than enough.
+    clock.Update(TimeSpan.FromSeconds(20));
+    animals.Update(TimeSpan.Zero);
+
+    var duck = park.Animals[0];
+    Assert.That((int)duck.Position.X, Is.EqualTo(5));
+    Assert.That((int)duck.Position.Y, Is.EqualTo(5));
+    // The seagull flies anywhere but stays on the map.
+    var gull = park.Animals[1];
+    Assert.That(gull.Position.X, Is.InRange(0f, 39f));
+    Assert.That(gull.Position.Y, Is.InRange(0f, 39f));
+    Assert.That(gull.Position.Z, Is.EqualTo(5f), "flying keeps its height");
+  }
+
+  [Test]
   public void Messages_KeepTheNewestAndStampTheClock() {
     var clock = new OpenRCT3.Simulation.ParkClock();
     clock.Update(TimeSpan.FromMinutes(90));
