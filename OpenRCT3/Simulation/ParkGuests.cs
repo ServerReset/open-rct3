@@ -37,12 +37,13 @@ namespace OpenRCT3.Simulation;
 /// <param name="Umbrella">Whether the guest is carrying an umbrella bought in the rain.</param>
 /// <param name="SourceIndex">Position among the park file's Guest objects, or -1 for guests who arrived later.</param>
 /// <param name="Leaving">Whether the guest is walking to the park entrance to leave.</param>
+/// <param name="OnRide">In-game minutes left on the ride the guest is on, or 0.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
   double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
   ulong GroupId = 0, double Consuming = 0, int QueueRide = -1, bool Umbrella = false,
-  int SourceIndex = -1, bool Leaving = false) {
+  int SourceIndex = -1, bool Leaving = false, double OnRide = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -58,6 +59,8 @@ public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, lo
 public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
   /// <summary>Average in-game minutes a guest stays.</summary>
   public const double StayMinutes = 120;
+  /// <summary>In-game minutes a guest spends on one ride.</summary>
+  public const double RideMinutes = 5;
   /// <summary>In-game minutes between arrivals per ride.</summary>
   public const double MinutesPerArrivalPerRide = 30;
   /// <summary>In-game minutes a guest takes to walk from one path tile to the next.</summary>
@@ -166,6 +169,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public int InQueueLines => queueLineGuests.Sum(list => list.Count);
   /// <summary>Guests walking to the entrance to leave right now.</summary>
   public int Leaving => inPark.Count(guest => guest.Leaving);
+  /// <summary>Guests on a ride right now.</summary>
+  public int OnRides => inPark.Count(guest => guest.OnRide > 0);
 
   /// <summary>
   /// The live state of the guests the park file seeded, keyed by file order, for saving.
@@ -236,15 +241,18 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   // Applies a ride to the guest: its thrill, its nausea, and food when it is a stall.
   private ParkGuest Board(ParkGuest guest) {
     RideBoarded?.Invoke(guest.TargetRide);
-    var fed = guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count &&
-      park.Rides[guest.TargetRide].Kind == "stall" && (guest.Hunger > 20 || guest.Thirst > 20);
+    var stall = guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count &&
+      park.Rides[guest.TargetRide].Kind == "stall";
+    var fed = stall && (guest.Hunger > 20 || guest.Thirst > 20);
     return guest with {
       Satisfaction = Math.Min(100, guest.Satisfaction + RideSatisfaction(guest)),
       Hunger = fed ? 0 : guest.Hunger,
       Thirst = fed ? 0 : guest.Thirst,
       Consuming = fed ? ConsumingMinutes : guest.Consuming,
       Nausea = fed ? guest.Nausea : Math.Min(100, guest.Nausea + RideNausea(guest)),
-      RidesTaken = guest.RidesTaken + 1
+      RidesTaken = guest.RidesTaken + 1,
+      // A real ride keeps the guest on it for a while; a stall is a quick stop.
+      OnRide = stall ? 0 : RideMinutes
     };
   }
 
@@ -558,6 +566,15 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       for (var i = 0; i < inPark.Count; i++) {
         var guest = inPark[i];
         if (guest.TileX < 0 || park.Paths.Count == 0) continue;
+
+        // A guest on a ride stays there until it ends, then looks for the next one.
+        if (guest.OnRide > 0) {
+          var left = guest.OnRide - MinutesPerTile;
+          inPark[i] = left > 0
+            ? guest with { OnRide = left }
+            : guest with { OnRide = 0, TargetRide = PickRide(guest) };
+          continue;
+        }
 
         // A guest standing in a queue line holds its place instead of walking.
         var queuedLine = guest.QueueRide >= 0 ? QueueLineFor(guest.QueueRide) : -1;

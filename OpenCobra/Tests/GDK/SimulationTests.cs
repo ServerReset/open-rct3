@@ -933,6 +933,24 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_StayOnRidesForTheirDuration() {
+    var park = NewPark(rides: 8);
+    for (var x = 0; x < 10; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    var sawOnRide = false;
+    for (var i = 0; i < 60 && !sawOnRide; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+      sawOnRide = guests.OnRides > 0;
+    }
+
+    Assert.That(sawOnRide, Is.True, "guests spend time on the rides they board");
+  }
+
+  [Test]
   public void Rating_FallsWithLitter() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();
