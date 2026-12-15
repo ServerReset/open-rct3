@@ -226,6 +226,24 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_CanBeReadWhileTheParkRuns() {
+    var park = NewPark(rides: 1);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var guests = new ParkGuests(park, clock, new ParkEconomy(park, clock));
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+
+    // The UI thread reads the guest list while the game loop advances the park,
+    // as happens when a guest is tapped mid-frame; the list must not change under it.
+    System.Action read = () => guests.Guests.Where(guest => {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+      return guest.TileX >= 0;
+    }).ToList();
+    Assert.DoesNotThrow(read);
+  }
+
+  [Test]
   public void Guests_UseEveryParkEntrance() {
     var park = NewPark();
     for (var x = 0; x < 21; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();

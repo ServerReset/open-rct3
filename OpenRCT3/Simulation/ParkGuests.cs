@@ -128,8 +128,13 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   // Guests waiting in each queue line, head first, keyed like Park.QueueLines.
   private readonly List<List<long>> queueLineGuests = [];
 
-  /// <summary>Guests currently in the park.</summary>
-  public IReadOnlyList<ParkGuest> Guests => inPark;
+  private ParkGuest[] snapshot = [];
+
+  /// <summary>
+  /// Guests currently in the park, as of the last update. This is a copy, so
+  /// another thread may read it while the simulation runs.
+  /// </summary>
+  public IReadOnlyList<ParkGuest> Guests => snapshot;
 
   /// <summary>Raised with the ride index when a guest reaches (boards) its target ride.</summary>
   public event Action<int>? RideBoarded;
@@ -826,6 +831,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     }
 
     // A copy, so hosts can read it from another thread.
-    Updated?.Invoke(inPark.ToArray());
+    snapshot = inPark.ToArray();
+    Updated?.Invoke(snapshot);
   }
 }
