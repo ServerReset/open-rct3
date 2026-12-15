@@ -406,6 +406,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Vandalism: {parkGuests?.Vandalisms ?? 0} of {parkGuests?.VandalAttempts ?? 0} attempts",
         $"Entertained: {parkGuests?.EntertainedMinutes ?? 0:F0} guest-minutes",
         ThoughtsLine(),
+        GuestDetailLine(),
         $"Leaving: {parkGuests?.Leaving ?? 0}   Entrances: {gameHost?.Game.World.Park?.Entrances.Count ?? 0}"
       ],
       () => [
@@ -1166,6 +1167,18 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   }
 
   // What the guests are thinking right now, most common first.
+  // The tapped guest's state, or a hint when none is selected.
+  private string GuestDetailLine() {
+    if (parkGuests == null) return "Selected: -";
+    var guest = selectedGuestId >= 0
+      ? parkGuests.Guests.FirstOrDefault(g => g.Id == selectedGuestId) : null;
+    if (guest == null) return "Selected: tap a guest";
+    return $"Selected {guest.Id}: {guest.Thought}   mood {guest.Satisfaction:F0}  " +
+      $"wallet {guest.Wallet}  hunger {guest.Hunger:F0} thirst {guest.Thirst:F0} " +
+      $"energy {guest.Energy:F0} nausea {guest.Nausea:F0}  at {guest.TileX},{guest.TileY}  " +
+      $"ride {(guest.TargetRide >= 0 ? RideName(guest.TargetRide) : "-")}";
+  }
+
   private string ThoughtsLine() {
     if (parkGuests == null) return "Thoughts: -";
     var thoughts = parkGuests.Guests
@@ -1811,6 +1824,24 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       $"(scenery {world.Park.Scenery.Count}, cash {parkEconomy?.Cash ?? 0})");
   }
 
+  // A tap with no tool selects the guest nearest to the camera ray, for the guest panel.
+  private void SelectGuestAt(float screenX, float screenY) {
+    var scene = ActiveScene;
+    var guests = parkGuests?.Guests;
+    if (scene == null || guests == null || gl == null) return;
+    var ndc = new Vector2((screenX / gl.Width) * 2f - 1f, 1f - (screenY / gl.Height) * 2f);
+    var (origin, direction) = scene.Camera.RayThrough(ndc);
+    var visible = guests.Where(guest => guest.TileX >= 0).ToList();
+    var points = visible.Select(guest => new Vector3(
+      guest.TileX * OpenRCT3.Simulation.Park.TileSize,
+      guest.TileY * OpenRCT3.Simulation.Park.TileSize, 1f)).ToList();
+    var picked = OpenCobra.GDK.RayPicking.NearestPoint(origin, direction, points);
+    selectedGuestId = picked >= 0 ? visible[picked].Id : -1;
+    global::Android.Util.Log.Info("OpenRCT3",
+      $"select guest: tap {screenX:F0},{screenY:F0} -> " +
+      $"{(selectedGuestId >= 0 ? selectedGuestId.ToString() : "none")}");
+  }
+
   private void AddPathMarker(int column, int row, float height) {
     if (scene == null) return;
     pathMarkerMesh ??= BuildMarkerMesh(new Vector4(0.9f, 0.9f, 0.95f, 1f));
@@ -1839,6 +1870,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private bool sceneryTool;
   private bool patrolTool;
   private string sceneryToolSymbol = "";
+  // The tapped guest, or -1.
+  private long selectedGuestId = -1;
   // The sorted unlocked scenery list; rebuilt when a park loads.
   private List<string>? sceneryCatalogCache;
   // The chosen attraction type and its sorted unlocked list.
@@ -1910,6 +1943,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           else if (bulldozeTool) BulldozeAt(e.GetX(), e.GetY());
           else if (sceneryTool) PlaceSceneryAt(e.GetX(), e.GetY());
           else if (patrolTool) AssignPatrolAt(e.GetX(), e.GetY());
+          else SelectGuestAt(e.GetX(), e.GetY());
         }
         break;
     }
