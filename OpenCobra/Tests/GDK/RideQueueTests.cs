@@ -79,6 +79,20 @@ public class RideQueueTests {
   }
 
   [Test]
+  public void Queue_HandlesRidesBuiltLater() {
+    var park = NewPark();
+    var clock = new ParkClock();
+    var queue = new RideQueue(park, clock);
+    // The Ride tool adds rides while the park runs.
+    park.Rides.Add(new ParkRide("ride", "Late", "test:anr", CarsPerTrain: 1, Trains: 1));
+
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Board));
+    queue.OnBoarded(0);
+    Assert.That(queue.WaitMinutes(0), Is.Zero);
+    Assert.That(queue.RidersPerHour(0), Is.GreaterThan(0));
+  }
+
+  [Test]
   public void Queue_UsesTheParksQueueLineCapacity() {
     var park = NewPark();
     park.QueueLines.Add(new ParkQueueLine(0, (0, 0), 2, [(0, 0)]));

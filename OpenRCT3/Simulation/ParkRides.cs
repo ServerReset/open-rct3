@@ -24,11 +24,11 @@ public class ParkRides : OpenCobra.GDK.Game.System {
 
   private TimeSpan lastGameTime;
   // Per-ride counters, aligned with Park.Rides order.
-  private readonly long[] rideRiders;
-  private readonly long[] rideIncome;
-  private readonly double[] brokenUntil;
-  private readonly double[] downMinutes;
-  private readonly long[] rideBreakdowns;
+  private long[] rideRiders;
+  private long[] rideIncome;
+  private double[] brokenUntil;
+  private double[] downMinutes;
+  private long[] rideBreakdowns;
   private double gameMinutes;
   private double totalMinutes;
   private uint random = 0x2545F491;
@@ -115,7 +115,24 @@ public class ParkRides : OpenCobra.GDK.Game.System {
   /// <summary>In-game minutes a mechanic's inspection keeps a ride's breakdown chance low.</summary>
   public const double InspectionFreshMinutes = 90;
 
-  private readonly double[] inspectedAt;
+  private double[] inspectedAt;
+
+  // Rides can be built after this system starts; its per-ride state grows to
+  // match, and a new ride the archive stored as down starts broken.
+  private void EnsureRide(int rideIndex) {
+    if (rideIndex < brokenUntil.Length) return;
+    var old = brokenUntil.Length;
+    var size = Math.Max(rideIndex + 1, park.Rides.Count);
+    Array.Resize(ref rideRiders, size);
+    Array.Resize(ref rideIncome, size);
+    Array.Resize(ref brokenUntil, size);
+    Array.Resize(ref downMinutes, size);
+    Array.Resize(ref rideBreakdowns, size);
+    Array.Resize(ref inspectedAt, size);
+    Array.Fill(inspectedAt, double.NegativeInfinity, old, size - old);
+    for (var i = old; i < size && i < park.Rides.Count; i++)
+      if (park.Rides[i].ArchiveState != 0) brokenUntil[i] = RepairMinutes;
+  }
 
   /// <summary>Marks a ride as just inspected by a mechanic.</summary>
   public void MarkInspected(int rideIndex) {
@@ -143,6 +160,7 @@ public class ParkRides : OpenCobra.GDK.Game.System {
 
     gameMinutes += minutes;
     totalMinutes += minutes;
+    if (park.Rides.Count > 0) EnsureRide(park.Rides.Count - 1);
     // Ride downtime, for the percent the archive stores.
     for (var i = 0; i < downMinutes.Length; i++)
       if (gameMinutes < brokenUntil[i]) downMinutes[i] += minutes;
@@ -157,6 +175,7 @@ public class ParkRides : OpenCobra.GDK.Game.System {
   // One guest boarded a ride: count it, maybe break the ride, and charge the ticket.
   private void OnBoarded(int rideIndex) {
     if (rideIndex < 0 || rideIndex >= park.Rides.Count) return;
+    EnsureRide(rideIndex);
     // A broken ride serves nobody until it is repaired.
     if (gameMinutes < brokenUntil[rideIndex]) return;
     Riders++;

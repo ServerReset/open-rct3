@@ -25,9 +25,9 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   /// <summary>Guests who may wait when the park has no queue line for a ride.</summary>
   public const int DefaultQueueCapacity = 20;
 
-  private readonly double[] nextDispatch = new double[park.Rides.Count];
-  private readonly int[] served = new int[park.Rides.Count];
-  private readonly int[] waitingGuests = new int[park.Rides.Count];
+  private double[] nextDispatch = new double[park.Rides.Count];
+  private int[] served = new int[park.Rides.Count];
+  private int[] waitingGuests = new int[park.Rides.Count];
   private TimeSpan lastGameTime;
   private double gameMinutes;
 
@@ -72,6 +72,7 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   /// </summary>
   public double WaitMinutes(int rideIndex) {
     if (rideIndex < 0 || rideIndex >= park.Rides.Count) return 0;
+    EnsureRide(rideIndex);
     if (park.Rides[rideIndex].Kind == "stall") return 0;
     var seats = SeatsFor(rideIndex);
     if (seats <= 0) return 0;
@@ -95,6 +96,7 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   /// <param name="waiting">Whether the guest is already waiting in this ride's queue.</param>
   public RideAccess Access(int rideIndex, bool waiting) {
     if (rideIndex < 0 || rideIndex >= park.Rides.Count) return RideAccess.Board;
+    EnsureRide(rideIndex);
     // Shops and stalls serve everyone who walks up, while they have stock.
     if (park.Rides[rideIndex].Kind == "stall")
       return (StallOpen?.Invoke(rideIndex) ?? true) ? RideAccess.Board : RideAccess.GiveUp;
@@ -120,7 +122,8 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
 
   /// <summary>Counts one boarded rider against the ride's dispatch.</summary>
   public void OnBoarded(int rideIndex) {
-    if (rideIndex < 0 || rideIndex >= served.Length) return;
+    if (rideIndex < 0 || rideIndex >= park.Rides.Count) return;
+    EnsureRide(rideIndex);
     if (park.Rides[rideIndex].Kind == "stall") return;
     Advance(rideIndex);
     if (served[rideIndex] >= SeatsFor(rideIndex)) return;
@@ -130,8 +133,18 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
 
   /// <summary>Removes a waiting guest that left the queue without boarding.</summary>
   public void OnAbandoned(int rideIndex) {
-    if (rideIndex < 0 || rideIndex >= waitingGuests.Length) return;
+    if (rideIndex < 0 || rideIndex >= park.Rides.Count) return;
+    EnsureRide(rideIndex);
     waitingGuests[rideIndex] = Math.Max(0, waitingGuests[rideIndex] - 1);
+  }
+
+  // Rides can be built after this system starts; its per-ride state grows to match.
+  private void EnsureRide(int rideIndex) {
+    if (rideIndex < nextDispatch.Length) return;
+    var size = Math.Max(rideIndex + 1, park.Rides.Count);
+    Array.Resize(ref nextDispatch, size);
+    Array.Resize(ref served, size);
+    Array.Resize(ref waitingGuests, size);
   }
 
   private void Advance(int rideIndex) {

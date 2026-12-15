@@ -1403,6 +1403,27 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Rides_HandleRidesBuiltLater() {
+    var park = NewPark();
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    // The Ride tool adds a ride while the park runs.
+    park.Rides.Add(new ParkRide("ride", "Late", "test:anr",
+      Column: 6, Row: 0, TicketPrice: 100));
+
+    for (var i = 0; i < 600; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+    }
+
+    Assert.That(rides.StatsFor(0).Riders, Is.GreaterThan(0), "the new ride served guests");
+    Assert.That(rides.Riders, Is.GreaterThan(0));
+  }
+
+  [Test]
   public void Rides_KeepTheTypeTheyWereBuiltWith() {
     var park = NewPark();
     var economy = new ParkEconomy(park, new OpenRCT3.Simulation.ParkClock());
