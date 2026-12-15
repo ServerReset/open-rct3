@@ -309,6 +309,59 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     AttachGuestMarkers(gameHost.Game.Scene);
     AttachStaffMarkers(gameHost.Game.Scene);
     AttachParkGeometry(gameHost.Game.Scene, gameHost.Game.World);
+
+    // Game-facing information windows over the live simulation.
+    gameHost.Game.Scene.Windows.Add(new ParkWindows(
+      () => [
+        $"Park: {gameHost?.Game.World.Park?.ScenarioName ?? "Park"}",
+        $"Time: {parkClock?.Now:MMM d HH:mm}   Weather: {parkWeather?.Weather}",
+        $"Rating: {parkRating?.Rating ?? 0:F0}   Value: {gameHost?.Game.World.Park?.Value ?? 0:N0}",
+        $"Guests: {parkGuests?.Count ?? 0}   Cash: ${(parkEconomy?.CashDollars ?? 0):N0}",
+        $"Awards: {string.Join(", ", parkAwards?.Held ?? [])}",
+        $"Inspector: {parkInspector?.Report}"
+      ],
+      () => [
+        $"Cash: ${(parkEconomy?.CashDollars ?? 0):N0}   " +
+          $"Loan: ${((parkEconomy?.Loan ?? 0) / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar):N0}",
+        $"Entrance fee: ${((gameHost?.Game.World.Park?.EntranceFee ?? 0) / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar):N0}",
+        $"Entrance income: {parkGuests?.EntranceIncome ?? 0:N0}   Ride income: {parkRides?.Income ?? 0:N0}",
+        $"Guest spending: {parkGuests?.GuestSpending ?? 0:N0}",
+        $"Wages: staff {parkStaff?.Wages ?? 0:N0} mechanics {parkMechanics?.Wages ?? 0:N0} " +
+          $"guards {parkSecurity?.Wages ?? 0:N0} entertainers {parkEntertainers?.Wages ?? 0:N0}",
+        $"Marketing: {parkMarketing?.Spent ?? 0:N0}   Fines: {parkInspector?.Fines ?? 0:N0}"
+      ],
+      () => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null || target.Rides.Count == 0) return ["No rides."];
+        var lines = new List<string> { $"{target.Rides.Count} rides" };
+        for (var i = 0; i < target.Rides.Count; i++) {
+          var ride = target.Rides[i];
+          var stats = parkRides?.StatsFor(i) ?? (Riders: 0L, Income: 0L);
+          lines.Add($"{ride.Name} ({ride.Kind}) ${ride.TicketPrice / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar:F2}  " +
+            $"riders {stats.Riders}  income {stats.Income}  excitement {ride.Excitement:F1}  " +
+            $"{(parkRides?.IsBroken(i) ?? false ? "BROKEN " : "")}{(ride.UnderCover ? "indoor" : "")}");
+        }
+        return [.. lines];
+      },
+      () => [
+        $"Guests: {parkGuests?.Count ?? 0}   Arrivals: {parkGuests?.Arrivals ?? 0}   " +
+          $"Departures: {parkGuests?.Departures ?? 0}",
+        $"Unhappy left: {parkGuests?.UnhappyDepartures ?? 0}   Broke left: {parkGuests?.BrokeDepartures ?? 0}",
+        $"Average stay: {parkGuests?.AverageStay ?? 0:F0} min   Average spent: {parkGuests?.AverageSpent ?? 0:N0}",
+        $"In queue lines: {parkGuests?.InQueueLines ?? 0}   Waiting: {rideQueue?.Waiting ?? 0}",
+        $"Umbrellas: {parkGuests?.UmbrellasSold ?? 0} sold, {parkGuests?.UmbrellaHolders ?? 0} carried",
+        $"Vandalism: {parkGuests?.Vandalisms ?? 0} of {parkGuests?.VandalAttempts ?? 0} attempts",
+        $"Entertained: {parkGuests?.EntertainedMinutes ?? 0:F0} guest-minutes",
+        $"Leaving: {parkGuests?.Leaving ?? 0}   Entrances: {gameHost?.Game.World.Park?.Entrances.Count ?? 0}"
+      ],
+      () => [
+        $"Handymen: {parkStaff?.Handymen ?? 0}   Mechanics: {parkMechanics?.Mechanics ?? 0}",
+        $"Guards: {parkSecurity?.Guards ?? 0}   Entertainers: {parkEntertainers?.Entertainers ?? 0}",
+        $"Patrol areas: {(parkStaff?.Patrols ?? 0) + (parkSecurity?.Patrols ?? 0) + (parkEntertainers?.Patrols ?? 0)}",
+        $"Repairs: {parkMechanics?.Repaired ?? 0}   Inspections: {parkMechanics?.Inspections ?? 0}",
+        $"Guests turned away: {rideQueue?.TurnedAway ?? 0}   Weather closures: {rideQueue?.ClosedForWeather ?? 0}",
+        $"Stock left: {parkShops?.TotalStock ?? 0}   Restocked: {parkShops?.Restocked ?? 0}"
+      ]));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
