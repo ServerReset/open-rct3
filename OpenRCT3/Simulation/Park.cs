@@ -113,6 +113,9 @@ public class Park {
   /// <summary>Every placed scenery item, in file order.</summary>
   public List<ParkScenery> Scenery { get; } = [];
 
+  /// <summary>Tiles the park entrance stands on, when the archive stores one.</summary>
+  public List<(int X, int Y)> Entrances { get; } = [];
+
   /// <summary>Number of guest objects in the park file.</summary>
   public int Guests { get; private set; }
   /// <summary>Guest wallets in file order, as stored in the archive's CashInfo.</summary>
@@ -618,6 +621,10 @@ public class Park {
         Convert.ToInt32(placement.GetValueOrDefault("POSZ") ?? 0),
         Convert.ToSingle(placement.GetValueOrDefault("HEIGHT") ?? 0f),
         Convert.ToInt32(placement.GetValueOrDefault("DIRECTION") ?? 0)));
+      // The park entrance is a scenery item wearing the entrance behaviour.
+      if (HasBehaviour(dat, obj, "ParkEntranceBehaviour"))
+        Entrances.Add((Convert.ToInt32(placement.GetValueOrDefault("POSX") ?? 0),
+          Convert.ToInt32(placement.GetValueOrDefault("POSZ") ?? 0)));
     }
     // Each guest's money lives in its CashInfo dictionary, and its mood,
     // energy and nausea in CurrentHealth, all as 0-1 floats.
@@ -656,6 +663,16 @@ public class Park {
     reference is ulong id && dat.ObjectsById.TryGetValue(id, out var entry)
       ? entry.Values.GetValueOrDefault("SYMBOLNAME") as string ?? string.Empty
       : string.Empty;
+
+  // Whether a scenery item's behaviour array references an object of the type.
+  private static bool HasBehaviour(OpenCobra.OVL.Files.DatArchive dat, OpenCobra.OVL.Files.DatObject obj,
+    string typeName) {
+    if (obj.Values.GetValueOrDefault("BehaviourArray") is not System.Collections.IEnumerable list) return false;
+    foreach (var item in list)
+      if (item is ulong id && dat.ObjectsById.TryGetValue(id, out var entry) &&
+          entry.TypeName == typeName) return true;
+    return false;
+  }
 
   // Water bodies: a shared surface height plus the tiles each covers.
   private void LoadWater(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {

@@ -860,6 +860,51 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_ArriveAtTheEntrance() {
+    var park = NewPark(rides: 8);
+    park.Entrances.Add((0, 0));
+    for (var x = 0; x < 20; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    // Ten minutes: a few groups arrive and start walking from the gate.
+    for (var i = 0; i < 10; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+    }
+
+    Assert.That(guests.Count, Is.GreaterThan(0));
+    Assert.That(guests.Guests.All(guest => guest.TileX <= 5), Is.True,
+      "everyone came in through the entrance");
+  }
+
+  [Test]
+  public void Guests_WalkToTheEntranceBeforeLeaving() {
+    var park = NewPark(rides: 8);
+    park.Entrances.Add((0, 0));
+    for (var x = 0; x < 20; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    var sawLeaving = false;
+    for (var i = 0; i < 400 && !sawLeaving; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+      sawLeaving = guests.Guests.Any(guest => guest.Leaving);
+    }
+
+    Assert.That(sawLeaving, Is.True, "a guest heads for the entrance instead of vanishing");
+    // Give the walker time to reach the gate.
+    for (var i = 0; i < 100; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+    }
+    Assert.That(guests.Departures, Is.GreaterThan(0));
+  }
+
+  [Test]
   public void Rating_FallsWithLitter() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();

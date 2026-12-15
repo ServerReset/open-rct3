@@ -36,12 +36,13 @@ namespace OpenRCT3.Simulation;
 /// <param name="QueueRide">Index into Park.Rides the guest is waiting in line for, or -1.</param>
 /// <param name="Umbrella">Whether the guest is carrying an umbrella bought in the rain.</param>
 /// <param name="SourceIndex">Position among the park file's Guest objects, or -1 for guests who arrived later.</param>
+/// <param name="Leaving">Whether the guest is walking to the park entrance to leave.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
   double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
   ulong GroupId = 0, double Consuming = 0, int QueueRide = -1, bool Umbrella = false,
-  int SourceIndex = -1) {
+  int SourceIndex = -1, bool Leaving = false) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -109,6 +110,10 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   private readonly Dictionary<int, (int PathCount, Dictionary<(int X, int Y), int> Field)> distanceFields = [];
   // Archive guest indexes that have left the park, marked out of it on the next save.
   private readonly HashSet<int> departedSources = [];
+  // The entrance tile guests walk in and out on, and the distance to it.
+  private (int X, int Y)? entranceTile;
+  private Dictionary<(int X, int Y), int>? entranceField;
+  private int entrancePaths = -1;
   // Guests waiting in each queue line, head first, keyed like Park.QueueLines.
   private readonly List<List<long>> queueLineGuests = [];
 
@@ -254,12 +259,47 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     return minutes < opening || minutes >= closing;
   }
 
-  // Places a guest on a random path tile, when the park has any, heading for a placed ride.
+  // Places a guest on a path tile (at the park entrance when known), heading for a placed ride.
   private ParkGuest Enter(long id, double arrivedAt, double stay) {
     var guest = new ParkGuest(id, arrivedAt, stay);
     if (park.Paths.Count == 0) return guest;
-    var tile = park.Paths.Keys.ElementAt((int)(NextRandom() % park.Paths.Count));
+    var tile = EntranceTile() ?? park.Paths.Keys.ElementAt((int)(NextRandom() % park.Paths.Count));
     return guest with { TileX = tile.X, TileY = tile.Y, TargetRide = PickRide(guest) };
+  }
+
+  // The path tile guests walk in and out on: the one closest to the park entrance.
+  private (int X, int Y)? EntranceTile() {
+    if (entrancePaths != park.Paths.Count) {
+      entrancePaths = park.Paths.Count;
+      entranceTile = null;
+      entranceField = null;
+    }
+    if (entranceTile != null || park.Entrances.Count == 0 || park.Paths.Count == 0) return entranceTile;
+    var entrance = park.Entrances[0];
+    return entranceTile = park.Paths.Keys.OrderBy(path =>
+      Math.Abs(path.X - entrance.X) + Math.Abs(path.Y - entrance.Y)).First();
+  }
+
+  // Walking distance from every path tile to the entrance.
+  private Dictionary<(int X, int Y), int> EntranceField() {
+    if (entranceField != null) return entranceField;
+    var field = new Dictionary<(int X, int Y), int>();
+    if (EntranceTile() is { } gate) {
+      var queue = new Queue<(int X, int Y)>();
+      field[gate] = 0;
+      queue.Enqueue(gate);
+      while (queue.Count > 0) {
+        var tile = queue.Dequeue();
+        var next = field[tile] + 1;
+        foreach (var step in steps) {
+          var neighbour = (X: tile.X + step.X, Y: tile.Y + step.Y);
+          if (!park.Paths.ContainsKey(neighbour) || field.ContainsKey(neighbour)) continue;
+          field[neighbour] = next;
+          queue.Enqueue(neighbour);
+        }
+      }
+    }
+    return entranceField = field;
   }
 
   // A random ride that has a placement, or -1.
@@ -551,13 +591,18 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           continue;
         }
 
-        // Head for the target ride: prefer the neighbour that gets closer to it.
+        // Head for the target ride (or the entrance when leaving): prefer the
+        // neighbour that gets closer to it.
         var target = (X: -1, Y: -1);
-        if (guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count) {
+        if (guest.Leaving) {
+          if (EntranceTile() is { } exit) target = exit;
+        } else if (guest.TargetRide >= 0 && guest.TargetRide < park.Rides.Count) {
           var ride = park.Rides[guest.TargetRide];
           if (ride.Column >= 0 && ride.Row >= 0) target = (ride.Column, ride.Row);
         }
-        var field = target.X < 0 ? null : DistanceField(guest.TargetRide);
+        var field = guest.Leaving
+          ? EntranceField()
+          : target.X < 0 ? null : DistanceField(guest.TargetRide);
         var start = (int)(NextRandom() % 4);
         (int X, int Y)? best = null;
         var bestDistance = int.MaxValue;
@@ -575,6 +620,16 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
           best = next;
         }
         if (best == null) continue;
+        // Guests on their way out just walk; the departure pass removes them at the gate.
+        if (guest.Leaving) {
+          inPark[i] = guest with {
+            TileX = best.Value.X,
+            TileY = best.Value.Y,
+            Walked = guest.Walked + 1,
+            Energy = Math.Max(0, guest.Energy - EnergyPerTile)
+          };
+          continue;
+        }
         // The ride's tile may not be walkable, so standing next to it counts as arriving.
         var reachedTarget = target.X >= 0 && bestDistance <= 1;
         // Reaching a ride with a real queue line joins the line at its tail.
@@ -641,27 +696,37 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     }
 
     // Guests leave when the stay ends, or early when unhappy or broke, and a
-    // group leaves as a whole.
+    // group leaves as a whole. They walk to the entrance before they are gone.
     var leavingGroups = inPark
       .Where(guest => guest.GroupId != 0 &&
         (guest.LeavesAt <= gameMinutes || guest.Satisfaction <= 0 || guest.Wallet <= 0))
       .Select(guest => guest.GroupId).ToHashSet();
+    var gate = EntranceTile();
     for (var i = inPark.Count - 1; i >= 0; i--) {
       var guest = inPark[i];
-      if (guest.LeavesAt > gameMinutes && guest.Satisfaction > 0 && guest.Wallet > 0 &&
-          !leavingGroups.Contains(guest.GroupId)) continue;
+      var wantsOut = guest.LeavesAt <= gameMinutes || guest.Satisfaction <= 0 ||
+        guest.Wallet <= 0 || (guest.GroupId != 0 && leavingGroups.Contains(guest.GroupId));
+      if (!guest.Leaving) {
+        if (!wantsOut) continue;
+        // Count the reason once, when the guest turns to leave.
+        var early = guest.LeavesAt > gameMinutes;
+        if (early && guest.Satisfaction <= 0) UnhappyDepartures++;
+        if (early && guest.Wallet <= 0) BrokeDepartures++;
+        // A guest who leaves the park also leaves its queue.
+        if (guest.QueueRide >= 0) {
+          LeaveQueueLine(guest);
+          QueueAbandoned?.Invoke(guest.QueueRide);
+        }
+        guest = guest with { Leaving = true, QueueRide = -1, TargetRide = -1 };
+        inPark[i] = guest;
+      }
+      // The guest is gone once it reaches the gate (or at once when there is none).
+      if (gate != null &&
+          Math.Abs(guest.TileX - gate.Value.X) + Math.Abs(guest.TileY - gate.Value.Y) > 1) continue;
       inPark.RemoveAt(i);
       Departures++;
-      // A guest who leaves the park also leaves its queue.
-      if (guest.QueueRide >= 0) {
-        LeaveQueueLine(guest);
-        QueueAbandoned?.Invoke(guest.QueueRide);
-      }
       // Its archive entry is marked out of the park on the next save.
       if (guest.SourceIndex >= 0) departedSources.Add(guest.SourceIndex);
-      var early = guest.LeavesAt > gameMinutes;
-      if (early && guest.Satisfaction <= 0) UnhappyDepartures++;
-      if (early && guest.Wallet <= 0) BrokeDepartures++;
     }
 
     // Closing time sends everyone home.

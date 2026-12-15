@@ -249,9 +249,12 @@ public class ParkSaveTests {
     // Four in-game hours: guests whose stay ended have left by then.
     clock.Update(TimeSpan.FromSeconds(240));
     guests.Update(TimeSpan.Zero);
+    // Four more hours: guests who headed for the entrance finish the walk.
+    clock.Update(TimeSpan.FromSeconds(240));
+    guests.Update(TimeSpan.Zero);
     var states = guests.GuestStates();
-    var departed = states.FirstOrDefault(state => !state.InPark);
-    Assert.That(departed.FileIndex, Is.GreaterThanOrEqualTo(0), "some guest left");
+    Assert.That(states.Any(state => !state.InPark), Is.True, "some guest left");
+    var departed = states.First(state => !state.InPark);
     park.UpdateGuestStates(states);
 
     var path = Path.GetTempFileName();
@@ -273,6 +276,17 @@ public class ParkSaveTests {
     park.Scenery.Add(new ParkScenery("test:item", 0, 0, 0f, 0));
 
     Assert.That(park.Value, Is.EqualTo(500 + Park.SceneryValue));
+  }
+
+  [Test]
+  public void Load_ReadsTheParkEntrance() {
+    using var file = LoadFunValley();
+    var terrain = Terrain.FromDat(file.Archive);
+    var park = new Park();
+    park.LoadFrom(file.Archive, terrain);
+
+    Assert.That(park.Entrances, Is.Not.Empty, "the entrance scenery item is recognised");
+    Assert.That(park.Entrances.All(tile => tile.X >= 0 && tile.Y >= 0), Is.True);
   }
 
   [Test]
