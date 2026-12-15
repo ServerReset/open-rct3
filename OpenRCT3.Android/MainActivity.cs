@@ -331,7 +331,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"goals={parkGoals?.Completed.Count ?? 0}/{gameHost?.Game.World.Park?.Objectives.Count ?? 0} " +
         $"awards={parkAwards?.Held.Count ?? 0}:{string.Join('/', parkAwards?.Held ?? [])} " +
         $"inspector={parkInspector?.Passed ?? 0}/{parkInspector?.Failed ?? 0} fines={parkInspector?.Fines ?? 0} " +
-        $"queues={gameHost?.Game.World.Park?.QueueLines.Count ?? 0}");
+        $"queues={gameHost?.Game.World.Park?.QueueLines.Count ?? 0} value={gameHost?.Game.World.Park?.Value ?? 0}");
       summary.PostDelayed(LogSummary, 30000);
     }
     summary.PostDelayed(LogSummary, 30000);

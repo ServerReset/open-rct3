@@ -143,6 +143,8 @@ public class ParkSaveTests {
       float.IsFinite(ride.Excitement) && float.IsFinite(ride.Intensity) &&
       float.IsFinite(ride.Nausea)), Is.True);
     Assert.That(park.Rides.Any(ride => ride.UnderCover), Is.True, "some rides are indoors");
+    Assert.That(park.Rides.Any(ride => ride.AssessmentValue > 0), Is.True, "rides have a value");
+    Assert.That(park.Value, Is.GreaterThan(0));
   }
 
   [Test]
@@ -261,6 +263,16 @@ public class ParkSaveTests {
     } finally {
       File.Delete(path);
     }
+  }
+
+  [Test]
+  public void Value_SumsRideAssessmentsAndScenery() {
+    var park = new Park();
+    Assert.That(park.Value, Is.Zero);
+    park.Rides.Add(new ParkRide("ride", "Ride", "test:anr", AssessmentValue: 500));
+    park.Scenery.Add(new ParkScenery("test:item", 0, 0, 0f, 0));
+
+    Assert.That(park.Value, Is.EqualTo(500 + Park.SceneryValue));
   }
 
   [Test]

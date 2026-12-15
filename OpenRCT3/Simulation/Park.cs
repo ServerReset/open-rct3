@@ -90,6 +90,17 @@ public class Park {
   /// <summary>Every ride, stall and attraction, in file order.</summary>
   public List<ParkRide> Rides { get; } = [];
 
+  /// <summary>Value of one placed scenery item, in game units.</summary>
+  public const long SceneryValue = 50;
+
+  /// <summary>
+  /// The park's worth: the assessed value of its rides plus its placed scenery.
+  /// Unassessed rides store sentinels, so out-of-range values count as nothing.
+  /// </summary>
+  public long Value => Rides.Sum(ride => ride.AssessmentValue is > 0 and < 1_000_000
+      ? (long)ride.AssessmentValue : 0)
+    + (Scenery.Count * SceneryValue);
+
   /// <summary>Scenario goals per difficulty, when loaded from a park file.</summary>
   public List<ParkObjective> Objectives { get; } = [];
 
@@ -589,7 +600,8 @@ public class Park {
         Convert.ToInt32(obj.Values.GetValueOrDefault("State") ?? 0),
         ratings.X, ratings.Y, ratings.Z,
         Convert.ToInt32(obj.Values.GetValueOrDefault("Popularity") ?? 0),
-        underCover));
+        underCover,
+        Convert.ToSingle(assessments?.GetValueOrDefault("AssessmentValue") ?? 0f)));
       rideObjects.Add(obj);
     }
   }
