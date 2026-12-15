@@ -12,5 +12,6 @@ namespace OpenRCT3.Simulation;
 /// <param name="Available">Whether the type can be built at all.</param>
 /// <param name="Hidden">Whether the type is hidden from the player.</param>
 /// <param name="Invented">Whether the park has researched the type.</param>
+/// <param name="AttributeType">The archive's attraction type: 4 for shops and stalls, 1 for flat rides.</param>
 public sealed record ParkAttractionType(string Symbol, string Overlay = "",
-  bool Available = false, bool Hidden = false, bool Invented = false);
+  bool Available = false, bool Hidden = false, bool Invented = false, int AttributeType = 0);

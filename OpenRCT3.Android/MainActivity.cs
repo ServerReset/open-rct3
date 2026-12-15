@@ -1788,13 +1788,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3", "place ride: no terrain hit");
       return;
     }
+    var type = attractionSymbol.Length > 0 ? attractionSymbol : "test:anr";
+    var name = attractionSymbol.Length > 0 ? attractionSymbol : "New Ride";
+    var kind = world.Park.KindOf(type);
     var placed = parkEconomy != null
-      ? world.Park.TryBuildRide(column, row, parkEconomy,
-        name: attractionSymbol.Length > 0 ? attractionSymbol : "New Ride",
-        type: attractionSymbol.Length > 0 ? attractionSymbol : "test:anr")
-      : world.Park.TryPlaceRide(column, row,
-        name: attractionSymbol.Length > 0 ? attractionSymbol : "New Ride",
-        type: attractionSymbol.Length > 0 ? attractionSymbol : "test:anr");
+      ? world.Park.TryBuildRide(column, row, parkEconomy, name: name, type: type, kind: kind)
+      : world.Park.TryPlaceRide(column, row, name: name, type: type, kind: kind);
     global::Android.Util.Log.Info("OpenRCT3",
       $"place ride at {column},{row}: {(placed ? "ok" : "rejected")} " +
       $"(rides {world.Park.Rides.Count}, cash {parkEconomy?.Cash ?? 0})");

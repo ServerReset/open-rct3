@@ -338,6 +338,13 @@ public class ParkSaveTests {
       .Where(group => group.All(type => !type.Available || type.Hidden || !type.Invented))
       .Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
     Assert.That(unlocked.Any(neverUnlocked.Contains), Is.False);
+    var stallSymbol = park.Rides.Where(ride => ride.Kind == "stall")
+      .Select(ride => ride.Type.Split(':')[0]).First();
+    var rideSymbol = park.Rides.Where(ride => ride.Kind != "stall")
+      .Select(ride => ride.Type.Split(':')[0]).First();
+    Assert.That(park.KindOf(stallSymbol), Is.EqualTo("stall"), "shops build as stalls");
+    Assert.That(park.KindOf(rideSymbol), Is.EqualTo("ride"));
+    Assert.That(park.KindOf("NothingLikeThis"), Is.EqualTo("ride"));
   }
 
   [Test]

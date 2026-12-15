@@ -956,7 +956,8 @@ public class Park {
         obj.Values.GetValueOrDefault("OVERLAYFILENAME") as string ?? string.Empty,
         Convert.ToInt32(obj.Values.GetValueOrDefault("IsAvailable") ?? 0) != 0,
         Convert.ToInt32(obj.Values.GetValueOrDefault("IsHidden") ?? 0) != 0,
-        Convert.ToInt32(obj.Values.GetValueOrDefault("IsInvented") ?? 0) != 0));
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsInvented") ?? 0) != 0,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("ATTRTYPE") ?? 0)));
       attractionTypeObjects.Add(obj);
     }
   }
@@ -967,6 +968,15 @@ public class Park {
   public IEnumerable<string> UnlockedAttractions() =>
     AttractionTypes.Where(type => type.Available && !type.Hidden && type.Invented && type.Symbol.Length > 0)
       .Select(type => type.Symbol).Distinct(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>
+  /// The ride kind an attraction symbol builds as: <c>stall</c> for shops and stalls
+  /// (the archive's attribute type 4), <c>ride</c> otherwise.
+  /// </summary>
+  public string KindOf(string symbol) =>
+    AttractionTypes.FirstOrDefault(type =>
+      string.Equals(type.Symbol, symbol, StringComparison.OrdinalIgnoreCase))?.AttributeType == 4
+      ? "stall" : "ride";
 
   // Staff the park file saved: each role stands on its average tile when it has one.
   private void LoadStaff(OpenCobra.OVL.Files.DatArchive dat) {
