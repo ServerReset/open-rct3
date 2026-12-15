@@ -707,38 +707,44 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     global::Android.Util.Log.Info("OpenRCT3", $"hosted rides: {models} models, {park.Rides.Count} rides");
   }
 
-  private readonly Dictionary<long, Model> guestMarkers = [];
+  private readonly Dictionary<long, (Model Model, Mesh Mesh)> guestMarkers = [];
   private readonly List<Model> staffMarkers = [];
   /// <summary>Most guest markers drawn at once.</summary>
   private const int MaxGuestMarkers = 250;
 
-  // One marker per guest, moved from the snapshots the guests system publishes.
+  // One small person per guest, coloured by mood band, moved from the snapshots
+  // the guests system publishes.
   private void AttachGuestMarkers(Scene target) {
     if (parkGuests == null) return;
-    var mesh = BuildMarkerMesh(new Vector4(0.3f, 0.7f, 1f, 1f));
+    // The mood bands share three meshes; a guest swaps models when its band changes.
+    var happy = BuildPeepMesh(new Vector4(0.3f, 0.8f, 0.35f, 1f));
+    var neutral = BuildPeepMesh(new Vector4(0.3f, 0.6f, 1f, 1f));
+    var unhappy = BuildPeepMesh(new Vector4(0.95f, 0.35f, 0.3f, 1f));
     var material = new AndroidFlat();
     var main = new Handler(Looper.MainLooper!);
     parkGuests.Updated += snapshot => main.Post(() => {
       var seen = new HashSet<long>();
       foreach (var guest in snapshot.Where(g => g.TileX >= 0).Take(MaxGuestMarkers)) {
         seen.Add(guest.Id);
+        var mesh = guest.Satisfaction >= 60 ? happy : guest.Satisfaction >= 30 ? neutral : unhappy;
         var position = Matrix4x4.CreateTranslation(
           guest.TileX * OpenRCT3.Simulation.Park.TileSize,
           guest.TileY * OpenRCT3.Simulation.Park.TileSize,
-          1f);
-        if (guestMarkers.TryGetValue(guest.Id, out var model)) {
-          model.Transform.Matrix = position;
-        } else {
-          var marker = new Model(mesh) {
-            Material = material,
-            Transform = new Transform { Matrix = position }
-          };
-          target.Models.Add(marker);
-          guestMarkers[guest.Id] = marker;
+          0.2f);
+        if (guestMarkers.TryGetValue(guest.Id, out var entry)) {
+          entry.Model.Transform.Matrix = position;
+          if (entry.Mesh == mesh) continue;
+          target.Models.Remove(entry.Model);
         }
+        var marker = new Model(mesh) {
+          Material = material,
+          Transform = new Transform { Matrix = position }
+        };
+        target.Models.Add(marker);
+        guestMarkers[guest.Id] = (marker, mesh);
       }
       foreach (var id in guestMarkers.Keys.Where(id => !seen.Contains(id)).ToList()) {
-        target.Models.Remove(guestMarkers[id]);
+        target.Models.Remove(guestMarkers[id].Model);
         guestMarkers.Remove(id);
       }
     });
@@ -1045,6 +1051,37 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     ];
     List<uint> indices = [0, 1, 2, 0, 2, 3];
     return new Mesh(vertices, indices) { Name = "Marker" };
+  }
+
+  // A small low-poly person: a coloured body with a lighter head, about 1.3 metres tall.
+  private static Mesh BuildPeepMesh(Vector4 bodyColor) {
+    List<Vertex> vertices = [];
+    List<uint> indices = [];
+    var skin = new Vector4(0.93f, 0.78f, 0.62f, 1f);
+    void Box(Vector3 center, Vector3 half, Vector4 color) {
+      var first = (uint)vertices.Count;
+      (int X, int Y, int Z)[] corners = [
+        (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+        (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)
+      ];
+      foreach (var corner in corners)
+        vertices.Add(new Vertex {
+          Position = center + new Vector3(corner.X * half.X, corner.Y * half.Y, corner.Z * half.Z),
+          Normal = Vector3.UnitZ,
+          TexCoord = Vector2.Zero,
+          Color = color
+        });
+      uint[] faces = [
+        0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7,
+        0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5,
+        2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7
+      ];
+      foreach (var face in faces) indices.Add(first + face);
+    }
+    // Body from the feet to the shoulders, head above it.
+    Box(new Vector3(0, 0, 0.55f), new Vector3(0.18f, 0.18f, 0.55f), bodyColor);
+    Box(new Vector3(0, 0, 1.18f), new Vector3(0.12f, 0.12f, 0.12f), skin);
+    return new Mesh(vertices, indices) { Name = "Peep" };
   }
 
   private void CopyAsset(string asset, string target) {
