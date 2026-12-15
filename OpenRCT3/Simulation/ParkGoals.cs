@@ -37,6 +37,8 @@ public class ParkGoals(Park park, ParkClock clock, ParkGuests guests, ParkRides 
     "RepayLoanCondition" => economy.Loan <= 0 ? 0 : -1,
     // The stalls' takings stand in for the shops' profit.
     "ShopProfitCondition" => ShopIncome(),
+    // Coasters means tracked rides; its target comes from CmpVal, read as Value.
+    "CoasterCondition" => park.Rides.Count(ride => ride.Kind == "coaster"),
     _ => null
   };
 

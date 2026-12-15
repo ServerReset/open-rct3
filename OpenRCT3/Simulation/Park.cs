@@ -528,7 +528,9 @@ public class Park {
         conditions[difficulty] = list = [];
       list.Add(new ParkGoalCondition(
         obj.TypeName,
-        Convert.ToInt64(obj.Values.GetValueOrDefault("Value") ?? 0),
+        // Coaster goals store their target in CmpVal instead of Value.
+        Convert.ToInt64(obj.Values.GetValueOrDefault("Value")
+          ?? obj.Values.GetValueOrDefault("CmpVal") ?? 0),
         Convert.ToInt32(obj.Values.GetValueOrDefault("Consistant") ?? 0)));
     }
 

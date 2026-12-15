@@ -1254,6 +1254,28 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Goals_CountCoastersTowardTheirTarget() {
+    var park = NewPark(rides: 1);
+    park.Rides.Add(new ParkRide("coaster", "Coaster", "test:anr", Column: 7, Row: 0));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var rating = new ParkRating(park, guests, clock);
+    var goals = new ParkGoals(park, clock, guests, rides, rating, economy);
+
+    var oneCoaster = new ParkGoalCondition("CoasterCondition", 1, 0);
+    var twoCoasters = new ParkGoalCondition("CoasterCondition", 2, 0);
+    Assert.That(goals.IsMet(oneCoaster), Is.True);
+    Assert.That(goals.IsMet(twoCoasters), Is.False);
+
+    park.Rides.Add(new ParkRide("coaster", "Second", "test:anr", Column: 8, Row: 0));
+    Assert.That(goals.IsMet(twoCoasters), Is.True);
+    // Plain rides are not coasters.
+    Assert.That(goals.CurrentFor(new ParkGoalCondition("CoasterCondition", 0, 0)), Is.EqualTo(2));
+  }
+
+  [Test]
   public void Goals_CheckLoanRepaymentAndShopProfit() {
     var park = NewPark();
     park.Rides.Add(new ParkRide("stall", "Fries", "test:anr", Column: 6, Row: 0, TicketPrice: 50));
