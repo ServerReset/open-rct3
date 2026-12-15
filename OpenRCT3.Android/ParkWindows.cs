@@ -73,8 +73,10 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         if (adjustPrice == null) continue;
         ImGui.SameLine();
         if (ImGui.Button($"-$##{row.Index}")) adjustPrice(row.Index, -100);
+        ButtonRect?.Invoke($"cheaper{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         ImGui.SameLine();
         if (ImGui.Button($"+$##{row.Index}")) adjustPrice(row.Index, 100);
+        ButtonRect?.Invoke($"pricier{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
       }
       ImGui.EndChild();
     } else {
