@@ -910,6 +910,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // A local keeps the compiler's null analysis across the calls below.
     var sc = scene;
     world = loaded;
+    sceneryCatalogCache = null;
     StartSimulation(loaded);
     AttachRideCarMarkers(sc);
     var terrain = loaded.Terrain;
@@ -1295,7 +1296,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                   ImGui.Checkbox("Scenery tool", ref sceneryTool);
                   if (sceneryTool) {
                     // The park's researched catalog first, then what it already has placed.
-                    var candidates = parkInfo.UnlockedScenery().OrderBy(sym => sym).ToList();
+                    // Sorted once: the catalog does not change while the park runs.
+                    sceneryCatalogCache ??= parkInfo.UnlockedScenery().OrderBy(sym => sym).ToList();
+                    var candidates = sceneryCatalogCache;
                     if (candidates.Count == 0)
                       candidates = parkInfo.Scenery.Select(sc => sc.Symbol)
                         .Where(sym => sym.Length > 0).Distinct().OrderBy(sym => sym).ToList();
@@ -1816,6 +1819,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private bool sceneryTool;
   private bool patrolTool;
   private string sceneryToolSymbol = "";
+  // The sorted unlocked scenery list; rebuilt when a park loads.
+  private List<string>? sceneryCatalogCache;
   private bool moved;
   private float downX, downY;
   private float lastTouchX, lastTouchY;
