@@ -22,11 +22,9 @@ public class FunValleySimulation {
     return DatArchive.Load(path);
   }
 
-  [Test]
-  public void FunValley_GuestsRideItsRides() {
-    using var dat = LoadFunValley();
-    var park = new Park();
-    park.LoadFrom(dat, Terrain.FromDat(dat));
+  // The park as the Android head wires it: guests, rides and the ride queue.
+  private static (ParkClock Clock, ParkGuests Guests, ParkRides Rides, RideQueue Queue)
+    SystemsFor(Park park) {
     // Midday, inside the park's 07:00-02:00 opening hours.
     var clock = new ParkClock(new DateTime(2004, 3, 1, 12, 0, 0));
     var economy = new ParkEconomy(park, clock);
@@ -36,8 +34,32 @@ public class FunValleySimulation {
     guests.Access = (rideIndex, waiting) => queue.Access(rideIndex, waiting);
     guests.RideBoarded += rideIndex => queue.OnBoarded(rideIndex);
     guests.QueueAbandoned += rideIndex => queue.OnAbandoned(rideIndex);
+    return (clock, guests, rides, queue);
+  }
 
-    // Six in-game hours: one real second is one in-game minute, stepped in twos.
+  // Runs the systems for a number of in-game hours (one real second is one
+  // in-game minute, stepped in twos) and returns a signature of the end state.
+  private static string Run(Park park, int hours) {
+    var (clock, guests, rides, queue) = SystemsFor(park);
+    for (var step = 0; step < hours * 30; step++) {
+      clock.Update(TimeSpan.FromSeconds(2));
+      guests.Update(TimeSpan.Zero);
+      rides.Update(TimeSpan.Zero);
+      queue.Update(TimeSpan.Zero);
+    }
+    return $"guests={guests.Guests.Count} riders={rides.Riders} income={rides.Income} " +
+      $"onRide={guests.OnRides} leaving={guests.Leaving} " +
+      $"wallet={guests.Guests.Sum(g => g.Wallet)} sat={guests.Guests.Sum(g => g.Satisfaction):F2}";
+  }
+
+  [Test]
+  public void FunValley_GuestsRideItsRides() {
+    using var dat = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(dat, Terrain.FromDat(dat));
+    var (clock, guests, rides, queue) = SystemsFor(park);
+
+    // Six in-game hours.
     for (var step = 0; step < 180; step++) {
       clock.Update(TimeSpan.FromSeconds(2));
       guests.Update(TimeSpan.Zero);
@@ -52,5 +74,25 @@ public class FunValleySimulation {
     Assert.That(guests.OnRides, Is.GreaterThan(0), "some guests are on a ride right now");
     Assert.That(guests.Guests.Where(g => g.QueueRide < 0).All(g => g.QueueMinutes == 0), Is.True,
       "queue time only counts while queuing");
+  }
+
+  [Test]
+  public void FunValley_SavingDoesNotChangeTheSimulation() {
+    using var dat = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(dat, Terrain.FromDat(dat));
+    var direct = Run(park, 2);
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path))
+        reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      Assert.That(Run(reloaded, 2), Is.EqualTo(direct),
+        "a saved and reloaded park behaves exactly like the original");
+    } finally {
+      File.Delete(path);
+    }
   }
 }
