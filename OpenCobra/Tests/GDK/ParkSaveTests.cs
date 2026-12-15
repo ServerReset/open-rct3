@@ -324,6 +324,19 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsWeather() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    Assert.That(park.Weather.Type, Is.Zero);
+    Assert.That(park.Weather.Temperature, Is.EqualTo(27));
+    Assert.That(park.Weather.ForecastTemperature, Is.EqualTo(27));
+    Assert.That(park.Weather.SequenceDelay, Is.EqualTo(4).Within(0.001));
+    Assert.That(park.Weather.WindSpeed, Is.EqualTo(0.55f).Within(0.01f));
+  }
+
+  [Test]
   public void Load_ReadsAnimals() {
     using var file = LoadFunValley();
     var park = new Park();
@@ -358,6 +371,26 @@ public class ParkSaveTests {
       .Where(pair => pair.ride.Kind == "stall").Select(pair => pair.index).ToList();
     Assert.That(stalls, Is.Not.Empty);
     Assert.That(stalls.All(park.VendorStalls.Contains), Is.True, "every stall has a vendor");
+  }
+
+  [Test]
+  public void Save_WritesBackWeather() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    park.Weather.Type = 3;
+    park.Weather.Temperature = 12;
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path)) reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      Assert.That(reloaded.Weather.Type, Is.EqualTo(3));
+      Assert.That(reloaded.Weather.Temperature, Is.EqualTo(12));
+    } finally {
+      File.Delete(path);
+    }
   }
 
   [Test]

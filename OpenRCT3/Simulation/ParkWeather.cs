@@ -7,6 +7,29 @@ using OpenCobra.GDK.Game;
 namespace OpenRCT3.Simulation;
 
 /// <summary>
+/// The park's weather as the park file stores it (the Weather object): the current and
+/// forecast type, temperatures, wind and how long the current weather has lasted.
+/// </summary>
+public sealed class ParkWeatherState {
+  /// <summary>Current weather type index.</summary>
+  public int Type { get; set; }
+  /// <summary>Forecast weather type index.</summary>
+  public int ForecastType { get; set; }
+  /// <summary>Current temperature, in the game's degrees.</summary>
+  public int Temperature { get; set; }
+  /// <summary>Forecast temperature.</summary>
+  public int ForecastTemperature { get; set; }
+  /// <summary>How long the current weather has lasted, in game units.</summary>
+  public double SequenceDelay { get; set; }
+  /// <summary>How long the forecast has lasted, in game units.</summary>
+  public double ForecastDelay { get; set; }
+  /// <summary>Wind speed.</summary>
+  public float WindSpeed { get; set; }
+  /// <summary>The scenario's climate index.</summary>
+  public int Climate { get; set; }
+}
+
+/// <summary>
 /// Cycles the park's weather and tells the guest simulation how many guests
 /// still feel like coming.
 /// </summary>
@@ -14,7 +37,7 @@ namespace OpenRCT3.Simulation;
 /// Every few in-game hours the sky rolls a new state, usually keeping the
 /// current one. Rain and storms keep guests away; sunshine draws them in.
 /// </remarks>
-public class ParkWeather(ParkClock clock) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
+public class ParkWeather(ParkClock clock, ParkWeatherState? saved = null) : OpenCobra.GDK.Game.System(PipelinePhase.Update) {
   /// <summary>In-game hours one weather state lasts before it is rolled again.</summary>
   public const double HoursPerState = 3;
 
@@ -35,7 +58,17 @@ public class ParkWeather(ParkClock clock) : OpenCobra.GDK.Game.System(PipelinePh
   private TimeSpan lastGameTime;
 
   /// <summary>The current weather.</summary>
-  public Kind Weather { get; private set; } = Kind.Sunny;
+  public Kind Weather { get; private set; } =
+    saved?.Type switch { 1 => Kind.Cloudy, 2 => Kind.Rain, 3 => Kind.Storm, _ => Kind.Sunny };
+  /// <summary>The archive's weather type for the current weather, written back on save.</summary>
+  public int ArchiveType => Weather switch {
+    Kind.Cloudy => 1,
+    Kind.Rain => 2,
+    Kind.Storm => 3,
+    _ => 0
+  };
+  /// <summary>Temperature carried from the park file.</summary>
+  public int Temperature => saved?.Temperature ?? 0;
   /// <summary>How many state changes have happened, for diagnostics.</summary>
   public int Changes { get; private set; }
 

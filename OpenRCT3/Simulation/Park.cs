@@ -38,6 +38,8 @@ public class Park {
   private readonly List<OpenCobra.OVL.Files.DatObject> researchObjects = [];
   /// <summary>The park's SimpleResearch object, for write-back.</summary>
   private OpenCobra.OVL.Files.DatObject? simpleResearchObject;
+  /// <summary>The park's Weather object, for write-back.</summary>
+  private OpenCobra.OVL.Files.DatObject? weatherObject;
   /// <summary>Guest objects in file order, for write-back.</summary>
   private readonly List<OpenCobra.OVL.Files.DatObject> guestObjects = [];
   /// <summary>Live guest states to write back on save, or null to keep the archive's.</summary>
@@ -109,6 +111,9 @@ public class Park {
 
   /// <summary>Free-roaming animals (ducks, seagulls), from the park file.</summary>
   public List<ParkAnimal> Animals { get; } = [];
+
+  /// <summary>The park's weather state, from the park file's Weather object.</summary>
+  public ParkWeatherState Weather { get; } = new();
 
   /// <summary>Value of one placed scenery item, in game units.</summary>
   public const long SceneryValue = 50;
@@ -265,6 +270,7 @@ public class Park {
     LoadShopItems(dat);
     LoadMessages(dat);
     LoadAnimals(dat);
+    LoadWeather(dat);
     LoadTrackPieces(dat);
     LoadQueueLines(dat);
     LoadScenery(dat);
@@ -417,6 +423,15 @@ public class Park {
       if (research.Values.GetValueOrDefault("ResearchPriorities") is List<object> priorities)
         for (var i = 0; i < Math.Min(priorities.Count, ResearchPriorities.Count); i++)
           priorities[i] = ResearchPriorities[i];
+    }
+    if (weatherObject is { } weather) {
+      SetTyped(weather.Values, "Type", Weather.Type);
+      SetTyped(weather.Values, "ForecastType", Weather.ForecastType);
+      SetTyped(weather.Values, "Temperature", Weather.Temperature);
+      SetTyped(weather.Values, "ForecastTemperature", Weather.ForecastTemperature);
+      SetTyped(weather.Values, "SequenceDelay", Weather.SequenceDelay);
+      SetTyped(weather.Values, "ForecastDelay", Weather.ForecastDelay);
+      SetTyped(weather.Values, "WindSpeed", Weather.WindSpeed);
     }
     if (guestStates != null)
       foreach (var state in guestStates) {
@@ -849,6 +864,20 @@ public class Park {
       if (obj.Values.GetValueOrDefault("TargetPos") is not System.Numerics.Vector3 position) continue;
       Animals.Add(new ParkAnimal(kind, position));
     }
+  }
+
+  // The park's weather: current and forecast state plus wind and fog settings.
+  private void LoadWeather(OpenCobra.OVL.Files.DatArchive dat) {
+    if (dat.OfType("Weather").FirstOrDefault() is not { } weather) return;
+    weatherObject = weather;
+    Weather.Type = Convert.ToInt32(weather.Values.GetValueOrDefault("Type") ?? 0);
+    Weather.ForecastType = Convert.ToInt32(weather.Values.GetValueOrDefault("ForecastType") ?? 0);
+    Weather.Temperature = Convert.ToInt32(weather.Values.GetValueOrDefault("Temperature") ?? 0);
+    Weather.ForecastTemperature = Convert.ToInt32(weather.Values.GetValueOrDefault("ForecastTemperature") ?? 0);
+    Weather.SequenceDelay = Convert.ToDouble(weather.Values.GetValueOrDefault("SequenceDelay") ?? 0.0);
+    Weather.ForecastDelay = Convert.ToDouble(weather.Values.GetValueOrDefault("ForecastDelay") ?? 0.0);
+    Weather.WindSpeed = Convert.ToSingle(weather.Values.GetValueOrDefault("WindSpeed") ?? 0f);
+    Weather.Climate = Convert.ToInt32(weather.Values.GetValueOrDefault("Climate") ?? 0);
   }
 
   // Placed scenery items and the guest population.

@@ -10,6 +10,24 @@ namespace OpenCobra.Tests.GDK;
 [TestFixture]
 public class ParkWeatherTests {
   [Test]
+  public void Weather_ResumesFromTheSavedState() {
+    var saved = new ParkWeatherState { Type = 2, Temperature = 27 };
+    var weather = new ParkWeather(new ParkClock(), saved);
+    Assert.That(weather.Weather, Is.EqualTo(ParkWeather.Kind.Rain));
+    Assert.That(weather.ArchiveType, Is.EqualTo(2), "the archive type round-trips");
+    Assert.That(weather.Temperature, Is.EqualTo(27));
+    Assert.That(weather.ClosesRides, Is.False, "only storms close the rides");
+
+    saved.Type = 3;
+    Assert.That(new ParkWeather(new ParkClock(), saved).ClosesRides, Is.True);
+
+    // Nothing saved: the usual sunny start.
+    var fresh = new ParkWeather(new ParkClock());
+    Assert.That(fresh.Weather, Is.EqualTo(ParkWeather.Kind.Sunny));
+    Assert.That(fresh.ArchiveType, Is.Zero);
+  }
+
+  [Test]
   public void Weather_RollsOverTheDay() {
     var clock = new ParkClock();
     var weather = new ParkWeather(clock);

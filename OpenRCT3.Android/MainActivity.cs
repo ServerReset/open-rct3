@@ -655,7 +655,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       rideQueue = new OpenRCT3.Simulation.RideQueue(target.Park, parkClock);
       target.AddSystem(rideQueue);
       rideQueue.Start();
-      parkWeather = new OpenRCT3.Simulation.ParkWeather(parkClock);
+      parkWeather = new OpenRCT3.Simulation.ParkWeather(parkClock, target.Park?.Weather);
       target.AddSystem(parkWeather);
       parkWeather.Start();
       parkMarketing = new OpenRCT3.Simulation.ParkMarketing(parkClock, parkEconomy);
@@ -1537,6 +1537,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     if (gameHost?.Game.World.Park is not { } park) return;
     if (parkEconomy != null) park.UpdateMoney(parkEconomy.Cash, parkEconomy.Loan);
     if (parkClock != null) park.UpdateTime(parkClock.Now);
+    if (parkWeather != null) park.Weather.Type = parkWeather.ArchiveType;
     park.UpdateGuests(parkGuests?.Count ?? 0, parkRating?.Rating ?? 0);
     if (parkGuests != null) park.UpdateGuestStates(parkGuests.GuestStates());
     if (parkRides == null) return;
