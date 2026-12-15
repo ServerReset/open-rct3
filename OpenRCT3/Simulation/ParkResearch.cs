@@ -69,6 +69,7 @@ public class ParkResearch(Park park, ParkClock clock, ParkEconomy economy)
       if (next.Budget >= next.DevelopCost) {
         next = next with { Budget = next.Budget - next.DevelopCost, Level = next.Level + 1, Invented = true };
         LevelsGained++;
+        UnlockFor(category.Name);
       }
       park.ResearchCategories[index] = next;
     }
@@ -76,6 +77,27 @@ public class ParkResearch(Park park, ParkClock clock, ParkEconomy economy)
     Spent += budget;
     park.ResearchMoneySpent += budget;
     return budget;
+  }
+
+  /// <summary>Scenery items the park's research has invented, since the park loaded.</summary>
+  public int Invented { get; private set; }
+
+  // A category names its themed set: "Adventure" covers Style\Themed\Adventure and
+  // "FrightNight_Unlockable" covers Themed\FrightNight. A level-up invents the first
+  // matching item that is not invented yet.
+  private void UnlockFor(string categoryName) {
+    const string unlockable = "_Unlockable";
+    var theme = categoryName.EndsWith(unlockable, StringComparison.OrdinalIgnoreCase)
+      ? categoryName[..^unlockable.Length] : categoryName;
+    for (var i = 0; i < park.SceneryTypes.Count; i++) {
+      var type = park.SceneryTypes[i];
+      if (type.Invented || !type.Available || type.Hidden) continue;
+      if (!type.Overlay.Contains($"Themed\\{theme}\\", StringComparison.OrdinalIgnoreCase) &&
+          !type.Overlay.StartsWith($"Style\\{theme}\\", StringComparison.OrdinalIgnoreCase)) continue;
+      park.SceneryTypes[i] = type with { Invented = true };
+      Invented++;
+      return;
+    }
   }
 
   public override void Update(TimeSpan delta) {

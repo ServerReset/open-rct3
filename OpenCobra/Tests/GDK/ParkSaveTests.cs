@@ -371,6 +371,27 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackSceneryUnlocks() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    var index = park.SceneryTypes.FindIndex(type => !type.Invented);
+    Assert.That(index, Is.GreaterThanOrEqualTo(0));
+    park.SceneryTypes[index] = park.SceneryTypes[index] with { Invented = true };
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path)) reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      Assert.That(reloaded.SceneryTypes[index].Invented, Is.True,
+        "a researched item stays invented after a save");
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_WritesBackAnimalPositions() {
     using var file = LoadFunValley();
     var park = new Park();

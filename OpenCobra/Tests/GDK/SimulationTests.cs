@@ -1049,6 +1049,49 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Research_UnlocksThemedScenery() {
+    var park = NewPark();
+    park.ResearchMonthlyBudget = 100;
+    park.ResearchCategories.Add(new ParkResearchCategory("Adventure", Level: 0, DevelopCost: 10, Available: true));
+    park.SceneryTypes.Add(new ParkSceneryType("AdvTree",
+      "Style\\Themed\\Adventure\\style", Available: true, Invented: false));
+    park.SceneryTypes.Add(new ParkSceneryType("SpaceTree",
+      "Style\\Themed\\Space\\style", Available: true, Invented: false));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var research = new ParkResearch(park, clock, economy);
+
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+
+    Assert.That(research.LevelsGained, Is.EqualTo(1));
+    Assert.That(park.SceneryTypes[0].Invented, Is.True, "the category's themed item is invented");
+    Assert.That(park.SceneryTypes[1].Invented, Is.False, "other themes stay locked");
+    Assert.That(research.Invented, Is.EqualTo(1));
+  }
+
+  [Test]
+  public void Research_UnlockableCategoriesMatchTheirTheme() {
+    var park = NewPark();
+    park.ResearchMonthlyBudget = 100;
+    park.ResearchCategories.Add(new ParkResearchCategory("FrightNight_Unlockable",
+      Level: 0, DevelopCost: 10, Available: true));
+    park.SceneryTypes.Add(new ParkSceneryType("SpookyTree",
+      "Style\\Themed\\FrightNight\\style", Available: true, Invented: false));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var research = new ParkResearch(park, clock, new ParkEconomy(park, clock));
+
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+    clock.Update(TimeSpan.FromDays(40));
+    research.Update(TimeSpan.Zero);
+
+    Assert.That(park.SceneryTypes[0].Invented, Is.True);
+  }
+
+  [Test]
   public void Research_PriorityGetsMoreOfTheBudget() {
     var park = NewPark();
     park.ResearchMonthlyBudget = 100;
