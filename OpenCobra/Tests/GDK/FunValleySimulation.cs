@@ -50,5 +50,7 @@ public class FunValleySimulation {
       $"the park's rides served riders (got {rides.Riders})");
     Assert.That(rides.Income, Is.GreaterThan(0), "riders pay for their rides");
     Assert.That(guests.OnRides, Is.GreaterThan(0), "some guests are on a ride right now");
+    Assert.That(guests.Guests.Where(g => g.QueueRide < 0).All(g => g.QueueMinutes == 0), Is.True,
+      "queue time only counts while queuing");
   }
 }

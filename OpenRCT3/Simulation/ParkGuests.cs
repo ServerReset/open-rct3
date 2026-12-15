@@ -39,12 +39,14 @@ namespace OpenRCT3.Simulation;
 /// <param name="Leaving">Whether the guest is walking to the park entrance to leave.</param>
 /// <param name="OnRide">In-game minutes left on the ride the guest is on, or 0.</param>
 /// <param name="LastRide">Index into Park.Rides of the ride the guest was last on, or -1.</param>
+/// <param name="QueueMinutes">In-game minutes the guest has waited in its current queue, or 0.</param>
 public sealed record ParkGuest(long Id, double ArrivedAt, double StayMinutes, long Spent = 0,
   int TileX = -1, int TileY = -1, long Walked = 0, int TargetRide = -1, double Satisfaction = 100,
   double Hunger = 0, double Thirst = 0, long Wallet = ParkGuests.StartingWallet, double Energy = 100,
   double Nausea = 0, ulong FavouriteRide = 0, int RidesTaken = 0, int NauseaTolerance = 0,
   ulong GroupId = 0, double Consuming = 0, int QueueRide = -1, bool Umbrella = false,
-  int SourceIndex = -1, bool Leaving = false, double OnRide = 0, int LastRide = -1) {
+  int SourceIndex = -1, bool Leaving = false, double OnRide = 0, int LastRide = -1,
+  double QueueMinutes = 0) {
   /// <summary>In-game minute the guest leaves.</summary>
   public double LeavesAt => ArrivedAt + StayMinutes;
 }
@@ -86,6 +88,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double NauseaRecoveryPerMinute = 0.5;
   /// <summary>In-game minutes a meal or drink keeps a guest sated.</summary>
   public const double ConsumingMinutes = 10;
+  /// <summary>In-game minutes of queueing that double the mood drain.</summary>
+  public const double QueuePatienceMinutes = 30;
   /// <summary>Chance in 1/1000 per guest-minute that a walking guest drops litter.</summary>
   public const int LitterChancePerMille = 1;
   /// <summary>Satisfaction below which a guest may vandalize the park.</summary>
@@ -479,9 +483,13 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
       var hunger = eating ? guest.Hunger : Math.Min(100, guest.Hunger + HungerPerMinute * minutes);
       var thirst = eating ? guest.Thirst : Math.Min(100, guest.Thirst + ThirstPerMinute * minutes);
       var soaking = raining && !guest.Umbrella;
+      // Waiting in line is tedious: the mood drains faster the longer the wait.
+      var queueMinutes = guest.QueueRide >= 0 ? guest.QueueMinutes + minutes : 0;
+      var queueDrain = 1 + queueMinutes / QueuePatienceMinutes;
       // Hunger, thirst and tiredness all make the stay less enjoyable, and rain soaks guests without an umbrella.
       var decay = SatisfactionDecayPerMinute * minutes *
         (1 + (hunger + thirst) / 200 + (100 - guest.Energy) / 200 + guest.Nausea / 100) *
+        queueDrain *
         (soaking ? RainDecayMultiplier : 1);
       var consuming = Math.Max(0, guest.Consuming - minutes);
       // A soaked guest with money and a shop in the park buys an umbrella.
@@ -518,6 +526,7 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         Hunger = hunger,
         Thirst = thirst,
         Consuming = consuming,
+        QueueMinutes = queueMinutes,
         Energy = Math.Min(100, guest.Energy + EnergyRecoveryPerMinute * minutes),
         Nausea = Math.Max(0, guest.Nausea - NauseaRecoveryPerMinute * minutes),
         Satisfaction = mood
@@ -737,6 +746,11 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         inPark[index] = member with { TargetRide = lead.TargetRide, QueueRide = -1 };
       }
     }
+
+    // Queue time only counts while queuing: a guest who just left the line starts over.
+    for (var i = 0; i < inPark.Count; i++)
+      if (inPark[i].QueueRide < 0 && inPark[i].QueueMinutes != 0)
+        inPark[i] = inPark[i] with { QueueMinutes = 0 };
 
     // Guests leave when the stay ends, or early when unhappy or broke, and a
     // group leaves as a whole. They walk to the entrance before they are gone.
