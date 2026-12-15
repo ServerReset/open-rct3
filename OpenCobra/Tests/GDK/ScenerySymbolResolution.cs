@@ -88,4 +88,31 @@ public class ScenerySymbolResolution {
       $"{missingTextures.Count} sub-mesh textures do not resolve: " +
       string.Join(", ", missingTextures.Take(10)));
   }
+
+  [Test]
+  public void WholeInstallScenery_ResolvesExceptKnownDataGap() {
+    var rct3 = Rct3Path();
+    if (string.IsNullOrEmpty(rct3)) Assert.Ignore("Cannot find RCT3. Skipping integration test.");
+
+    var paths = Directory.GetFiles(rct3!, "*.ovl", SearchOption.AllDirectories);
+    var symbols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var path in paths) {
+      using var ovl = OpenCobra.OVL.Ovl.Load(path);
+      foreach (var key in ovl.Keys)
+        if (key.Type == FileType.SceneryItem) symbols.Add(key.Name);
+    }
+    Assert.That(symbols, Is.Not.Empty);
+
+    using var index = SceneryAssetIndex.Build(paths);
+    // Every tenth symbol keeps this quick, plus the one known gap so it stays pinned:
+    // its SID names Concrete_Entrance2_1x1:svd, which no archive in the install holds.
+    var knownGap = "Concrete_Entrance2_1x1";
+    var sample = symbols.OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
+      .Where((_, position) => position % 10 == 0).Append(knownGap).Distinct().ToList();
+    var missing = sample.Where(symbol => index.LoadShape(symbol) == null).ToList();
+
+    Assert.That(missing, Is.SubsetOf(new[] { knownGap }),
+      $"{missing.Count} of {sample.Count} sampled scenery symbols have no shape: " +
+      string.Join(", ", missing));
+  }
 }
