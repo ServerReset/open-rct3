@@ -826,14 +826,18 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           guest.TileX * OpenRCT3.Simulation.Park.TileSize,
           guest.TileY * OpenRCT3.Simulation.Park.TileSize,
           0.2f);
+        // The tapped guest stands out from the crowd.
+        var matrix = guest.Id == selectedGuestId
+          ? Matrix4x4.CreateScale(2.5f) * position
+          : position;
         if (guestMarkers.TryGetValue(guest.Id, out var entry)) {
-          entry.Model.Transform.Matrix = position;
+          entry.Model.Transform.Matrix = matrix;
           if (entry.Mesh == mesh) continue;
           target.Models.Remove(entry.Model);
         }
         var marker = new Model(mesh) {
           Material = material,
-          Transform = new Transform { Matrix = position }
+          Transform = new Transform { Matrix = matrix }
         };
         target.Models.Add(marker);
         guestMarkers[guest.Id] = (marker, mesh);
