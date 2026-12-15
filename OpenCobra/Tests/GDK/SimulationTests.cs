@@ -951,6 +951,20 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Park_SetsTicketPrices() {
+    var park = NewPark(rides: 2);
+    Assert.That(park.Rides[0].TicketPrice, Is.EqualTo(100));
+
+    Assert.That(park.SetTicketPrice(0, 450), Is.True);
+    Assert.That(park.Rides[0].TicketPrice, Is.EqualTo(450));
+    Assert.That(park.Rides[1].TicketPrice, Is.EqualTo(100), "other rides keep theirs");
+
+    Assert.That(park.SetTicketPrice(0, -5), Is.True);
+    Assert.That(park.Rides[0].TicketPrice, Is.Zero, "prices never go negative");
+    Assert.That(park.SetTicketPrice(9, 100), Is.False, "no such ride");
+  }
+
+  [Test]
   public void Rating_FallsWithLitter() {
     var park = NewPark(rides: 4);
     var clock = new OpenRCT3.Simulation.ParkClock();

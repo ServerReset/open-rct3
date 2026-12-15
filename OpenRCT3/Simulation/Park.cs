@@ -529,6 +529,16 @@ public class Park {
   }
 
   /// <summary>
+  /// Sets a ride's ticket price, in game units.
+  /// </summary>
+  /// <returns>False when the index is not a ride.</returns>
+  public bool SetTicketPrice(int rideIndex, int price) {
+    if (rideIndex < 0 || rideIndex >= Rides.Count) return false;
+    Rides[rideIndex] = Rides[rideIndex] with { TicketPrice = Math.Max(0, price) };
+    return true;
+  }
+
+  /// <summary>
   /// Places a ride if the park can pay for it, charging <see cref="RideCost"/>.
   /// </summary>
   public bool TryBuildRide(int column, int row, ParkEconomy economy, string name = "New Ride") {

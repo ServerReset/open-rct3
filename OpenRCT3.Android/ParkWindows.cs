@@ -15,8 +15,12 @@ namespace OpenRCT3.Android;
 
 /// <summary>Tabbed park information panel over the running simulation.</summary>
 public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
-  Func<string[]> rides, Func<string[]> guests, Func<string[]> staff,
-  Action? borrow = null, Action? repay = null) : IWindow {
+  Func<IReadOnlyList<ParkWindows.RideRow>> rides, Func<string[]> guests, Func<string[]> staff,
+  Action<int, int>? adjustPrice = null, Action? borrow = null, Action? repay = null) : IWindow {
+  /// <summary>One ride line with the ride it belongs to.</summary>
+  /// <param name="Text">The line shown for the ride.</param>
+  /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
+  public sealed record RideRow(string Text, int Index);
   /// <summary>The tab labels, in display order.</summary>
   public static readonly string[] Tabs = ["Park", "Finances", "Rides", "Guests", "Staff"];
 
@@ -61,17 +65,30 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
       if (repay != null) ButtonRect?.Invoke("Repay", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     }
 
-    var lines = selected switch {
-      0 => park(),
-      1 => finances(),
-      2 => rides(),
-      3 => guests(),
-      _ => staff()
-    };
-    // Long lists scroll instead of stretching the window off the screen.
-    ImGui.BeginChild("page", new Vector2(0, 420));
-    foreach (var line in lines) ImGui.Text(line);
-    ImGui.EndChild();
+    // The rides page has per-ride price buttons; the other pages are plain lines.
+    if (selected == 2) {
+      ImGui.BeginChild("page", new Vector2(0, 420));
+      foreach (var row in rides()) {
+        ImGui.Text(row.Text);
+        if (adjustPrice == null) continue;
+        ImGui.SameLine();
+        if (ImGui.Button($"-$##{row.Index}")) adjustPrice(row.Index, -100);
+        ImGui.SameLine();
+        if (ImGui.Button($"+$##{row.Index}")) adjustPrice(row.Index, 100);
+      }
+      ImGui.EndChild();
+    } else {
+      var lines = selected switch {
+        0 => park(),
+        1 => finances(),
+        3 => guests(),
+        _ => staff()
+      };
+      // Long lists scroll instead of stretching the window off the screen.
+      ImGui.BeginChild("page", new Vector2(0, 420));
+      foreach (var line in lines) ImGui.Text(line);
+      ImGui.EndChild();
+    }
 
     var pos = ImGui.GetWindowPos();
     var windowSize = ImGui.GetWindowSize();

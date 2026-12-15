@@ -345,16 +345,20 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       ],
       () => {
         var target = gameHost?.Game.World.Park;
-        if (target == null || target.Rides.Count == 0) return ["No rides."];
-        var lines = new List<string> { $"{target.Rides.Count} rides" };
+        if (target == null || target.Rides.Count == 0)
+          return [new ParkWindows.RideRow("No rides.", -1)];
+        var rows = new List<ParkWindows.RideRow> {
+          new($"{target.Rides.Count} rides", -1)
+        };
         for (var i = 0; i < target.Rides.Count; i++) {
           var ride = target.Rides[i];
           var stats = parkRides?.StatsFor(i) ?? (Riders: 0L, Income: 0L);
-          lines.Add($"{ride.Name} ({ride.Kind}) ${ride.TicketPrice / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar:F2}  " +
+          rows.Add(new ParkWindows.RideRow(
+            $"{ride.Name} ({ride.Kind}) ${ride.TicketPrice / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar:F2}  " +
             $"riders {stats.Riders}  income {stats.Income}  excitement {ride.Excitement:F1}  " +
-            $"{(parkRides?.IsBroken(i) ?? false ? "BROKEN " : "")}{(ride.UnderCover ? "indoor" : "")}");
+            $"{(parkRides?.IsBroken(i) ?? false ? "BROKEN " : "")}{(ride.UnderCover ? "indoor" : "")}", i));
         }
-        return [.. lines];
+        return [.. rows];
       },
       () => [
         $"Guests: {parkGuests?.Count ?? 0}   Arrivals: {parkGuests?.Arrivals ?? 0}   " +
@@ -375,6 +379,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Guests turned away: {rideQueue?.TurnedAway ?? 0}   Weather closures: {rideQueue?.ClosedForWeather ?? 0}",
         $"Stock left: {parkShops?.TotalStock ?? 0}   Restocked: {parkShops?.Restocked ?? 0}"
       ],
+      (index, delta) => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null || index < 0 || index >= target.Rides.Count) return;
+        target.SetTicketPrice(index, target.Rides[index].TicketPrice + delta);
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"ride {target.Rides[index].Name} price {target.Rides[index].TicketPrice}");
+      },
       () => {
         var taken = parkEconomy?.TakeLoan(100000) ?? false;
         global::Android.Util.Log.Info("OpenRCT3",
