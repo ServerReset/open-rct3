@@ -1254,6 +1254,35 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Goals_CheckLoanRepaymentAndShopProfit() {
+    var park = NewPark();
+    park.Rides.Add(new ParkRide("stall", "Fries", "test:anr", Column: 6, Row: 0, TicketPrice: 50));
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    // Cash on hand and an outstanding loan, as a saved park has.
+    park.UpdateMoney(5000, 1000);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var rating = new ParkRating(park, guests, clock);
+    var goals = new ParkGoals(park, clock, guests, rides, rating, economy);
+
+    var repay = new ParkGoalCondition("RepayLoanCondition", 0, 0);
+    Assert.That(goals.IsMet(repay), Is.False, "the loan is outstanding");
+    Assert.That(economy.RepayLoan(1000), Is.True);
+    Assert.That(goals.IsMet(repay), Is.True, "no loan left to repay");
+
+    var shopProfit = new ParkGoalCondition("ShopProfitCondition", 1, 0);
+    Assert.That(goals.IsMet(shopProfit), Is.False, "no sales yet");
+    for (var i = 0; i < 720; i++) {
+      clock.Update(TimeSpan.FromSeconds(1));
+      guests.Update(TimeSpan.Zero);
+    }
+    Assert.That(rides.StatsFor(0).Income, Is.GreaterThan(0), "a guest bought something");
+    Assert.That(goals.IsMet(shopProfit), Is.True);
+  }
+
+  [Test]
   public void Rides_KeepTheTypeTheyWereBuiltWith() {
     var park = NewPark();
     var economy = new ParkEconomy(park, new OpenRCT3.Simulation.ParkClock());

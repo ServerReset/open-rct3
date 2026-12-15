@@ -33,8 +33,20 @@ public class ParkGoals(Park park, ParkClock clock, ParkGuests guests, ParkRides 
     "ParkRatingCondition" => (long)rating.Rating,
     "RideIncomeCondition" => rides.Income,
     "ParkValueCondition" => economy.Cash,
+    // Repaying the loan takes no value field: -1 while anything is owed, 0 after.
+    "RepayLoanCondition" => economy.Loan <= 0 ? 0 : -1,
+    // The stalls' takings stand in for the shops' profit.
+    "ShopProfitCondition" => ShopIncome(),
     _ => null
   };
+
+  // Money the park's stalls have taken since the park loaded.
+  private long ShopIncome() {
+    var income = 0L;
+    for (var i = 0; i < park.Rides.Count; i++)
+      if (park.Rides[i].Kind == "stall") income += rides.StatsFor(i).Income;
+    return income;
+  }
 
   /// <summary>Whether one condition's target is reached right now.</summary>
   public bool IsMet(ParkGoalCondition condition) =>
