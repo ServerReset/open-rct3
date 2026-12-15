@@ -214,6 +214,25 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Rides_RaiseTheirBreakdownAndRepairEvents() {
+    var park = NewPark(rides: 1);
+    // A saved ride state of down marks the ride broken on load.
+    park.Rides[0] = park.Rides[0] with { ArchiveState = 2 };
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var repaired = new List<int>();
+    rides.RideRepaired += rideIndex => repaired.Add(rideIndex);
+
+    Assert.That(rides.IsBroken(0), Is.True);
+    Assert.That(rides.Repair(0), Is.True);
+    Assert.That(repaired, Is.EqualTo(new[] { 0 }), "repairing a ride reports it");
+    Assert.That(rides.Repair(0), Is.False, "an operating ride needs no repair");
+    Assert.That(repaired, Has.Count.EqualTo(1));
+  }
+
+  [Test]
   public void Guests_SpendFromTheirWallet() {
     var park = new Park();
     // Cheap enough that no guest empties their wallet and leaves.

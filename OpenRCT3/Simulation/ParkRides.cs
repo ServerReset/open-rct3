@@ -100,8 +100,14 @@ public class ParkRides : OpenCobra.GDK.Game.System {
     if (!IsBroken(rideIndex)) return false;
     brokenUntil[rideIndex] = 0;
     Repairs++;
+    RideRepaired?.Invoke(rideIndex);
     return true;
   }
+
+  /// <summary>Raised with a ride's index when it breaks down; hosts use it for messages.</summary>
+  public event Action<int>? RideBrokeDown;
+  /// <summary>Raised with a ride's index when it is repaired.</summary>
+  public event Action<int>? RideRepaired;
 
   /// <summary>Rides repaired by staff since the park loaded.</summary>
   public long Repairs { get; private set; }
@@ -160,6 +166,7 @@ public class ParkRides : OpenCobra.GDK.Game.System {
           (WasInspected(rideIndex, InspectionFreshMinutes) ? BreakdownChancePerMille / 2 : BreakdownChancePerMille)) {
       brokenUntil[rideIndex] = gameMinutes + RepairMinutes;
       rideBreakdowns[rideIndex]++;
+      RideBrokeDown?.Invoke(rideIndex);
     }
     var income = (long)park.PriceFor(rideIndex);
     if (income <= 0) return;

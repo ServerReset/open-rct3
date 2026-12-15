@@ -631,6 +631,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       parkMessages = new OpenRCT3.Simulation.ParkMessages(parkClock);
       parkGuests.Vandalized += tile => parkMessages?.Post($"Vandalism at {tile.X},{tile.Y}");
       parkGuests.QueueAbandoned += rideIndex => parkMessages?.Post($"Queue abandoned at ride {rideIndex}");
+      if (parkRides is { } rideEvents) {
+        rideEvents.RideBrokeDown += rideIndex =>
+          parkMessages?.Post($"Ride {RideName(rideIndex)} broke down");
+        rideEvents.RideRepaired += rideIndex =>
+          parkMessages?.Post($"Ride {RideName(rideIndex)} repaired");
+      }
       parkEntertainers = new OpenRCT3.Simulation.ParkEntertainers(target.Park, parkClock, parkEconomy);
       target.AddSystem(parkEntertainers);
       parkEntertainers.Start();
@@ -1138,6 +1144,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     2 => "Tycoon",
     _ => $"Difficulty {difficulty}"
   };
+
+  // A ride's display name, or its index when the list has moved on.
+  private string RideName(int rideIndex) {
+    var rides = gameHost?.Game.World.Park?.Rides;
+    return rides != null && rideIndex >= 0 && rideIndex < rides.Count
+      ? rides[rideIndex].Name : $"#{rideIndex}";
+  }
 
   // Ride names are localization keys like '#RideNameWagonWheel#'; show the words.
   private static string RideLabel(string name) {
