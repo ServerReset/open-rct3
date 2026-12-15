@@ -655,8 +655,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       rideQueue = new OpenRCT3.Simulation.RideQueue(target.Park, parkClock);
       target.AddSystem(rideQueue);
       rideQueue.Start();
-      if (target.Park is { } weatherPark)
-        parkWeather = new OpenRCT3.Simulation.ParkWeather(parkClock, weatherPark.Weather);
+      var weatherPark = target.Park;
+      parkWeather = new OpenRCT3.Simulation.ParkWeather(parkClock, weatherPark.Weather);
       target.AddSystem(parkWeather);
       parkWeather.Start();
       parkMarketing = new OpenRCT3.Simulation.ParkMarketing(parkClock, parkEconomy);
