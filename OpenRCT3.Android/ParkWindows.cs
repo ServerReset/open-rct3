@@ -69,14 +69,16 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
     if (selected == 2) {
       ImGui.BeginChild("page", new Vector2(0, 420));
       foreach (var row in rides()) {
+        // Buttons lead the row so their screen positions never shift with the text.
+        if (adjustPrice != null) {
+          if (ImGui.Button($"-$##{row.Index}")) adjustPrice(row.Index, -100);
+          ButtonRect?.Invoke($"cheaper{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+          ImGui.SameLine();
+          if (ImGui.Button($"+$##{row.Index}")) adjustPrice(row.Index, 100);
+          ButtonRect?.Invoke($"pricier{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+          ImGui.SameLine();
+        }
         ImGui.Text(row.Text);
-        if (adjustPrice == null) continue;
-        ImGui.SameLine();
-        if (ImGui.Button($"-$##{row.Index}")) adjustPrice(row.Index, -100);
-        ButtonRect?.Invoke($"cheaper{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
-        ImGui.SameLine();
-        if (ImGui.Button($"+$##{row.Index}")) adjustPrice(row.Index, 100);
-        ButtonRect?.Invoke($"pricier{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
       }
       ImGui.EndChild();
     } else {
