@@ -227,6 +227,17 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     OpenRCT3.Scenario.Editor.BeforeSave = CopyLiveStateToPark;
 
     gameHost = new GameHost();
+    // Frame closer than the desktop default (1.8x the diagonal): on a tablet the
+    // park should fill the screen, and 1.3x keeps every corner inside the frustum.
+    if (gameHost.Game.World.Park is { } framed) {
+      var bounds = framed.BuildableBounds;
+      var center = new Vector3(
+        (bounds.Min.X + bounds.Max.X) / 2f, (bounds.Min.Y + bounds.Max.Y) / 2f, 0f);
+      var diagonal = Vector2.Distance(bounds.Min, bounds.Max);
+      gameHost.Game.Scene.Camera.Frame(center, diagonal * 1.3f);
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"camera framed on park at {center} distance {diagonal * 1.3f:F0}");
+    }
     // The custom HUD's tools are not drawn while hosting; the palette exposes them.
     TouchPalette.LayoutChanged = (pos, size) => {
       paletteRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
@@ -304,7 +315,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
     AttachRideCarMarkers(gameHost.Game.Scene);
-    AttachSceneryMarkers(gameHost.Game.Scene);
+    // Real scenery shapes when the asset index resolves them, markers otherwise.
+    if (LoadSceneryModel(gameHost.Game.Scene, gameHost.Game.World) == 0)
+      AttachSceneryMarkers(gameHost.Game.Scene);
     AttachRideMarkers(gameHost.Game.Scene);
     AttachGuestMarkers(gameHost.Game.Scene);
     AttachStaffMarkers(gameHost.Game.Scene);
@@ -783,7 +796,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     gameLoop = new OpenCobra.GDK.Game.GameLoop(loaded);
     gameLoop.Start();
 
-    LoadSceneryModel();
+    LoadSceneryModel(scene, loaded);
 
     // Markers for the mapped park objects: a vertical quad at each scenery position.
     var markerMesh = BuildMarkerMesh(Vector4.One);
@@ -883,8 +896,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
   // Draws the mapped scenery through the asset index: each distinct symbol resolves to its
   // SID -> SVD -> SHS model, placed at the first tile it appears on.
-  private void LoadSceneryModel() {
-    if (gl == null || scene == null || rct3Install == null) return;
+  private int LoadSceneryModel(Scene target, OpenRCT3.Simulation.World loaded) {
+    if (rct3Install == null) return 0;
     var paths = Directory.GetFiles(rct3Install, "*.ovl", SearchOption.AllDirectories);
     assetIndex?.Dispose();
     assetIndex = SceneryAssetIndex.Build(paths);
@@ -892,9 +905,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       $"asset index: {assetIndex.Count} resources from {assetIndex.ArchiveCount} OVLs" +
       (assetIndex.FailedArchives > 0 ? $", {assetIndex.FailedArchives} archives failed" : ""));
 
-    if (world?.Park == null) return;
+    if (loaded.Park == null) return 0;
     var placed = new Dictionary<string, OpenRCT3.Simulation.ParkScenery>();
-    foreach (var item in world.Park.Scenery)
+    foreach (var item in loaded.Park.Scenery)
       if (item.Symbol.Length > 0) placed.TryAdd(item.Symbol, item);
 
     var symbols = placed.Keys.Take(MaxSceneryModels).ToList();
@@ -921,7 +934,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           location.Height);
       foreach (var sub in shape.Meshes) {
         if (drawnModels >= MaxSceneryModels) break;
-        scene.Models.Add(new Model(BuildMesh(sub)) {
+        target.Models.Add(new Model(BuildMesh(sub)) {
           Material = MaterialFor(sub.Texture),
           Transform = new Transform { Matrix = placement }
         });
@@ -938,6 +951,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       $"{drawnModels} sub-meshes ({texturedSubMeshes} with texture symbols), " +
       $"{materials.Values.Count(m => m is AndroidTextured)} textured, " +
       $"{materials.Count(kv => kv.Key.Length > 0 && kv.Value is not AndroidTextured)} missing textures");
+    return drawnModels;
   }
 
   // One sub-mesh as a GDK mesh.
