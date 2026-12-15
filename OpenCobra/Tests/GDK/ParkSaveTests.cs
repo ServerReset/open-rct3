@@ -324,6 +324,23 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsTheAttractionCatalog() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    Assert.That(park.AttractionTypes, Is.Not.Empty);
+    var unlocked = park.UnlockedAttractions().ToList();
+    Assert.That(unlocked, Is.Not.Empty);
+    // As with scenery, a symbol is only offered when one of its entries is unlocked.
+    var neverUnlocked = park.AttractionTypes
+      .GroupBy(type => type.Symbol, StringComparer.OrdinalIgnoreCase)
+      .Where(group => group.All(type => !type.Available || type.Hidden || !type.Invented))
+      .Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    Assert.That(unlocked.Any(neverUnlocked.Contains), Is.False);
+  }
+
+  [Test]
   public void Load_ReadsTheSceneryCatalog() {
     using var file = LoadFunValley();
     var park = new Park();

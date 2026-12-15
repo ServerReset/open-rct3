@@ -42,6 +42,8 @@ public class Park {
   private OpenCobra.OVL.Files.DatObject? weatherObject;
   /// <summary>SID database objects in Park.SceneryTypes order, for write-back.</summary>
   private readonly List<OpenCobra.OVL.Files.DatObject> sceneryTypeObjects = [];
+  /// <summary>AID database objects in Park.AttractionTypes order, for write-back.</summary>
+  private readonly List<OpenCobra.OVL.Files.DatObject> attractionTypeObjects = [];
   /// <summary>Animal objects in Park.Animals order, for write-back.</summary>
   private readonly List<OpenCobra.OVL.Files.DatObject> animalObjects = [];
   /// <summary>Guest objects in file order, for write-back.</summary>
@@ -166,6 +168,9 @@ public class Park {
   /// <summary>Every scenery type the park knows, from the SID database, with its unlock flags.</summary>
   public List<ParkSceneryType> SceneryTypes { get; } = [];
 
+  /// <summary>Every attraction type the park knows, from the AID database, with its unlock flags.</summary>
+  public List<ParkAttractionType> AttractionTypes { get; } = [];
+
   /// <summary>Tiles the park entrance stands on, when the archive stores one.</summary>
   public List<(int X, int Y)> Entrances { get; } = [];
 
@@ -279,6 +284,7 @@ public class Park {
     LoadAnimals(dat);
     LoadWeather(dat);
     LoadSceneryTypes(dat);
+    LoadAttractionTypes(dat);
     LoadTrackPieces(dat);
     LoadQueueLines(dat);
     LoadScenery(dat);
@@ -443,6 +449,8 @@ public class Park {
     }
     for (var i = 0; i < Math.Min(SceneryTypes.Count, sceneryTypeObjects.Count); i++)
       SetTyped(sceneryTypeObjects[i].Values, "IsInvented", SceneryTypes[i].Invented ? 1 : 0);
+    for (var i = 0; i < Math.Min(AttractionTypes.Count, attractionTypeObjects.Count); i++)
+      SetTyped(attractionTypeObjects[i].Values, "IsInvented", AttractionTypes[i].Invented ? 1 : 0);
     // The animals' positions in the model are written back as their target position.
     for (var i = 0; i < Math.Min(Animals.Count, animalObjects.Count); i++)
       animalObjects[i].Values["TargetPos"] = Animals[i].Position;
@@ -680,9 +688,10 @@ public class Park {
   /// <summary>
   /// Places a ride if the park can pay for it, charging <see cref="RideCost"/>.
   /// </summary>
-  public bool TryBuildRide(int column, int row, ParkEconomy economy, string name = "New Ride") {
+  public bool TryBuildRide(int column, int row, ParkEconomy economy, string name = "New Ride",
+    string type = "test:anr", string kind = "ride") {
     if (economy.Cash < RideCost) return false;
-    if (!TryPlaceRide(column, row, name)) return false;
+    if (!TryPlaceRide(column, row, name, type, kind)) return false;
     economy.Charge(RideCost);
     return true;
   }
@@ -708,14 +717,15 @@ public class Park {
   /// Places a generic ride on the given tile.
   /// </summary>
   /// <returns>False when the tile is outside the buildable area or already holds a ride.</returns>
-  public bool TryPlaceRide(int column, int row, string name = "New Ride") {
+  public bool TryPlaceRide(int column, int row, string name = "New Ride",
+    string type = "test:anr", string kind = "ride") {
     var x = (column + 0.5f) * TileSize;
     var y = (row + 0.5f) * TileSize;
     if (x < BuildableBounds.Min.X || y < BuildableBounds.Min.Y ||
         x > BuildableBounds.Max.X || y > BuildableBounds.Max.Y) return false;
     if (Rides.Any(ride => ride.Column == column && ride.Row == row)) return false;
     if (Paths.ContainsKey((column, row))) return false;
-    Rides.Add(new ParkRide("ride", name, "test:anr", Column: column, Row: row));
+    Rides.Add(new ParkRide(kind, name, type, Column: column, Row: row));
     return true;
   }
 
@@ -924,6 +934,26 @@ public class Park {
   /// </summary>
   public IEnumerable<string> UnlockedScenery() =>
     SceneryTypes.Where(type => type.Available && !type.Hidden && type.Invented && type.Symbol.Length > 0)
+      .Select(type => type.Symbol).Distinct(StringComparer.OrdinalIgnoreCase);
+
+  // The attraction catalog: every AID entry with its unlock flags.
+  private void LoadAttractionTypes(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var obj in dat.OfType("AIDDatabaseEntry")) {
+      AttractionTypes.Add(new ParkAttractionType(
+        obj.Values.GetValueOrDefault("SYMBOLNAME") as string ?? string.Empty,
+        obj.Values.GetValueOrDefault("OVERLAYFILENAME") as string ?? string.Empty,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsAvailable") ?? 0) != 0,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsHidden") ?? 0) != 0,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsInvented") ?? 0) != 0));
+      attractionTypeObjects.Add(obj);
+    }
+  }
+
+  /// <summary>
+  /// The attraction symbols the park may build now: available, not hidden and researched.
+  /// </summary>
+  public IEnumerable<string> UnlockedAttractions() =>
+    AttractionTypes.Where(type => type.Available && !type.Hidden && type.Invented && type.Symbol.Length > 0)
       .Select(type => type.Symbol).Distinct(StringComparer.OrdinalIgnoreCase);
 
   // Placed scenery items and the guest population.

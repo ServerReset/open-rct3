@@ -911,6 +911,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     var sc = scene;
     world = loaded;
     sceneryCatalogCache = null;
+    attractionCatalogCache = null;
     StartSimulation(loaded);
     AttachRideCarMarkers(sc);
     var terrain = loaded.Terrain;
@@ -1308,6 +1309,18 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
                     foreach (var symbol in candidates.Take(200))
                       if (ImGui.Selectable(symbol, sceneryToolSymbol == symbol))
                         sceneryToolSymbol = symbol;
+                    ImGui.EndChild();
+                  }
+                  if (rideTool) {
+                    // Attraction types the park has researched; the Ride tool builds the chosen one.
+                    attractionCatalogCache ??= parkInfo.UnlockedAttractions().OrderBy(sym => sym).ToList();
+                    var candidates = attractionCatalogCache;
+                    if (candidates.Count > 0 && !candidates.Contains(attractionSymbol))
+                      attractionSymbol = candidates[0];
+                    ImGui.BeginChild("##attractions", new Vector2(340, 160));
+                    foreach (var symbol in candidates.Take(200))
+                      if (ImGui.Selectable(symbol, attractionSymbol == symbol))
+                        attractionSymbol = symbol;
                     ImGui.EndChild();
                   }
                   ImGui.Separator();
@@ -1737,8 +1750,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       return;
     }
     var placed = parkEconomy != null
-      ? world.Park.TryBuildRide(column, row, parkEconomy)
-      : world.Park.TryPlaceRide(column, row);
+      ? world.Park.TryBuildRide(column, row, parkEconomy,
+        name: attractionSymbol.Length > 0 ? attractionSymbol : "New Ride",
+        type: attractionSymbol.Length > 0 ? attractionSymbol : "test:anr")
+      : world.Park.TryPlaceRide(column, row,
+        name: attractionSymbol.Length > 0 ? attractionSymbol : "New Ride",
+        type: attractionSymbol.Length > 0 ? attractionSymbol : "test:anr");
     global::Android.Util.Log.Info("OpenRCT3",
       $"place ride at {column},{row}: {(placed ? "ok" : "rejected")} " +
       $"(rides {world.Park.Rides.Count}, cash {parkEconomy?.Cash ?? 0})");
@@ -1821,6 +1838,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private string sceneryToolSymbol = "";
   // The sorted unlocked scenery list; rebuilt when a park loads.
   private List<string>? sceneryCatalogCache;
+  // The chosen attraction type and its sorted unlocked list.
+  private string attractionSymbol = "";
+  private List<string>? attractionCatalogCache;
   private bool moved;
   private float downX, downY;
   private float lastTouchX, lastTouchY;

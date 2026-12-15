@@ -1254,6 +1254,18 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Rides_KeepTheTypeTheyWereBuiltWith() {
+    var park = NewPark();
+    var economy = new ParkEconomy(park, new OpenRCT3.Simulation.ParkClock());
+    economy.Collect(Park.RideCost);
+
+    Assert.That(park.TryBuildRide(8, 8, economy, name: "Carousel", type: "Carousel:anr"), Is.True);
+    var ride = park.Rides[^1];
+    Assert.That(ride.Name, Is.EqualTo("Carousel"));
+    Assert.That(ride.Type, Is.EqualTo("Carousel:anr"), "the chosen attraction type is kept");
+  }
+
+  [Test]
   public void Economy_CannotBorrowBeyondTheLimitOrRepayNothing() {
     var park = new Park();
     var economy = new ParkEconomy(park, new OpenRCT3.Simulation.ParkClock());
