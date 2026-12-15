@@ -34,6 +34,10 @@ public class Park {
   private float? liveRating;
   /// <summary>Ride instance objects in Park.Rides order, for write-back.</summary>
   private readonly List<OpenCobra.OVL.Files.DatObject> rideObjects = [];
+  /// <summary>Research category objects in Park.ResearchCategories order, for write-back.</summary>
+  private readonly List<OpenCobra.OVL.Files.DatObject> researchObjects = [];
+  /// <summary>The park's SimpleResearch object, for write-back.</summary>
+  private OpenCobra.OVL.Files.DatObject? simpleResearchObject;
   /// <summary>Guest objects in file order, for write-back.</summary>
   private readonly List<OpenCobra.OVL.Files.DatObject> guestObjects = [];
   /// <summary>Live guest states to write back on save, or null to keep the archive's.</summary>
@@ -111,6 +115,21 @@ public class Park {
 
   /// <summary>Scenario goals per difficulty, when loaded from a park file.</summary>
   public List<ParkObjective> Objectives { get; } = [];
+
+  /// <summary>Research progress per category, in file order.</summary>
+  public List<ParkResearchCategory> ResearchCategories { get; } = [];
+  /// <summary>Money the park spends on research each month, in game units.</summary>
+  public int ResearchMonthlyBudget { get; set; }
+  /// <summary>Which categories the park researches first, as the file stores them.</summary>
+  public List<int> ResearchPriorities { get; } = [];
+  /// <summary>Object id of the item being researched, or 0.</summary>
+  public ulong CurrentResearchItem { get; set; }
+  /// <summary>Object id of the last researched item, or 0.</summary>
+  public ulong PreviousResearchItem { get; set; }
+  /// <summary>Money spent on the current research item, in game units.</summary>
+  public int ResearchMoneySpent { get; set; }
+  /// <summary>In-game time since the last research spend.</summary>
+  public double ResearchTimeSinceLastSpend { get; set; }
 
   /// <summary>Every track piece of the park's tracked rides, in file order.</summary>
   public List<ParkTrackPiece> TrackPieces { get; } = [];
@@ -227,6 +246,7 @@ public class Park {
     LoadPaths(dat, terrain);
     LoadWater(dat, terrain);
     LoadRides(dat);
+    LoadResearch(dat);
     LoadTrackPieces(dat);
     LoadQueueLines(dat);
     LoadScenery(dat);
@@ -358,6 +378,26 @@ public class Park {
     if (ridePrices != null)
       for (var i = 0; i < Math.Min(ridePrices.Length, rideObjects.Count); i++)
         rideObjects[i].Values["TicketPrice"] = ridePrices[i];
+    for (var i = 0; i < Math.Min(ResearchCategories.Count, researchObjects.Count); i++) {
+      var category = ResearchCategories[i];
+      var values = researchObjects[i].Values;
+      SetTyped(values, "CurrentLevel", category.Level);
+      SetTyped(values, "Budget", category.Budget);
+      SetTyped(values, "DevelopCost", category.DevelopCost);
+      SetTyped(values, "IsAvailable", category.Available ? 1 : 0);
+      SetTyped(values, "IsHidden", category.Hidden ? 1 : 0);
+      SetTyped(values, "IsInvented", category.Invented ? 1 : 0);
+    }
+    if (simpleResearchObject is { } research) {
+      SetTyped(research.Values, "MonthlyBudget", ResearchMonthlyBudget);
+      SetTyped(research.Values, "MoneySpentOnCurrent", ResearchMoneySpent);
+      SetTyped(research.Values, "TimeSinceLastSpend", ResearchTimeSinceLastSpend);
+      SetTyped(research.Values, "CurrentResearchItem", CurrentResearchItem);
+      SetTyped(research.Values, "PreviousResearchItem", PreviousResearchItem);
+      if (research.Values.GetValueOrDefault("ResearchPriorities") is List<object> priorities)
+        for (var i = 0; i < Math.Min(priorities.Count, ResearchPriorities.Count); i++)
+          priorities[i] = ResearchPriorities[i];
+    }
     if (guestStates != null)
       foreach (var state in guestStates) {
         if (state.FileIndex < 0 || state.FileIndex >= guestObjects.Count) continue;
@@ -382,6 +422,15 @@ public class Park {
   private static void SetPackedFloat(Dictionary<string, object?> values, string key, float value) {
     if (values.GetValueOrDefault(key) is not byte[] bytes || bytes.Length < 16) return;
     BitConverter.GetBytes(value).CopyTo(bytes, 12);
+  }
+
+  // Stores a value in the schema's own CLR type, so the encoder writes the field as before.
+  private static void SetTyped(Dictionary<string, object?> values, string key, object value) {
+    var original = values.GetValueOrDefault(key);
+    values[key] = original == null ? value
+      : original is float ? Convert.ToSingle(value)
+      : original is double ? Convert.ToDouble(value)
+      : Convert.ChangeType(value, original.GetType());
   }
 
   private void LoadPaths(OpenCobra.OVL.Files.DatArchive dat, Terrain terrain) {
@@ -671,6 +720,30 @@ public class Park {
         gates.Entrance, gates.Exit));
       rideObjects.Add(obj);
     }
+  }
+
+  // Research categories and the budget the park researches them with.
+  private void LoadResearch(OpenCobra.OVL.Files.DatArchive dat) {
+    foreach (var obj in dat.OfType("ResearchCategoryInstance")) {
+      ResearchCategories.Add(new ParkResearchCategory(
+        obj.Values.GetValueOrDefault("CategoryName") as string ?? string.Empty,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("CurrentLevel") ?? 0),
+        Convert.ToInt32(obj.Values.GetValueOrDefault("Budget") ?? 0),
+        Convert.ToInt32(obj.Values.GetValueOrDefault("DevelopCost") ?? 0),
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsAvailable") ?? 0) != 0,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsHidden") ?? 0) != 0,
+        Convert.ToInt32(obj.Values.GetValueOrDefault("IsInvented") ?? 0) != 0));
+      researchObjects.Add(obj);
+    }
+    if (dat.OfType("SimpleResearch").FirstOrDefault() is not { } research) return;
+    simpleResearchObject = research;
+    ResearchMonthlyBudget = Convert.ToInt32(research.Values.GetValueOrDefault("MonthlyBudget") ?? 0);
+    ResearchMoneySpent = Convert.ToInt32(research.Values.GetValueOrDefault("MoneySpentOnCurrent") ?? 0);
+    ResearchTimeSinceLastSpend = Convert.ToDouble(research.Values.GetValueOrDefault("TimeSinceLastSpend") ?? 0.0);
+    if (research.Values.GetValueOrDefault("CurrentResearchItem") is ulong current) CurrentResearchItem = current;
+    if (research.Values.GetValueOrDefault("PreviousResearchItem") is ulong previous) PreviousResearchItem = previous;
+    if (research.Values.GetValueOrDefault("ResearchPriorities") is List<object> priorities)
+      foreach (var priority in priorities) ResearchPriorities.Add(Convert.ToInt32(priority));
   }
 
   // Placed scenery items and the guest population.

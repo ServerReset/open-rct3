@@ -310,6 +310,41 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Load_ReadsResearchState() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+
+    Assert.That(park.ResearchCategories, Has.Count.EqualTo(58));
+    Assert.That(park.ResearchCategories.First(c => c.Name == "Accessories").Level, Is.EqualTo(25));
+    Assert.That(park.ResearchCategories.First(c => c.Name == "FlatRides").Level, Is.EqualTo(50));
+    Assert.That(park.ResearchPriorities, Has.Count.EqualTo(12), "priorities come from SimpleResearch");
+  }
+
+  [Test]
+  public void Save_WritesBackResearchState() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    var index = park.ResearchCategories.FindIndex(c => c.Name == "FlatRides");
+    park.ResearchCategories[index] = park.ResearchCategories[index] with { Level = 42, Budget = 700 };
+    park.ResearchMonthlyBudget = 5000;
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path)) reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      Assert.That(reloaded.ResearchCategories[index].Name, Is.EqualTo("FlatRides"));
+      Assert.That(reloaded.ResearchCategories[index].Level, Is.EqualTo(42));
+      Assert.That(reloaded.ResearchCategories[index].Budget, Is.EqualTo(700));
+      Assert.That(reloaded.ResearchMonthlyBudget, Is.EqualTo(5000));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Save_WritesBackRidePrices() {
     using var file = LoadFunValley();
     var park = new Park();
