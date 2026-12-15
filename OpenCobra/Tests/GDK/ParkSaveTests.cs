@@ -342,6 +342,27 @@ public class ParkSaveTests {
   }
 
   [Test]
+  public void Save_WritesBackAnimalPositions() {
+    using var file = LoadFunValley();
+    var park = new Park();
+    park.LoadFrom(file.Archive, Terrain.FromDat(file.Archive));
+    Assert.That(park.Animals, Is.Not.Empty);
+    var moved = new System.Numerics.Vector3(10, 20, 0);
+    park.Animals[0] = park.Animals[0] with { Position = moved };
+
+    var path = Path.GetTempFileName();
+    try {
+      park.Save(path);
+      var reloaded = new Park();
+      using (var saved = DatArchive.Load(path)) reloaded.LoadFrom(saved, Terrain.FromDat(saved));
+      Assert.That(reloaded.Animals[0].Position, Is.EqualTo(moved));
+      Assert.That(reloaded.Animals[0].Kind, Is.EqualTo(park.Animals[0].Kind));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  [Test]
   public void Load_ReadsWeather() {
     using var file = LoadFunValley();
     var park = new Park();

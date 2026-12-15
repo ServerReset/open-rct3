@@ -42,6 +42,8 @@ public class Park {
   private OpenCobra.OVL.Files.DatObject? weatherObject;
   /// <summary>SID database objects in Park.SceneryTypes order, for write-back.</summary>
   private readonly List<OpenCobra.OVL.Files.DatObject> sceneryTypeObjects = [];
+  /// <summary>Animal objects in Park.Animals order, for write-back.</summary>
+  private readonly List<OpenCobra.OVL.Files.DatObject> animalObjects = [];
   /// <summary>Guest objects in file order, for write-back.</summary>
   private readonly List<OpenCobra.OVL.Files.DatObject> guestObjects = [];
   /// <summary>Live guest states to write back on save, or null to keep the archive's.</summary>
@@ -441,6 +443,9 @@ public class Park {
     }
     for (var i = 0; i < Math.Min(SceneryTypes.Count, sceneryTypeObjects.Count); i++)
       SetTyped(sceneryTypeObjects[i].Values, "IsInvented", SceneryTypes[i].Invented ? 1 : 0);
+    // The animals' positions in the model are written back as their target position.
+    for (var i = 0; i < Math.Min(Animals.Count, animalObjects.Count); i++)
+      animalObjects[i].Values["TargetPos"] = Animals[i].Position;
     if (guestStates != null)
       foreach (var state in guestStates) {
         if (state.FileIndex < 0 || state.FileIndex >= guestObjects.Count) continue;
@@ -871,6 +876,7 @@ public class Park {
       if (kind == null) continue;
       if (obj.Values.GetValueOrDefault("TargetPos") is not System.Numerics.Vector3 position) continue;
       Animals.Add(new ParkAnimal(kind, position));
+      animalObjects.Add(obj);
     }
   }
 
