@@ -1,0 +1,80 @@
+// Guest Window
+//
+// The selected guest at a glance: where they are, what they head for, how long
+// they have queued, what they think and what they carry. Fed by the ParkGuests
+// snapshot; a map tap or the Prev/Next buttons pick who is shown.
+
+using Hexa.NET.ImGui;
+using OpenCobra.GDK.GUI;
+using OpenRCT3.Simulation;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace OpenRCT3.Android;
+
+/// <summary>Per-guest inspector over the running guest simulation.</summary>
+public sealed class GuestWindow(Func<IReadOnlyList<ParkGuest>> guests, Func<long> selected,
+  Action<long> select, Func<int, string> rideName) : IWindow {
+  /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
+  public static Action<Vector2, Vector2>? LayoutChanged;
+  /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
+  public static Action<string, Vector2, Vector2>? ButtonRect;
+
+  private Vector2 lastPos = new(float.NaN, float.NaN);
+  private Vector2 lastSize = new(float.NaN, float.NaN);
+
+  public bool Open { get; private set; } = true;
+
+  public void Render() {
+    if (!Open) return;
+    var open = Open;
+    ImGui.SetNextWindowPos(new Vector2(620, 300), ImGuiCond.Once);
+    ImGui.SetNextWindowSize(new Vector2(430, 0), ImGuiCond.Once);
+    ImGui.Begin("Guest", ref open, ImGuiWindowFlags.NoCollapse);
+
+    var list = guests();
+    var index = list.ToList().FindIndex(guest => guest.Id == selected());
+    if (ImGui.Button("< Prev", new Vector2(120, 48)) && list.Count > 0) {
+      select(list[index <= 0 ? list.Count - 1 : index - 1].Id);
+    }
+    ButtonRect?.Invoke("GuestPrev", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    ImGui.SameLine();
+    if (ImGui.Button("Next >", new Vector2(120, 48)) && list.Count > 0) {
+      select(list[index < 0 || index + 1 >= list.Count ? 0 : index + 1].Id);
+    }
+    ButtonRect?.Invoke("GuestNext", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+
+    if (index < 0) {
+      ImGui.Text(list.Count == 0 ? "No guests in the park." : "Tap a guest or use Next.");
+    } else {
+      var guest = list[index];
+      ImGui.Separator();
+      ImGui.Text($"Guest {guest.Id}   at {guest.TileX},{guest.TileY}   walked {guest.Walked} tiles");
+      ImGui.Text($"Target: {(guest.TargetRide >= 0 ? rideName(guest.TargetRide) : "-")}");
+      ImGui.Text($"Queue: {(guest.QueueRide >= 0 ? rideName(guest.QueueRide) : "-")} " +
+        $"({guest.QueueMinutes:F0} min)");
+      ImGui.Text($"On ride: {guest.OnRide:F0} min   Last ride: " +
+        $"{(guest.LastRide >= 0 ? rideName(guest.LastRide) : "-")}   taken {guest.RidesTaken}");
+      ImGui.Text($"Leaving: {(guest.Leaving ? "yes" : "no")}   Group: {guest.GroupId}");
+      ImGui.Separator();
+      ImGui.Text($"Thought: {(guest.Thought.Length > 0 ? guest.Thought : "-")}");
+      ImGui.Text($"Mood {guest.Satisfaction:F0}   Wallet {guest.Wallet}   Spent {guest.Spent}");
+      ImGui.Text($"Hunger {guest.Hunger:F0}   Thirst {guest.Thirst:F0}   " +
+        $"Energy {guest.Energy:F0}   Nausea {guest.Nausea:F0}");
+      ImGui.Text($"Umbrella: {(guest.Umbrella ? "yes" : "no")}   " +
+        $"Nausea tolerance: {guest.NauseaTolerance}");
+    }
+
+    var pos = ImGui.GetWindowPos();
+    var size = ImGui.GetWindowSize();
+    if (pos != lastPos || size != lastSize) {
+      lastPos = pos;
+      lastSize = size;
+      LayoutChanged?.Invoke(pos, size);
+    }
+    ImGui.End();
+    if (open != Open) Open = open;
+  }
+}

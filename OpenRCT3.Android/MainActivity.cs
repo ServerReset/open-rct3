@@ -575,6 +575,26 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         global::Android.Util.Log.Info("OpenRCT3",
           $"cancel ad {channel}: {(cancelled ? "ok" : "idle")} active {parkMarketing?.Active ?? 0}");
       }));
+    // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
+    GuestWindow.LayoutChanged = (pos, size) =>
+      global::Android.Util.Log.Info("OpenRCT3", $"Guest window at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    var guestRects = new Dictionary<string, string>();
+    GuestWindow.ButtonRect = (label, min, max) => {
+      var rect = $"{min.X},{min.Y},{max.X},{max.Y}";
+      if (guestRects.TryGetValue(label, out var old) && old == rect) return;
+      guestRects[label] = rect;
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"Guest button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
+    };
+    gameHost.Game.Scene.Windows.Add(new GuestWindow(
+      () => parkGuests?.Guests ?? [],
+      () => selectedGuestId,
+      id => {
+        selectedGuestId = id;
+        global::Android.Util.Log.Info("OpenRCT3", $"guest selected {id}");
+      },
+      i => i >= 0 && i < (gameHost?.Game.World.Park?.Rides.Count ?? 0)
+        ? RideLabel(gameHost!.Game.World.Park!.Rides[i].Name) : "-"));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
