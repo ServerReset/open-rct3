@@ -246,16 +246,16 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
       };
       // Long lists scroll instead of stretching the window off the screen.
       ImGui.BeginChild("page", new Vector2(0, 420));
-      foreach (var line in lines) ImGui.Text(line);
-      // The guests page ends in a short list of the unhappiest guests to pick from.
+      // The guests page leads with a short list of the unhappiest guests to pick from.
       if (selected == 3 && guestList != null) {
-        ImGui.Separator();
         var current = selectedGuest?.Invoke() ?? -1;
         foreach (var row in guestList()) {
           if (ImGui.Selectable(row.Text, current == row.Id)) selectGuest?.Invoke(row.Id);
           ButtonRect?.Invoke($"guest{row.Id}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         }
+        ImGui.Separator();
       }
+      foreach (var line in lines) ImGui.Text(line);
       ImGui.EndChild();
     }
 
