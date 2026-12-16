@@ -17,7 +17,8 @@ namespace OpenRCT3.Android;
 public sealed class StaffWindow(Func<IReadOnlyList<StaffMember>> staff,
   Func<string[]> summary,
   Action<string, int, int, int>? setPatrol = null,
-  Action<string, int>? fireStaff = null) : IWindow {
+  Action<string, int>? fireStaff = null,
+  Action<string>? hireStaff = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
   /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
@@ -48,6 +49,19 @@ public sealed class StaffWindow(Func<IReadOnlyList<StaffMember>> staff,
       selected = selected + 1 >= list.Count ? 0 : selected + 1;
     }
     ButtonRect?.Invoke("StaffNext", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+
+    // Hiring goes through the same window as firing: one button per service.
+    if (hireStaff != null) {
+      var hires = new (string Label, string Service)[] {
+        ("Hire handyman", "Park"), ("Hire guard", "Security"),
+        ("Hire entertainer", "Entertainers"), ("Hire mechanic", "Mechanics")
+      };
+      for (var i = 0; i < hires.Length; i++) {
+        if (i % 2 == 1) ImGui.SameLine();
+        if (ImGui.Button(hires[i].Label, new Vector2(200, 40))) hireStaff(hires[i].Service);
+        ButtonRect?.Invoke($"Hire{hires[i].Service}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+      }
+    }
 
     if (selected < 0 || selected >= list.Count) {
       ImGui.Text(list.Count == 0 ? "No staff employed." : "Use Next to pick a staff member.");

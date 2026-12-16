@@ -705,6 +705,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         };
         global::Android.Util.Log.Info("OpenRCT3",
           $"fire {service}#{index}: {(fired ? "ok" : "refused")}");
+      },
+      service => {
+        var hired = service switch {
+          "Security" => parkSecurity?.Hire() ?? false,
+          "Entertainers" => parkEntertainers?.Hire() ?? false,
+          "Mechanics" => parkMechanics?.Hire() ?? false,
+          _ => parkStaff?.Hire() ?? false
+        };
+        global::Android.Util.Log.Info("OpenRCT3", $"hire {service}: {(hired ? "ok" : "refused")}");
       }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
