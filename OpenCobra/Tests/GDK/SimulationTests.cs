@@ -162,6 +162,24 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Guests_DoNotJoinAClosedRidesQueue() {
+    var park = NewPark(rides: 2);
+    for (var x = 0; x < 12; x++) park.Paths[(x, 0)] = new OpenRCT3.Simulation.PathTile();
+    park.QueueLines.Add(new ParkQueueLine(0, (0, 0), 20, [(0, 0), (0, 1)]));
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    // Would queue forever if the ride were open.
+    var guests = new ParkGuests(park, clock, economy) { Access = (_, _) => RideAccess.Wait };
+    guests.IsRideClosed = _ => true;
+
+    for (var step = 0; step < 300; step++) {
+      clock.Update(TimeSpan.FromSeconds(2));
+      guests.Update(TimeSpan.Zero);
+    }
+    Assert.That(guests.InQueueLines, Is.Zero, "a closed ride takes no one");
+  }
+
+  [Test]
   public void Guests_LeaveRidesAtTheStationExit() {
     // The exit gate sits off the path row, so only a guest stepping off the ride
     // ever stands on it.

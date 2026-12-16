@@ -934,6 +934,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         (parkWeather?.ArrivalFactor ?? 1) * (parkMarketing?.ArrivalFactor ?? 1);
       // Storms shut the rides.
       rideQueue.RidesClosed = () => parkWeather?.ClosesRides ?? false;
+      // A ride closed by the player clears its queue, like a broken one.
+      parkGuests.IsRideClosed = i => rideQueue?.IsClosed(i) ?? false;
       // Rain soaks guests, who buy umbrellas when the park has a shop.
       parkGuests.IsRaining = () =>
         parkWeather?.Weather is OpenRCT3.Simulation.ParkWeather.Kind.Rain

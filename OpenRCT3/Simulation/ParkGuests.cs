@@ -152,6 +152,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public Func<bool>? IsRaining;
   /// <summary>Whether a ride is broken down; hosts wire this to the rides system.</summary>
   public Func<int, bool>? IsRideBroken;
+  /// <summary>Whether the park has closed a ride; hosts wire this to the ride queue.</summary>
+  public Func<int, bool>? IsRideClosed;
   /// <summary>Decides what a guest at a ride does; the flag says it is already queued. Hosts wire this to the ride queue.</summary>
   public Func<int, bool, RideAccess>? Access;
   /// <summary>Estimated queue wait for a ride, in in-game minutes; hosts wire this to the ride queue.</summary>
@@ -653,8 +655,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
             list.Add(guest.Id);
             rank = list.Count - 1;
           }
-          // A broken ride serves nobody: leave the line.
-          if (IsRideBroken?.Invoke(guest.QueueRide) ?? false) {
+          // A broken or closed ride serves nobody: leave the line.
+          if ((IsRideBroken?.Invoke(guest.QueueRide) ?? false) ||
+              (IsRideClosed?.Invoke(guest.QueueRide) ?? false)) {
             list.RemoveAt(rank);
             QueueAbandoned?.Invoke(guest.QueueRide);
             inPark[i] = guest with { QueueRide = -1, TargetRide = PickRide(guest) };
@@ -722,7 +725,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         // The ride's tile may not be walkable, so standing next to it counts as arriving.
         var reachedTarget = target.X >= 0 && bestDistance <= 1;
         // Reaching a ride with a real queue line joins the line at its tail.
-        var joinLine = reachedTarget && guest.QueueRide < 0 && !(IsRideBroken?.Invoke(guest.TargetRide) ?? false)
+        var joinLine = reachedTarget && guest.QueueRide < 0 &&
+          !(IsRideBroken?.Invoke(guest.TargetRide) ?? false) &&
+          !(IsRideClosed?.Invoke(guest.TargetRide) ?? false)
           ? QueueLineFor(guest.TargetRide) : -1;
         if (joinLine >= 0) {
           var line = park.QueueLines[joinLine];
@@ -743,8 +748,9 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
         var queueRide = guest.QueueRide;
         if (reachedTarget) {
           var wasWaiting = queueRide == guest.TargetRide;
-          // A broken ride serves nobody, so a waiting guest leaves its queue.
-          if (IsRideBroken?.Invoke(guest.TargetRide) ?? false) {
+          // A broken or closed ride serves nobody, so a waiting guest leaves its queue.
+          if ((IsRideBroken?.Invoke(guest.TargetRide) ?? false) ||
+              (IsRideClosed?.Invoke(guest.TargetRide) ?? false)) {
             if (wasWaiting) QueueAbandoned?.Invoke(guest.TargetRide);
             queueRide = -1;
           } else {
