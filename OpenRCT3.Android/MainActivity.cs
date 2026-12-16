@@ -217,7 +217,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // the scene's windows (Scenario Editor) during the render.
     renderer = new Renderer(gl.GL, glContext, gui) { FramebufferSize = new(gl.Width, gl.Height) };
     renderer.Initialize();
-    IGame.IoC.RegisterInstance<IRenderer>(renderer);
+    IGame.IoC.RegisterInstance<IRenderer>(renderer, IfAlreadyRegistered.Replace);
 
     // The EGL context is OpenGL ES: the built-in materials must compile ES shaders.
     OpenCobra.GDK.Materials.Material.UseGlslEs = true;
