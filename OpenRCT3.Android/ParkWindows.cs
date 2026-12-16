@@ -29,7 +29,9 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Action<int>? adjustOpening = null, Action<int>? adjustClosing = null,
   Action<int, bool>? setVendor = null,
   Func<bool>? parkClosed = null, Action? togglePark = null,
-  Func<int>? researchBudget = null, Action<int>? adjustResearchBudget = null) : IWindow {
+  Func<int>? researchBudget = null, Action<int>? adjustResearchBudget = null,
+  Func<IReadOnlyList<GuestRow>>? guestList = null, Action<long>? selectGuest = null,
+  Func<long>? selectedGuest = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -245,6 +247,15 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
       // Long lists scroll instead of stretching the window off the screen.
       ImGui.BeginChild("page", new Vector2(0, 420));
       foreach (var line in lines) ImGui.Text(line);
+      // The guests page ends in a short list of the unhappiest guests to pick from.
+      if (selected == 3 && guestList != null) {
+        ImGui.Separator();
+        var current = selectedGuest?.Invoke() ?? -1;
+        foreach (var row in guestList()) {
+          if (ImGui.Selectable(row.Text, current == row.Id)) selectGuest?.Invoke(row.Id);
+          ButtonRect?.Invoke($"guest{row.Id}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        }
+      }
       ImGui.EndChild();
     }
 
@@ -270,3 +281,8 @@ public sealed record ResearchRow(string Text, int Index);
 /// <param name="RideIndex">Index into the park's ride list, or -1 for a summary line.</param>
 /// <param name="HasVendor">Whether a vendor is assigned to the stall.</param>
 public sealed record ShopRow(string Text, int RideIndex, bool HasVendor);
+
+/// <summary>One guest line in the guest list.</summary>
+/// <param name="Id">The guest's id, matching the live guest snapshot.</param>
+/// <param name="Text">The line shown for the guest.</param>
+public sealed record GuestRow(long Id, string Text);

@@ -632,7 +632,17 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         target.ResearchMonthlyBudget = Math.Max(0, target.ResearchMonthlyBudget + delta);
         global::Android.Util.Log.Info("OpenRCT3",
           $"research budget {target.ResearchMonthlyBudget}");
-      }));
+      },
+      () => parkGuests?.Guests.OrderBy(guest => guest.Satisfaction).Take(30)
+        .Select(guest => new GuestRow(guest.Id,
+          $"{guest.Id}  mood {guest.Satisfaction:F0}  {guest.Thought}" +
+            (guest.QueueRide >= 0 ? $"  queue {guest.QueueRide}" : "") +
+            (guest.Leaving ? "  leaving" : ""))).ToList() ?? [],
+      id => {
+        selectedGuestId = id;
+        global::Android.Util.Log.Info("OpenRCT3", $"guest selected {id}");
+      },
+      () => selectedGuestId));
     // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
     GuestWindow.LayoutChanged = (pos, size) => {
       guestWindowRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
