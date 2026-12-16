@@ -18,7 +18,8 @@ public sealed class StaffWindow(Func<IReadOnlyList<StaffMember>> staff,
   Func<string[]> summary,
   Action<string, int, int, int>? setPatrol = null,
   Action<string, int>? fireStaff = null,
-  Action<string>? hireStaff = null) : IWindow {
+  Action<string>? hireStaff = null,
+  Action<int, int>? focus = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
   /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
@@ -86,6 +87,10 @@ public sealed class StaffWindow(Func<IReadOnlyList<StaffMember>> staff,
       if (fireStaff != null && member.Index >= 0) {
         if (ImGui.Button("Fire", new Vector2(120, 48))) fireStaff(member.Service, member.Index);
         ButtonRect?.Invoke("FireStaff", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+      }
+      if (focus != null && member.X >= 0) {
+        if (ImGui.Button("Focus", new Vector2(120, 48))) focus(member.X, member.Y);
+        ButtonRect?.Invoke("StaffFocus", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
       }
     }
 

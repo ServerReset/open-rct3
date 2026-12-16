@@ -714,6 +714,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           _ => parkStaff?.Hire() ?? false
         };
         global::Android.Util.Log.Info("OpenRCT3", $"hire {service}: {(hired ? "ok" : "refused")}");
+      },
+      (x, y) => {
+        var camera = gameHost?.Game.Scene.Camera;
+        if (camera == null) return;
+        camera.Frame(new Vector3(
+          (x + 0.5f) * OpenRCT3.Simulation.Park.TileSize,
+          (y + 0.5f) * OpenRCT3.Simulation.Park.TileSize, 0), 60f);
+        global::Android.Util.Log.Info("OpenRCT3", $"camera focused on staff at {x},{y}");
       }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
