@@ -160,6 +160,11 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
   public const double MaxWaitMinutes = 20;
   /// <summary>Scales guest arrivals, e.g. by the weather; hosts wire this to the weather system.</summary>
   public Func<double>? ArrivalFactor;
+  /// <summary>
+  /// Whether the player has closed the park. Closed gates stop arrivals even
+  /// during opening hours; the guests already inside keep going and leave.
+  /// </summary>
+  public bool Closed { get; set; }
   /// <summary>Raised after each update with a snapshot of the guests; hosts use it for rendering.</summary>
   public event Action<IReadOnlyList<ParkGuest>>? Updated;
   /// <summary>Guests currently in the park.</summary>
@@ -599,7 +604,8 @@ public class ParkGuests(Park park, ParkClock clock, ParkEconomy economy) : OpenC
     }
 
     // Outside opening hours nobody enters, and the park empties for the night.
-    var closed = IsClosed(clock.Now);
+    // The player's own closure stops arrivals the same way.
+    var closed = Closed || IsClosed(clock.Now);
     if (!closed) {
       // Arrivals slow down once the park has more guests than it is designed for.
       var intake = (park.IdealGuests > 0 && inPark.Count >= park.IdealGuests ? 0.25 : 1.0) * (ArrivalFactor?.Invoke() ?? 1.0);

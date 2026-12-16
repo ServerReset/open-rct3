@@ -27,7 +27,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Action<int>? cancelAd = null, Action<int, int>? adjustPriority = null,
   Func<(int Opening, int Closing)>? parkHours = null,
   Action<int>? adjustOpening = null, Action<int>? adjustClosing = null,
-  Action<int, bool>? setVendor = null) : IWindow {
+  Action<int, bool>? setVendor = null,
+  Func<bool>? parkClosed = null, Action? togglePark = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -205,6 +206,13 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
           ImGui.SameLine();
           if (adjust != null && ImGui.Button($"+30##{up}", new Vector2(80, 40))) adjust(30);
           if (adjust != null) ButtonRect?.Invoke(up, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        }
+        // The gates can also be shut by hand, whatever the hours say.
+        if (togglePark != null) {
+          var closed = parkClosed?.Invoke() ?? false;
+          if (ImGui.Button(closed ? "Open park" : "Close park", new Vector2(160, 48))) togglePark();
+          ButtonRect?.Invoke(closed ? "OpenPark" : "ClosePark",
+            ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         }
         ImGui.Separator();
       }

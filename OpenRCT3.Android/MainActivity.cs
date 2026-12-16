@@ -618,6 +618,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         var done = hire ? parkStaff.HireVendor(i) : parkStaff.FireVendor(i);
         global::Android.Util.Log.Info("OpenRCT3",
           $"vendor {i}: {(done ? (hire ? "hired" : "fired") : "refused")} vendors {parkStaff.Vendors}");
+      },
+      () => parkGuests?.Closed ?? false,
+      () => {
+        if (parkGuests == null) return;
+        parkGuests.Closed = !parkGuests.Closed;
+        global::Android.Util.Log.Info("OpenRCT3", parkGuests.Closed ? "park closed" : "park opened");
       }));
     // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
     GuestWindow.LayoutChanged = (pos, size) => {

@@ -731,6 +731,29 @@ public class SimulationTests {
   }
 
   [Test]
+  public void ClosingTheParkStopsArrivals() {
+    var park = NewPark(rides: 4);
+    var clock = new OpenRCT3.Simulation.ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+    Assert.That(guests.Arrivals, Is.GreaterThan(0), "the park is open");
+
+    guests.Closed = true;
+    var arrived = guests.Arrivals;
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+    Assert.That(guests.Arrivals, Is.EqualTo(arrived), "a closed park takes no arrivals");
+
+    guests.Closed = false;
+    clock.Update(TimeSpan.FromSeconds(60));
+    guests.Update(TimeSpan.Zero);
+    Assert.That(guests.Arrivals, Is.GreaterThan(arrived), "reopening lets them in again");
+  }
+
+  [Test]
   public void PlacedPathsAndRidesCanBeRemoved() {
     var park = NewPark(rides: 0);
     park.Paths[(2, 3)] = new OpenRCT3.Simulation.PathTile();
