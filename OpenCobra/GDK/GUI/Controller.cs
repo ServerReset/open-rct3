@@ -120,6 +120,8 @@ public class Controller : ThreadAffine, IDisposable {
   public void StartFrame() => Invoke(() => {
     Debug.Assert(!disposed);
     Debug.Assert(context is not null);
+    // The hosted game may leave its own context current; process our queued input here.
+    ImGui.SetCurrentContext(context.Value);
 
     ImGuiImplOpenGL3.NewFrame();
     ImGui.NewFrame();
