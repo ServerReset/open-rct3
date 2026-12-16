@@ -75,6 +75,9 @@ public class Controller : ThreadAffine, IDisposable {
   /// <summary>Raised with each mouse move before it is queued; hosts use it for diagnostics.</summary>
   public static Action<Vector2>? MouseMoved;
 
+  /// <summary>Raised at the start of each frame, before ImGui processes queued input; hosts use it to advance input state.</summary>
+  public static Action? FrameStarting;
+
   private void Mouse_Move(IMouse mouse, Vector2 pos) => Invoke(() => {
     if (context is { } ctx) ImGui.SetCurrentContext(ctx);
     MouseMoved?.Invoke(pos);
@@ -122,6 +125,8 @@ public class Controller : ThreadAffine, IDisposable {
     Debug.Assert(context is not null);
     // The hosted game may leave its own context current; process our queued input here.
     ImGui.SetCurrentContext(context.Value);
+    // Advance host input (e.g. a latched touch) before this frame consumes it.
+    FrameStarting?.Invoke();
 
     ImGuiImplOpenGL3.NewFrame();
     ImGui.NewFrame();

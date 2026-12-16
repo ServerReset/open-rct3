@@ -195,6 +195,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     IGame.IoC.RegisterInstance(input, IfAlreadyRegistered.Replace);
     gui = new Controller(input);
     IGame.IoC.RegisterInstance(gui, IfAlreadyRegistered.Replace);
+    // A quick tap is latched across the frame boundary; advance it each frame the GUI renders.
+    Controller.FrameStarting = () => gdkWindow?.Mouse.Tick();
 
     // The game needs an RCT3 install path; the staged archive tree is one.
     var install = System.IO.Path.Combine(FilesDir!.AbsolutePath, "rct3");
