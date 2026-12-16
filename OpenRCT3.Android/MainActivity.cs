@@ -594,6 +594,23 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           Math.Clamp(target.ResearchPriorities[index] + delta, 0, 10);
         global::Android.Util.Log.Info("OpenRCT3",
           $"research priority {index}: {target.ResearchPriorities[index]}");
+      },
+      () => (gameHost?.Game.World.Park?.OpeningTimeMinutes ?? 0,
+        gameHost?.Game.World.Park?.ClosingTimeMinutes ?? 0),
+      delta => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null) return;
+        target.SetOpeningHours(
+          Math.Clamp(target.OpeningTimeMinutes + delta, 0, target.ClosingTimeMinutes),
+          target.ClosingTimeMinutes);
+        global::Android.Util.Log.Info("OpenRCT3", $"opening {target.OpeningTimeMinutes} min");
+      },
+      delta => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null) return;
+        target.SetOpeningHours(target.OpeningTimeMinutes,
+          Math.Clamp(target.ClosingTimeMinutes + delta, target.OpeningTimeMinutes, 1440));
+        global::Android.Util.Log.Info("OpenRCT3", $"closing {target.ClosingTimeMinutes} min");
       }));
     // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
     GuestWindow.LayoutChanged = (pos, size) => {

@@ -24,7 +24,9 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<int, bool>? rideClosed = null, Action<int>? toggleRide = null,
   Func<int, bool>? rideBroken = null, Action<int>? serviceRide = null,
   Func<string[]>? weather = null, Func<int, double>? adMinutes = null,
-  Action<int>? cancelAd = null, Action<int, int>? adjustPriority = null) : IWindow {
+  Action<int>? cancelAd = null, Action<int, int>? adjustPriority = null,
+  Func<(int Opening, int Closing)>? parkHours = null,
+  Action<int>? adjustOpening = null, Action<int>? adjustClosing = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -171,6 +173,24 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         }
         if (stopAds != null && ImGui.Button("Stop ads", new Vector2(120, 48))) stopAds();
         if (stopAds != null) ButtonRect?.Invoke("StopAds", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ImGui.Separator();
+      }
+      // The weather page also owns the park's opening hours, since they close the gates.
+      if (selected == 10 && parkHours != null) {
+        var (opening, closing) = parkHours();
+        var rows = new (string Label, int Value, string Up, string Down, Action<int>? Adjust)[] {
+          ("Opening", opening, "OpenUp", "OpenDown", adjustOpening),
+          ("Closing", closing, "CloseUp", "CloseDown", adjustClosing)
+        };
+        foreach (var (label, value, up, down, adjust) in rows) {
+          ImGui.Text($"{label} {value} min");
+          ImGui.SameLine(180);
+          if (adjust != null && ImGui.Button($"-30##{down}", new Vector2(80, 40))) adjust(-30);
+          if (adjust != null) ButtonRect?.Invoke(down, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+          ImGui.SameLine();
+          if (adjust != null && ImGui.Button($"+30##{up}", new Vector2(80, 40))) adjust(30);
+          if (adjust != null) ButtonRect?.Invoke(up, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        }
         ImGui.Separator();
       }
       var lines = selected switch {
