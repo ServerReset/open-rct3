@@ -607,7 +607,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         $"Staff button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
     };
     gameHost.Game.Scene.Windows.Add(new StaffWindow(
-      () => parkStaff?.Staff ?? [],
+      () => {
+        // One roster across every staff system, in a stable order.
+        var all = new List<OpenRCT3.Simulation.StaffMember>();
+        if (parkStaff != null) all.AddRange(parkStaff.Staff);
+        if (parkSecurity != null) all.AddRange(parkSecurity.Staff);
+        if (parkEntertainers != null) all.AddRange(parkEntertainers.Staff);
+        if (parkMechanics != null) all.AddRange(parkMechanics.Staff);
+        return all;
+      },
       () => [
         $"Handymen {parkStaff?.Handymen ?? 0}   Vendors {parkStaff?.Vendors ?? 0}   " +
           $"Patrols {parkStaff?.Patrols ?? 0}",

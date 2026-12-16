@@ -14,7 +14,7 @@ using System.Numerics;
 namespace OpenRCT3.Android;
 
 /// <summary>Per-staff inspector over the running staff simulation.</summary>
-public sealed class StaffWindow(Func<IReadOnlyList<ParkStaff.StaffMember>> staff,
+public sealed class StaffWindow(Func<IReadOnlyList<StaffMember>> staff,
   Func<string[]> summary) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;

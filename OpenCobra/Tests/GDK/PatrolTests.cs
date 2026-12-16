@@ -101,6 +101,33 @@ public class PatrolTests {
   }
 
   [Test]
+  public void Staff_SnapshotsCoverEveryService() {
+    var park = NewPark();
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var security = new ParkSecurity(park, clock, economy);
+    var entertainers = new ParkEntertainers(park, clock, economy);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var mechanics = new ParkMechanics(park, clock, economy, rides);
+
+    economy.Collect(ParkSecurity.HireCost + ParkEntertainers.HireCost + ParkMechanics.HireCost);
+    Assert.That(security.Hire(), Is.True);
+    Assert.That(security.SetPatrol(0, 3, 0), Is.True);
+    Assert.That(entertainers.Hire(), Is.True);
+    Assert.That(mechanics.Hire(), Is.True);
+
+    Assert.That(security.Staff[0].Role, Is.EqualTo("Guard"));
+    Assert.That(security.Staff[0].PatrolX, Is.EqualTo(3));
+    Assert.That(security.Staff[0].WagePerMonth, Is.EqualTo(ParkSecurity.WagePerMonth));
+    Assert.That(entertainers.Staff[0].Role, Is.EqualTo("Entertainer"));
+    Assert.That(entertainers.Staff[0].WagePerMonth, Is.EqualTo(ParkEntertainers.WagePerMonth));
+    Assert.That(mechanics.Staff[0].Role, Is.EqualTo("Mechanic"));
+    Assert.That(mechanics.Staff[0].X, Is.GreaterThanOrEqualTo(0));
+    Assert.That(mechanics.Staff[0].WagePerMonth, Is.EqualTo(ParkMechanics.WagePerMonth));
+  }
+
+  [Test]
   public void Guard_StaysInsideItsPatrolArea() {
     Assert.That(RunGuard(patrolX: -1), Is.GreaterThan(ParkSecurity.PatrolRadius),
       "wandering leaves the area");
