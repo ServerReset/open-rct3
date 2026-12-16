@@ -75,6 +75,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private Vector4? hudRect;
   private readonly Dictionary<string, string> hudButtonRects = [];
   private Vector4? paletteRect;
+  private Vector4? parkInfoRect;
+  private Vector4? guestWindowRect;
+  private Vector4? staffWindowRect;
   private Scene? scene;
   private Stopwatch? clock;
   private long lastMs;
@@ -378,6 +381,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     AttachParkGeometry(gameHost.Game.Scene, gameHost.Game.World);
 
     // Game-facing information windows over the live simulation.
+    ParkWindows.LayoutChanged = (pos, size) =>
+      parkInfoRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
     gameHost.Game.Scene.Windows.Add(new ParkWindows(
       () => [
         $"Park: {gameHost?.Game.World.Park?.ScenarioName ?? "Park"}",
@@ -591,8 +596,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           $"research priority {index}: {target.ResearchPriorities[index]}");
       }));
     // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
-    GuestWindow.LayoutChanged = (pos, size) =>
+    GuestWindow.LayoutChanged = (pos, size) => {
+      guestWindowRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
       global::Android.Util.Log.Info("OpenRCT3", $"Guest window at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    };
     var guestRects = new Dictionary<string, string>();
     GuestWindow.ButtonRect = (label, min, max) => {
       var rect = $"{min.X},{min.Y},{max.X},{max.Y}";
@@ -619,8 +626,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         global::Android.Util.Log.Info("OpenRCT3", $"camera focused on guest at {x},{y}");
       }));
     // Per-staff inspector over the handymen and vendors on the payroll.
-    StaffWindow.LayoutChanged = (pos, size) =>
+    StaffWindow.LayoutChanged = (pos, size) => {
+      staffWindowRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
       global::Android.Util.Log.Info("OpenRCT3", $"Staff window at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    };
     var staffRects = new Dictionary<string, string>();
     StaffWindow.ButtonRect = (label, min, max) => {
       var rect = $"{min.X},{min.Y},{max.X},{max.Y}";
@@ -1970,7 +1979,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   // Whether a screen point lies over a hosted ImGui window or (in the custom
   // path) over the HUD, whose captured state is current at tap time.
   private bool OverUi(float x, float y) {
-    foreach (var rect in new[] { editorRect, paletteRect, hudRect })
+    foreach (var rect in new[] { editorRect, paletteRect, hudRect, parkInfoRect, guestWindowRect, staffWindowRect })
       if (rect is { } r && x >= r.X && y >= r.Y && x <= r.Z && y <= r.W) return true;
     return gameHost == null && gui != null && ImGui.GetIO().WantCaptureMouse;
   }
