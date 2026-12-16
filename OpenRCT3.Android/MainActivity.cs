@@ -408,7 +408,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             $"{(rideQueue?.RidersPerHour(i) ?? 0):F0}/h  " +
             $"exc {ride.Excitement:F1} int {ride.Intensity:F1} naus {ride.Nausea:F1}  " +
             $"cost {ride.RunningCost}  down {(parkRides?.DownTimePercent(i) ?? 0):F0}%  " +
-            $"{(parkRides?.IsBroken(i) ?? false ? "BROKEN " : "")}{(ride.UnderCover ? "indoor" : "")}", i));
+            $"{(parkRides?.IsBroken(i) ?? false ? "BROKEN " : "")}{(ride.UnderCover ? "indoor" : "")}", i,
+            [
+              $"  type {ride.Type}  cars {ride.CarsPerTrain}x{ride.Trains}  popularity {ride.Popularity}  " +
+                $"value {ride.AssessmentValue:F0}",
+              $"  state {RideStateLabel(ride.ArchiveState)}  station {ride.StationEntrance} -> {ride.StationExit}  " +
+                $"queue {rideQueue?.WaitingFor(i) ?? 0}/{rideQueue?.QueueCapacity(i) ?? 0}"
+            ]));
         }
         return [.. rows];
       },
@@ -1816,6 +1822,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       if (parkRides.IsBroken(i)) broken++;
     return broken;
   }
+
+  // The archive's ride State: 0 is operating, 2 is down; anything else is shown raw.
+  private static string RideStateLabel(int state) => state switch {
+    0 => "operating",
+    2 => "down",
+    _ => $"#{state}"
+  };
 
   // Distance between the first two touch pointers.
   private static float PointerDistance(MotionEvent e) =>

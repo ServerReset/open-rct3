@@ -23,7 +23,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
-  public sealed record RideRow(string Text, int Index);
+  /// <param name="Detail">Extra lines shown when the row is tapped open, or null when it has none.</param>
+  public sealed record RideRow(string Text, int Index, IReadOnlyList<string>? Detail = null);
   /// <summary>The tab labels, in display order.</summary>
   public static readonly string[] Tabs =
     ["Park", "Finances", "Rides", "Guests", "Staff", "Research", "Shops", "Marketing", "Awards", "Messages"];
@@ -38,6 +39,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   private Vector2 lastPos = new(float.NaN, float.NaN);
   private Vector2 lastSize = new(float.NaN, float.NaN);
   private int selected;
+  // The ride whose details are expanded in the rides page, or -1.
+  private int selectedRide = -1;
 
   public bool Open { get; private set; } = true;
 
@@ -96,7 +99,16 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
           ButtonRect?.Invoke($"pricier{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
           ImGui.SameLine();
         }
-        ImGui.Text(row.Text);
+        // The row itself opens the ride's details.
+        if (row.Index < 0 || row.Detail == null) {
+          ImGui.Text(row.Text);
+          continue;
+        }
+        if (ImGui.Selectable(row.Text, selectedRide == row.Index))
+          selectedRide = selectedRide == row.Index ? -1 : row.Index;
+        ButtonRect?.Invoke($"ride{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        if (selectedRide != row.Index) continue;
+        foreach (var line in row.Detail) ImGui.Text(line);
       }
       ImGui.EndChild();
     } else {
