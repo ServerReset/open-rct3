@@ -1313,6 +1313,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
             gdkWindow?.Mouse.Tick();
             gui.Update(elapsedMs / 1000.0);
             gui.StartFrame();
+            // Diagnostic: does NewFrame ever consume the queued touch position?
+            var mousePos = ImGui.GetIO().MousePos;
+            if (mousePos != lastMousePos) {
+              lastMousePos = mousePos;
+              global::Android.Util.Log.Info("OpenRCT3", $"im post-frame mouse {mousePos}");
+            }
             // First game screen: a fixed status bar plus a park window.
             ImGui.SetNextWindowPos(new Vector2(0, 0));
             ImGui.SetNextWindowSize(new Vector2(gl.Width, 72));
@@ -1898,6 +1904,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private string sceneryToolSymbol = "";
   // The tapped guest, or -1.
   private long selectedGuestId = -1;
+  // Last ImGui mouse position logged, for the input diagnostic.
+  private Vector2 lastMousePos = new(float.NaN, float.NaN);
   // The sorted unlocked scenery list; rebuilt when a park loads.
   private List<string>? sceneryCatalogCache;
   // The chosen attraction type and its sorted unlocked list.
