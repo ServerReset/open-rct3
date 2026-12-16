@@ -17,18 +17,23 @@ namespace OpenRCT3.Android;
 public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<IReadOnlyList<ParkWindows.RideRow>> rides, Func<string[]> guests, Func<string[]> staff,
   Func<string[]>? research = null, Action<int, int>? adjustPrice = null,
-  Action? borrow = null, Action? repay = null, Action<int>? adjustFee = null) : IWindow {
+  Action? borrow = null, Action? repay = null, Action<int>? adjustFee = null,
+  Func<string[]>? shops = null, Func<string[]>? marketing = null,
+  Func<string[]>? awards = null, Func<string[]>? messages = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
   public sealed record RideRow(string Text, int Index);
   /// <summary>The tab labels, in display order.</summary>
-  public static readonly string[] Tabs = ["Park", "Finances", "Rides", "Guests", "Staff", "Research"];
+  public static readonly string[] Tabs =
+    ["Park", "Finances", "Rides", "Guests", "Staff", "Research", "Shops", "Marketing", "Awards", "Messages"];
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
   /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
   public static Action<string, Vector2, Vector2>? ButtonRect;
+  /// <summary>Raised with a tab's label when it is selected; hosts use it for diagnostics.</summary>
+  public static Action<string>? TabSelected;
 
   private Vector2 lastPos = new(float.NaN, float.NaN);
   private Vector2 lastSize = new(float.NaN, float.NaN);
@@ -46,12 +51,16 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
     ImGui.SetNextWindowSize(new Vector2(560, 0), ImGuiCond.Once);
     ImGui.Begin("Park Info", ref open, ImGuiWindowFlags.NoCollapse);
 
-    // Touch-sized tabs, one per page.
+    // Touch-sized tabs, one per page, wrapped to the window width.
     for (var i = 0; i < Tabs.Length; i++) {
-      if (i > 0) ImGui.SameLine();
+      if (i > 0 && ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + 96 <
+          ImGui.GetWindowPos().X + ImGui.GetWindowSize().X) ImGui.SameLine();
       var selectedTab = selected == i;
       if (selectedTab) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.26f, 0.59f, 0.98f, 1f));
-      if (ImGui.Button(Tabs[i], new Vector2(96, 48))) selected = i;
+      if (ImGui.Button(Tabs[i], new Vector2(96, 48))) {
+        selected = i;
+        TabSelected?.Invoke(Tabs[i]);
+      }
       if (selectedTab) ImGui.PopStyleColor();
       ButtonRect?.Invoke(Tabs[i], ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     }
@@ -96,7 +105,11 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         1 => finances(),
         3 => guests(),
         4 => staff(),
-        _ => research?.Invoke() ?? []
+        5 => research?.Invoke() ?? [],
+        6 => shops?.Invoke() ?? [],
+        7 => marketing?.Invoke() ?? [],
+        8 => awards?.Invoke() ?? [],
+        _ => messages?.Invoke() ?? []
       };
       // Long lists scroll instead of stretching the window off the screen.
       ImGui.BeginChild("page", new Vector2(0, 420));

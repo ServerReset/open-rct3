@@ -294,6 +294,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       global::Android.Util.Log.Info("OpenRCT3",
         $"Park Info button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
     };
+    ParkWindows.TabSelected = label =>
+      global::Android.Util.Log.Info("OpenRCT3", $"Park Info tab {label}");
     gameHost.Game.Scene.Windows.Add(new ParkHud(
       () => $"{gameHost?.Game.World.Park?.ScenarioName ?? "Park"}   {parkClock?.Now:MMM d HH:mm}   " +
         $"${(parkEconomy?.CashDollars ?? 0):N0}   Rating {(parkRating?.Rating ?? 0):F0}",
@@ -469,6 +471,52 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         if (target == null) return;
         target.SetEntranceFee(Math.Max(0, target.EntranceFee + delta));
         global::Android.Util.Log.Info("OpenRCT3", $"entrance fee {target.EntranceFee}");
+      },
+      () => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null) return ["No park loaded."];
+        var stalls = Enumerable.Range(0, target.Rides.Count)
+          .Where(i => target.Rides[i].Kind == "stall").ToList();
+        var lines = new List<string> {
+          $"Stalls: {stalls.Count}   Stock: {parkShops?.TotalStock ?? 0}   " +
+            $"Sold: {parkShops?.Sold ?? 0}   Restocked: {parkShops?.Restocked ?? 0}"
+        };
+        foreach (var i in stalls) {
+          var ride = target.Rides[i];
+          lines.Add($"{ride.Name}  " +
+            $"${target.PriceFor(i) / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar:F2}  " +
+            $"stock {parkShops?.StockOf(i) ?? 0}  " +
+            $"vendor {(parkStaff?.HasVendor(i) ?? false ? "yes" : "none")}");
+        }
+        return [.. lines];
+      },
+      () => [
+        $"Campaigns: {parkMarketing?.Active ?? 0}   Arrival boost: x{(parkMarketing?.ArrivalFactor ?? 1):F2}",
+        $"Spent: {parkMarketing?.Spent ?? 0:N0}   Launched: {parkMarketing?.Launches ?? 0}   " +
+          $"Finished: {parkMarketing?.Finished ?? 0}",
+        $"Radio: {parkMarketing?.Remaining(OpenRCT3.Simulation.ParkMarketing.Channel.ParkRadio) ?? 0:F0} min   " +
+          $"Boards: {parkMarketing?.Remaining(OpenRCT3.Simulation.ParkMarketing.Channel.Billboard) ?? 0:F0} min",
+        $"TV: {parkMarketing?.Remaining(OpenRCT3.Simulation.ParkMarketing.Channel.TvSpot) ?? 0:F0} min   " +
+          $"Paper: {parkMarketing?.Remaining(OpenRCT3.Simulation.ParkMarketing.Channel.Newspaper) ?? 0:F0} min"
+      ],
+      () => {
+        var lines = new List<string> {
+          $"Held: {parkAwards?.Held.Count ?? 0}   Gained: {parkAwards?.Gained ?? 0}   " +
+            $"Lost: {parkAwards?.Lost ?? 0}"
+        };
+        if (parkAwards is { Held.Count: > 0 }) lines.AddRange(parkAwards.Held.Select(award => $"* {award}"));
+        else lines.Add("No awards held.");
+        return [.. lines];
+      },
+      () => {
+        var saved = gameHost?.Game.World.Park?.Messages ?? [];
+        var live = parkMessages?.Recent ?? [];
+        var lines = new List<string> {
+          $"In file: {saved.Count}   Posted: {parkMessages?.Posted ?? 0}"
+        };
+        foreach (var message in saved.TakeLast(12)) lines.Add($"file {message.Time:F0}  {message.Text}");
+        foreach (var message in live.TakeLast(12)) lines.Add($"live {message.Time:F0}  {message.Text}");
+        return [.. lines];
       }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
