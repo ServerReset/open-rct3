@@ -24,6 +24,8 @@ public sealed class GuestWindow(Func<IReadOnlyList<ParkGuest>> guests, Func<long
 
   private Vector2 lastPos = new(float.NaN, float.NaN);
   private Vector2 lastSize = new(float.NaN, float.NaN);
+  // The last guest shown, kept after they leave so the panel stays inspectable.
+  private ParkGuest? lastShown;
 
   public bool Open { get; private set; } = true;
 
@@ -36,7 +38,8 @@ public sealed class GuestWindow(Func<IReadOnlyList<ParkGuest>> guests, Func<long
     ImGui.Begin("Guest", ref open, ImGuiWindowFlags.NoCollapse);
 
     var list = guests();
-    var index = list.ToList().FindIndex(guest => guest.Id == selected());
+    var id = selected();
+    var index = list.ToList().FindIndex(guest => guest.Id == id);
     if (ImGui.Button("< Prev", new Vector2(120, 48)) && list.Count > 0) {
       select(list[index <= 0 ? list.Count - 1 : index - 1].Id);
     }
@@ -47,10 +50,14 @@ public sealed class GuestWindow(Func<IReadOnlyList<ParkGuest>> guests, Func<long
     }
     ButtonRect?.Invoke("GuestNext", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
 
-    if (index < 0) {
+    var guest = index >= 0 ? list[index] : null;
+    if (guest != null) lastShown = guest;
+    // A guest who has left is still shown, so the panel does not vanish under the player.
+    else if (lastShown is { } previous && previous.Id == id) guest = previous;
+    if (guest == null) {
       ImGui.Text(list.Count == 0 ? "No guests in the park." : "Tap a guest or use Next.");
     } else {
-      var guest = list[index];
+      if (index < 0) ImGui.Text("(left the park)");
       ImGui.Separator();
       ImGui.Text($"Guest {guest.Id}   at {guest.TileX},{guest.TileY}   walked {guest.Walked} tiles");
       ImGui.Text($"Target: {(guest.TargetRide >= 0 ? rideName(guest.TargetRide) : "-")}");
