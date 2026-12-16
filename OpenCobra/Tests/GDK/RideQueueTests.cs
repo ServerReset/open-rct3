@@ -123,6 +123,39 @@ public class RideQueueTests {
   }
 
   [Test]
+  public void Queue_StopsServingAClosedRide() {
+    var park = NewPark();
+    var queue = new RideQueue(park, new ParkClock());
+
+    queue.SetClosed(0, true);
+    Assert.That(queue.IsClosed(0), Is.True);
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.GiveUp));
+    Assert.That(queue.ClosedByPark, Is.EqualTo(1));
+    Assert.That(queue.WaitingFor(0), Is.Zero, "nobody joins a closed ride's queue");
+
+    queue.SetClosed(0, false);
+    Assert.That(queue.IsClosed(0), Is.False);
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.Board),
+      "reopening serves again");
+  }
+
+  [Test]
+  public void Queue_ClosesStallsToo() {
+    var park = NewPark(kind: "stall");
+    var queue = new RideQueue(park, new ParkClock());
+    queue.SetClosed(0, true);
+    Assert.That(queue.Access(0, waiting: false), Is.EqualTo(RideAccess.GiveUp));
+  }
+
+  [Test]
+  public void Queue_IgnoresClosingARideThatIsNotThere() {
+    var park = NewPark();
+    var queue = new RideQueue(park, new ParkClock());
+    queue.SetClosed(9, true);
+    Assert.That(queue.IsClosed(9), Is.False);
+  }
+
+  [Test]
   public void Queue_KeepsStallsOpenInAStorm() {
     var park = NewPark(kind: "stall");
     var clock = new ParkClock();

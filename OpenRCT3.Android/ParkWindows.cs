@@ -20,7 +20,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Action? borrow = null, Action? repay = null, Action<int>? adjustFee = null,
   Func<string[]>? shops = null, Func<string[]>? marketing = null,
   Func<string[]>? awards = null, Func<string[]>? messages = null,
-  Action<int>? launchAd = null, Action? stopAds = null) : IWindow {
+  Action<int>? launchAd = null, Action? stopAds = null,
+  Func<int, bool>? rideClosed = null, Action<int>? toggleRide = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -110,6 +111,14 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         ButtonRect?.Invoke($"ride{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         if (selectedRide != row.Index) continue;
         foreach (var line in row.Detail) ImGui.Text(line);
+        // The ride window's open/close switch.
+        if (toggleRide != null) {
+          var closed = rideClosed?.Invoke(row.Index) ?? false;
+          if (ImGui.Button(closed ? "Open ride" : "Close ride", new Vector2(160, 48)))
+            toggleRide(row.Index);
+          ButtonRect?.Invoke(closed ? $"openRide{row.Index}" : $"closeRide{row.Index}",
+            ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        }
       }
       ImGui.EndChild();
     } else {

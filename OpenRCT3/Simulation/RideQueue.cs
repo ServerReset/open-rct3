@@ -28,6 +28,7 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   private double[] nextDispatch = new double[park.Rides.Count];
   private int[] served = new int[park.Rides.Count];
   private int[] waitingGuests = new int[park.Rides.Count];
+  private readonly HashSet<int> closed = [];
   private TimeSpan lastGameTime;
   private double gameMinutes;
 
@@ -35,6 +36,21 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   public Func<bool>? RidesClosed;
   /// <summary>Whether a stall still has something to sell; hosts wire this to the shops.</summary>
   public Func<int, bool>? StallOpen;
+
+  /// <summary>Guests turned away because the park closed the ride, since the park loaded.</summary>
+  public long ClosedByPark { get; private set; }
+
+  /// <summary>Whether the park has closed a ride.</summary>
+  public bool IsClosed(int rideIndex) => closed.Contains(rideIndex);
+
+  /// <summary>
+  /// Opens or closes a ride. A closed ride takes no guests, whatever its kind,
+  /// and dispatches nothing until it is opened again.
+  /// </summary>
+  public void SetClosed(int rideIndex, bool isClosed) {
+    if (rideIndex < 0 || rideIndex >= park.Rides.Count) return;
+    if (isClosed) closed.Add(rideIndex); else closed.Remove(rideIndex);
+  }
 
   /// <summary>Riders the ride serves in one dispatch (at least one).</summary>
   public int SeatsFor(int rideIndex) {
@@ -97,6 +113,11 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   public RideAccess Access(int rideIndex, bool waiting) {
     if (rideIndex < 0 || rideIndex >= park.Rides.Count) return RideAccess.Board;
     EnsureRide(rideIndex);
+    // The park's own closure stops every kind of ride, stall or not.
+    if (IsClosed(rideIndex)) {
+      ClosedByPark++;
+      return RideAccess.GiveUp;
+    }
     // Shops and stalls serve everyone who walks up, while they have stock.
     if (park.Rides[rideIndex].Kind == "stall")
       return (StallOpen?.Invoke(rideIndex) ?? true) ? RideAccess.Board : RideAccess.GiveUp;
@@ -148,6 +169,8 @@ public class RideQueue(Park park, ParkClock clock) : OpenCobra.GDK.Game.System(P
   }
 
   private void Advance(int rideIndex) {
+    // A closed ride dispatches nothing; its train waits until it opens again.
+    if (IsClosed(rideIndex)) return;
     if (gameMinutes < nextDispatch[rideIndex]) return;
     nextDispatch[rideIndex] = gameMinutes + DispatchMinutes;
     served[rideIndex] = 0;

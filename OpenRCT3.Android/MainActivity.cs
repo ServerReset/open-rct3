@@ -533,6 +533,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       () => {
         var stopped = parkMarketing?.CancelAll() ?? 0;
         global::Android.Util.Log.Info("OpenRCT3", $"stop ads: {stopped} stopped");
+      },
+      i => rideQueue?.IsClosed(i) ?? false,
+      i => {
+        if (rideQueue == null) return;
+        var closed = !rideQueue.IsClosed(i);
+        rideQueue.SetClosed(i, closed);
+        global::Android.Util.Log.Info("OpenRCT3", $"ride {i} {(closed ? "closed" : "opened")}");
       }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
