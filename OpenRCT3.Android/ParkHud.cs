@@ -18,7 +18,8 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
   Action? hireEntertainer = null, Action? fireEntertainer = null,
   Action? hireVendor = null, Action? fireVendor = null,
   IReadOnlyList<ParkHud.AdButton>? ads = null, Action? stopAds = null,
-  Action? savePark = null, Action? loadSave = null) : IWindow {
+  Action? savePark = null, Action? loadSave = null,
+  Func<double>? speed = null, Action<double>? setSpeed = null) : IWindow {
   /// <summary>One advertising button: its label and what a tap does.</summary>
   /// <param name="Label">Button text, also the name logged with its rect.</param>
   /// <param name="Launch">Starts the campaign when the button is pressed.</param>
@@ -45,6 +46,22 @@ public sealed class ParkHud(Func<string> headline, Func<string> detail, Action? 
     ImGui.Text(headline());
     ImGui.Text(detail());
     if (staff != null) ImGui.Text(staff());
+    // Time controls: pause and the speed multipliers, the active one highlighted.
+    if (setSpeed != null) {
+      var current = speed?.Invoke() ?? 1;
+      var choices = new (string Label, double Value)[] {
+        ("Pause", 0), ("1x", 1), ("2x", 2), ("4x", 4)
+      };
+      for (var i = 0; i < choices.Length; i++) {
+        if (i > 0) ImGui.SameLine();
+        var (label, value) = choices[i];
+        var active = Math.Abs(current - value) < 0.01;
+        if (active) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.26f, 0.59f, 0.98f, 1f));
+        if (ImGui.Button(label, new Vector2(84, 48))) setSpeed(value);
+        if (active) ImGui.PopStyleColor();
+        ButtonRect?.Invoke($"Time{label}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+      }
+    }
     if (hire != null && ImGui.Button("Hire handyman")) hire();
     if (hire != null) ButtonRect?.Invoke("Hire", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     if (hire != null && fire != null) ImGui.SameLine();

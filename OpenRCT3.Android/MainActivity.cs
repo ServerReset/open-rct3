@@ -346,7 +346,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           () => { parkMarketing?.Launch(OpenRCT3.Simulation.ParkMarketing.Channel.Newspaper); })
       ],
       () => { parkMarketing?.CancelAll(); },
-      SavePark, LoadSave));
+      SavePark, LoadSave,
+      () => parkClock?.Speed ?? 1,
+      speed => {
+        if (parkClock == null) return;
+        parkClock.Speed = speed;
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"time speed {speed}x at {parkClock.Now:MMM d HH:mm}");
+      }));
     // The hosted Game's own loop drives the simulation: register the systems on
     // its world before it starts.
     StartSimulation(gameHost.Game.World);
