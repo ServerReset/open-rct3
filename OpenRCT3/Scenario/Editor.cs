@@ -27,6 +27,8 @@ public class Editor(Park? park = null) : IWindow {
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
+  /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
+  public static Action<string, Vector2, Vector2>? ButtonRect;
 
   /// <summary>Raised just before saving, so the host can copy live system state into the park.</summary>
   public static Action? BeforeSave;
@@ -54,11 +56,13 @@ public class Editor(Park? park = null) : IWindow {
       BeforeSave?.Invoke();
       saveStatus = TrySave();
     }
+    ButtonRect?.Invoke("Save", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     ImGui.SameLine();
     if (ImGui.Button("Quit")) {
       open = false;
       // TODO: Quit the game
     }
+    ButtonRect?.Invoke("Quit", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     if (saveStatus != null) ImGui.Text(saveStatus);
 
     ImGui.Separator();
@@ -68,14 +72,17 @@ public class Editor(Park? park = null) : IWindow {
       // TODO: Open park dialog
       setupOpen = true;
     }
+    ButtonRect?.Invoke("SetupPark", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     if (ImGui.Button("Choose Finances", new Vector2(ButtonWidth, 0))) {
       // TODO: Open finances dialog
       financesOpen = true;
     }
+    ButtonRect?.Invoke("Finances", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
     if (ImGui.Button("Choose Objectives & Challenges", new Vector2(ButtonWidth, 0))) {
       // TODO: Open objectives dialog
       objectivesOpen = true;
     }
+    ButtonRect?.Invoke("Objectives", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
 
     ImGui.End();
     if (open != Open) Open = open;

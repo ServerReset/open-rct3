@@ -233,6 +233,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       editorRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
       global::Android.Util.Log.Info("OpenRCT3", $"Scenario Editor at {pos.X},{pos.Y} size {size.X},{size.Y}");
     };
+    var editorRects = new Dictionary<string, string>();
+    OpenRCT3.Scenario.Editor.ButtonRect = (label, min, max) => {
+      var rect = $"{min.X},{min.Y},{max.X},{max.Y}";
+      if (editorRects.TryGetValue(label, out var old) && old == rect) return;
+      editorRects[label] = rect;
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"Editor button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
+    };
     OpenRCT3.Scenario.Editor.BeforeSave = CopyLiveStateToPark;
 
     gameHost = new GameHost();
