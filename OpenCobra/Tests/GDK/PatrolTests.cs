@@ -77,6 +77,30 @@ public class PatrolTests {
   }
 
   [Test]
+  public void Staff_SnapshotListsEveryoneOnThePayroll() {
+    var park = NewPark();
+    park.Rides.Add(new ParkRide("stall", "Burger", "test:shp", Column: 4, Row: 1));
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var staff = new ParkStaff(park, clock, economy, new ParkLitter());
+    Assert.That(staff.Staff, Is.Empty);
+
+    economy.Collect(ParkStaff.HireCost * 2);
+    Assert.That(staff.Hire(), Is.True);
+    Assert.That(staff.SetPatrol(0, 7, 0), Is.True);
+    Assert.That(staff.HireVendor(0), Is.True);
+
+    var snapshot = staff.Staff;
+    Assert.That(snapshot, Has.Count.EqualTo(2));
+    Assert.That(snapshot[0].Role, Is.EqualTo("Handyman"));
+    Assert.That(snapshot[0].PatrolX, Is.EqualTo(7));
+    Assert.That(snapshot[0].WagePerMonth, Is.EqualTo(ParkStaff.WagePerMonth));
+    Assert.That(snapshot[1].Role, Is.EqualTo("Vendor"));
+    Assert.That(snapshot[1].RideIndex, Is.Zero);
+    Assert.That(snapshot[1].X, Is.EqualTo(4), "the vendor stands at the stall");
+  }
+
+  [Test]
   public void Guard_StaysInsideItsPatrolArea() {
     Assert.That(RunGuard(patrolX: -1), Is.GreaterThan(ParkSecurity.PatrolRadius),
       "wandering leaves the area");

@@ -595,6 +595,28 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       },
       i => i >= 0 && i < (gameHost?.Game.World.Park?.Rides.Count ?? 0)
         ? RideLabel(gameHost!.Game.World.Park!.Rides[i].Name) : "-"));
+    // Per-staff inspector over the handymen and vendors on the payroll.
+    StaffWindow.LayoutChanged = (pos, size) =>
+      global::Android.Util.Log.Info("OpenRCT3", $"Staff window at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    var staffRects = new Dictionary<string, string>();
+    StaffWindow.ButtonRect = (label, min, max) => {
+      var rect = $"{min.X},{min.Y},{max.X},{max.Y}";
+      if (staffRects.TryGetValue(label, out var old) && old == rect) return;
+      staffRects[label] = rect;
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"Staff button {label} center {(min.X + max.X) / 2},{(min.Y + max.Y) / 2}");
+    };
+    gameHost.Game.Scene.Windows.Add(new StaffWindow(
+      () => parkStaff?.Staff ?? [],
+      () => [
+        $"Handymen {parkStaff?.Handymen ?? 0}   Vendors {parkStaff?.Vendors ?? 0}   " +
+          $"Patrols {parkStaff?.Patrols ?? 0}",
+        $"Wages paid {parkStaff?.Wages ?? 0:N0}   Litter cleaned {parkStaff?.Cleaned ?? 0}",
+        $"Mechanics {parkMechanics?.Mechanics ?? 0}   Guards {parkSecurity?.Guards ?? 0}   " +
+          $"Entertainers {parkEntertainers?.Entertainers ?? 0}",
+        $"Mechanic wages {parkMechanics?.Wages ?? 0:N0}   Guard wages {parkSecurity?.Wages ?? 0:N0}   " +
+          $"Entertainer wages {parkEntertainers?.Wages ?? 0:N0}"
+      ]));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
