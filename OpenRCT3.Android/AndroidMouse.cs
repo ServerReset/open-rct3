@@ -65,6 +65,9 @@ public sealed class AndroidMouse : IMouse {
     if (lastButton is { } button) Click?.Invoke(this, button, Position);
   }
 
+  /// <summary>Raises a scroll wheel event, e.g. from a drag over the UI.</summary>
+  public void ScrollBy(float x, float y) => Scroll?.Invoke(this, new ScrollWheel(x, y));
+
   public void Dispose() {
     IsConnected = false;
   }

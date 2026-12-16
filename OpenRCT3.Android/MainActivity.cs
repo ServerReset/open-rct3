@@ -2198,6 +2198,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   // Drags orbit the camera around its target; with the path tool active a tap places a path tile.
   private const float OrbitRadiansPerPixel = 0.005f;
   private const float TapSlopPixels = 20f;
+  // Finger travel that counts as one scroll-wheel notch.
+  private const float ScrollPixelsPerNotch = 40f;
   private bool dragging;
   // Distance between two touch pointers while pinching, 0 when not pinching.
   private float pinchDistance;
@@ -2251,9 +2253,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         gdkWindow?.Mouse.Touch(down: true, e.GetX(), e.GetY());
         if (MathF.Abs(e.GetX() - downX) > TapSlopPixels || MathF.Abs(e.GetY() - downY) > TapSlopPixels)
           moved = true;
-        ActiveScene?.Camera.Orbit(
-          -(e.GetX() - lastTouchX) * OrbitRadiansPerPixel,
-          (e.GetY() - lastTouchY) * OrbitRadiansPerPixel);
+        // A drag over the UI scrolls it; anywhere else it orbits the camera.
+        if (OverUi(e.GetX(), e.GetY()) && gui != null) {
+          gdkWindow?.Mouse.ScrollBy(0, (e.GetY() - lastTouchY) / ScrollPixelsPerNotch);
+        } else {
+          ActiveScene?.Camera.Orbit(
+            -(e.GetX() - lastTouchX) * OrbitRadiansPerPixel,
+            (e.GetY() - lastTouchY) * OrbitRadiansPerPixel);
+        }
         lastTouchX = e.GetX();
         lastTouchY = e.GetY();
         break;
