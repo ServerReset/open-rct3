@@ -609,7 +609,15 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         global::Android.Util.Log.Info("OpenRCT3", $"guest selected {id}");
       },
       i => i >= 0 && i < (gameHost?.Game.World.Park?.Rides.Count ?? 0)
-        ? RideLabel(gameHost!.Game.World.Park!.Rides[i].Name) : "-"));
+        ? RideLabel(gameHost!.Game.World.Park!.Rides[i].Name) : "-",
+      (x, y) => {
+        var camera = gameHost?.Game.Scene.Camera;
+        if (camera == null) return;
+        camera.Frame(new Vector3(
+          (x + 0.5f) * OpenRCT3.Simulation.Park.TileSize,
+          (y + 0.5f) * OpenRCT3.Simulation.Park.TileSize, 0), 60f);
+        global::Android.Util.Log.Info("OpenRCT3", $"camera focused on guest at {x},{y}");
+      }));
     // Per-staff inspector over the handymen and vendors on the payroll.
     StaffWindow.LayoutChanged = (pos, size) =>
       global::Android.Util.Log.Info("OpenRCT3", $"Staff window at {pos.X},{pos.Y} size {size.X},{size.Y}");

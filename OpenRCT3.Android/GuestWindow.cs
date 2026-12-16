@@ -16,7 +16,7 @@ namespace OpenRCT3.Android;
 
 /// <summary>Per-guest inspector over the running guest simulation.</summary>
 public sealed class GuestWindow(Func<IReadOnlyList<ParkGuest>> guests, Func<long> selected,
-  Action<long> select, Func<int, string> rideName) : IWindow {
+  Action<long> select, Func<int, string> rideName, Action<int, int>? focus = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
   /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
@@ -66,6 +66,10 @@ public sealed class GuestWindow(Func<IReadOnlyList<ParkGuest>> guests, Func<long
         $"Energy {guest.Energy:F0}   Nausea {guest.Nausea:F0}");
       ImGui.Text($"Umbrella: {(guest.Umbrella ? "yes" : "no")}   " +
         $"Nausea tolerance: {guest.NauseaTolerance}");
+      if (focus != null && guest.TileX >= 0 && guest.TileY >= 0) {
+        if (ImGui.Button("Focus", new Vector2(120, 48))) focus(guest.TileX, guest.TileY);
+        ButtonRect?.Invoke("GuestFocus", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+      }
     }
 
     var pos = ImGui.GetWindowPos();
