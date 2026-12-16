@@ -31,8 +31,8 @@ public sealed class GuestWindow(Func<IReadOnlyList<ParkGuest>> guests, Func<long
     if (!Open) return;
     var open = Open;
     ImGui.SetNextWindowPos(new Vector2(620, 300), ImGuiCond.Once);
-    // Fixed width, auto height: the panel grows as the selected guest's lines change.
-    ImGui.SetNextWindowSizeConstraints(new Vector2(430, 0), new Vector2(430, 520));
+    // Fixed width, auto height: y=0 every frame keeps the panel fitted to its content.
+    ImGui.SetNextWindowSize(new Vector2(430, 0), ImGuiCond.Always);
     ImGui.Begin("Guest", ref open, ImGuiWindowFlags.NoCollapse);
 
     var list = guests();
