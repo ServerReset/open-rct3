@@ -18,7 +18,7 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<IReadOnlyList<ParkWindows.RideRow>> rides, Func<string[]> guests, Func<string[]> staff,
   Func<IReadOnlyList<ResearchRow>>? research = null, Action<int, int>? adjustPrice = null,
   Action? borrow = null, Action? repay = null, Action<int>? adjustFee = null,
-  Func<string[]>? shops = null, Func<string[]>? marketing = null,
+  Func<IReadOnlyList<ShopRow>>? shops = null, Func<string[]>? marketing = null,
   Func<string[]>? awards = null, Func<string[]>? messages = null,
   Action<int>? launchAd = null, Action? stopAds = null,
   Func<int, bool>? rideClosed = null, Action<int>? toggleRide = null,
@@ -26,7 +26,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<string[]>? weather = null, Func<int, double>? adMinutes = null,
   Action<int>? cancelAd = null, Action<int, int>? adjustPriority = null,
   Func<(int Opening, int Closing)>? parkHours = null,
-  Action<int>? adjustOpening = null, Action<int>? adjustClosing = null) : IWindow {
+  Action<int>? adjustOpening = null, Action<int>? adjustClosing = null,
+  Action<int, bool>? setVendor = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -151,6 +152,20 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         ImGui.Text(row.Text);
       }
       ImGui.EndChild();
+    } else if (selected == 6 && shops != null) {
+      // The shops page staffs each stall from its row.
+      ImGui.BeginChild("page", new Vector2(0, 420));
+      foreach (var row in shops()) {
+        if (setVendor != null && row.RideIndex >= 0) {
+          if (ImGui.Button(row.HasVendor ? $"Fire##v{row.RideIndex}" : $"Hire##v{row.RideIndex}",
+              new Vector2(90, 40))) setVendor(row.RideIndex, !row.HasVendor);
+          ButtonRect?.Invoke(row.HasVendor ? $"fireVendor{row.RideIndex}" : $"hireVendor{row.RideIndex}",
+            ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+          ImGui.SameLine();
+        }
+        ImGui.Text(row.Text);
+      }
+      ImGui.EndChild();
     } else {
       // The marketing page runs and stops its campaigns from here, one channel per row.
       if (selected == 7) {
@@ -200,7 +215,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         4 => staff(),
         5 => research?.Invoke() is { } rows
           ? rows.Select(row => row.Text).ToArray() : [],
-        6 => shops?.Invoke() ?? [],
+        6 => shops?.Invoke() is { } shopRows
+          ? shopRows.Select(row => row.Text).ToArray() : [],
         7 => marketing?.Invoke() ?? [],
         8 => awards?.Invoke() ?? [],
         9 => messages?.Invoke() ?? [],
@@ -229,3 +245,9 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
 /// <param name="Text">The line shown for the category.</param>
 /// <param name="Index">Index into the park's research category list, or -1 for a summary line.</param>
 public sealed record ResearchRow(string Text, int Index);
+
+/// <summary>One stall line with the ride it belongs to.</summary>
+/// <param name="Text">The line shown for the stall.</param>
+/// <param name="RideIndex">Index into the park's ride list, or -1 for a summary line.</param>
+/// <param name="HasVendor">Whether a vendor is assigned to the stall.</param>
+public sealed record ShopRow(string Text, int RideIndex, bool HasVendor);

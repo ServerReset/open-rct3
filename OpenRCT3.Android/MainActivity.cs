@@ -498,21 +498,22 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       },
       () => {
         var target = gameHost?.Game.World.Park;
-        if (target == null) return ["No park loaded."];
+        if (target == null) return [new ShopRow("No park loaded.", -1, false)];
         var stalls = Enumerable.Range(0, target.Rides.Count)
           .Where(i => target.Rides[i].Kind == "stall").ToList();
-        var lines = new List<string> {
-          $"Stalls: {stalls.Count}   Stock: {parkShops?.TotalStock ?? 0}   " +
-            $"Sold: {parkShops?.Sold ?? 0}   Restocked: {parkShops?.Restocked ?? 0}"
+        var rows = new List<ShopRow> {
+          new($"Stalls: {stalls.Count}   Stock: {parkShops?.TotalStock ?? 0}   " +
+            $"Sold: {parkShops?.Sold ?? 0}   Restocked: {parkShops?.Restocked ?? 0}", -1, false)
         };
         foreach (var i in stalls) {
           var ride = target.Rides[i];
-          lines.Add($"{ride.Name}  " +
+          rows.Add(new ShopRow($"{ride.Name}  " +
             $"${target.PriceFor(i) / (double)OpenRCT3.Simulation.ParkEconomy.UnitsPerDollar:F2}  " +
             $"stock {parkShops?.StockOf(i) ?? 0}  " +
-            $"vendor {(parkStaff?.HasVendor(i) ?? false ? "yes" : "none")}");
+            $"vendor {(parkStaff?.HasVendor(i) ?? false ? "yes" : "none")}",
+            i, parkStaff?.HasVendor(i) ?? false));
         }
-        return [.. lines];
+        return rows;
       },
       () => [
         $"Campaigns: {parkMarketing?.Active ?? 0}   Arrival boost: x{(parkMarketing?.ArrivalFactor ?? 1):F2}",
@@ -611,6 +612,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         target.SetOpeningHours(target.OpeningTimeMinutes,
           Math.Clamp(target.ClosingTimeMinutes + delta, target.OpeningTimeMinutes, 1440));
         global::Android.Util.Log.Info("OpenRCT3", $"closing {target.ClosingTimeMinutes} min");
+      },
+      (i, hire) => {
+        if (parkStaff == null) return;
+        var done = hire ? parkStaff.HireVendor(i) : parkStaff.FireVendor(i);
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"vendor {i}: {(done ? (hire ? "hired" : "fired") : "refused")} vendors {parkStaff.Vendors}");
       }));
     // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
     GuestWindow.LayoutChanged = (pos, size) => {
