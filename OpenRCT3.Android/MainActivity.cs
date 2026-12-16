@@ -555,6 +555,25 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         global::Android.Util.Log.Info("OpenRCT3",
           $"service ride {i}: {(serviced ? "ok" : "no mechanic")} " +
           $"repaired {parkMechanics?.Repaired ?? 0} inspected {parkMechanics?.Inspections ?? 0}");
+      },
+      () => {
+        var state = gameHost?.Game.World.Park?.Weather;
+        return [
+          $"Weather: {parkWeather?.Weather}   Temperature: {parkWeather?.Temperature ?? 0}   " +
+            $"Arrival factor: x{(parkWeather?.ArrivalFactor ?? 1):F2}",
+          $"Rides shut by storms: {(parkWeather?.ClosesRides ?? false ? "yes" : "no")}   " +
+            $"Changes: {parkWeather?.Changes ?? 0}",
+          $"Archive: type {state?.Type ?? 0} forecast {state?.ForecastType ?? 0}   " +
+            $"wind {state?.WindSpeed ?? 0:F1}   climate {state?.Climate ?? 0}",
+          $"Forecast temperature: {state?.ForecastTemperature ?? 0}"
+        ];
+      },
+      channel => parkMarketing?.Remaining((OpenRCT3.Simulation.ParkMarketing.Channel)channel) ?? 0,
+      channel => {
+        var cancelled = parkMarketing?.Cancel(
+          (OpenRCT3.Simulation.ParkMarketing.Channel)channel) ?? false;
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"cancel ad {channel}: {(cancelled ? "ok" : "idle")} active {parkMarketing?.Active ?? 0}");
       }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +

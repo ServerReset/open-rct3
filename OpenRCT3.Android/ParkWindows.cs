@@ -22,7 +22,9 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<string[]>? awards = null, Func<string[]>? messages = null,
   Action<int>? launchAd = null, Action? stopAds = null,
   Func<int, bool>? rideClosed = null, Action<int>? toggleRide = null,
-  Func<int, bool>? rideBroken = null, Action<int>? serviceRide = null) : IWindow {
+  Func<int, bool>? rideBroken = null, Action<int>? serviceRide = null,
+  Func<string[]>? weather = null, Func<int, double>? adMinutes = null,
+  Action<int>? cancelAd = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -30,7 +32,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   public sealed record RideRow(string Text, int Index, IReadOnlyList<string>? Detail = null);
   /// <summary>The tab labels, in display order.</summary>
   public static readonly string[] Tabs =
-    ["Park", "Finances", "Rides", "Guests", "Staff", "Research", "Shops", "Marketing", "Awards", "Messages"];
+    ["Park", "Finances", "Rides", "Guests", "Staff", "Research", "Shops", "Marketing", "Awards",
+      "Messages", "Weather"];
 
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
@@ -132,13 +135,24 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
       }
       ImGui.EndChild();
     } else {
-      // The marketing page runs its campaigns from here.
+      // The marketing page runs and stops its campaigns from here, one channel per row.
       if (selected == 7) {
-        var channels = new[] { "Ad radio", "Ad boards", "Ad TV", "Ad paper" };
+        var channels = new[] { "Radio", "Boards", "TV", "Paper" };
         for (var i = 0; i < channels.Length; i++) {
-          if (i > 0) ImGui.SameLine();
-          if (launchAd != null && ImGui.Button(channels[i], new Vector2(120, 48))) launchAd(i);
-          if (launchAd != null) ButtonRect?.Invoke($"Ad{i}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+          var minutes = adMinutes?.Invoke(i) ?? 0;
+          ImGui.Text(channels[i]);
+          ImGui.SameLine(140);
+          if (minutes > 0) {
+            if (cancelAd != null && ImGui.Button($"Cancel##{i}", new Vector2(120, 48))) cancelAd(i);
+            if (cancelAd != null) ButtonRect?.Invoke($"CancelAd{i}",
+              ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+          } else {
+            if (launchAd != null && ImGui.Button($"Launch##{i}", new Vector2(120, 48))) launchAd(i);
+            if (launchAd != null) ButtonRect?.Invoke($"LaunchAd{i}",
+              ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+          }
+          ImGui.SameLine();
+          ImGui.Text($"{minutes:F0} min");
         }
         if (stopAds != null && ImGui.Button("Stop ads", new Vector2(120, 48))) stopAds();
         if (stopAds != null) ButtonRect?.Invoke("StopAds", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
@@ -153,7 +167,9 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         6 => shops?.Invoke() ?? [],
         7 => marketing?.Invoke() ?? [],
         8 => awards?.Invoke() ?? [],
-        _ => messages?.Invoke() ?? []
+        9 => messages?.Invoke() ?? [],
+        10 => weather?.Invoke() ?? [],
+        _ => []
       };
       // Long lists scroll instead of stretching the window off the screen.
       ImGui.BeginChild("page", new Vector2(0, 420));
