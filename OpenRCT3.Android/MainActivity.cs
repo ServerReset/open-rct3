@@ -223,6 +223,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       if (uiFrames++ % 120 == 0)
         global::Android.Util.Log.Info("OpenRCT3", $"imgui {lists} lists, {vertices} vertices");
     };
+    OpenCobra.GDK.GUI.Controller.MouseMoved = pos => {
+      global::Android.Util.Log.Info("OpenRCT3",
+        $"im mouse move {pos} io now {ImGui.GetIO().MousePos}");
+    };
     OpenRCT3.Scenario.Editor.LayoutChanged = (pos, size) => {
       editorRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
       global::Android.Util.Log.Info("OpenRCT3", $"Scenario Editor at {pos.X},{pos.Y} size {size.X},{size.Y}");

@@ -72,8 +72,12 @@ public class Controller : ThreadAffine, IDisposable {
     }
   }
 
+  /// <summary>Raised with each mouse move before it is queued; hosts use it for diagnostics.</summary>
+  public static Action<Vector2>? MouseMoved;
+
   private void Mouse_Move(IMouse mouse, Vector2 pos) => Invoke(() => {
     if (context is { } ctx) ImGui.SetCurrentContext(ctx);
+    MouseMoved?.Invoke(pos);
     ImGui.GetIO().AddMousePosEvent(pos.X, pos.Y);
   });
 
