@@ -72,19 +72,27 @@ public class Controller : ThreadAffine, IDisposable {
     }
   }
 
-  private void Mouse_Move(IMouse mouse, Vector2 pos) => Invoke(() => ImGui.GetIO().AddMousePosEvent(pos.X, pos.Y));
+  private void Mouse_Move(IMouse mouse, Vector2 pos) => Invoke(() => {
+    if (context is { } ctx) ImGui.SetCurrentContext(ctx);
+    ImGui.GetIO().AddMousePosEvent(pos.X, pos.Y);
+  });
 
   private void Mouse_Down(IMouse mouse, MouseButton button) => Invoke(() => {
+    if (context is { } ctx) ImGui.SetCurrentContext(ctx);
     var index = ToImGuiButton(button);
     if (index is int i) ImGui.GetIO().AddMouseButtonEvent(i, down: true);
   });
 
   private void Mouse_Up(IMouse mouse, MouseButton button) => Invoke(() => {
+    if (context is { } ctx) ImGui.SetCurrentContext(ctx);
     var index = ToImGuiButton(button);
     if (index is int i) ImGui.GetIO().AddMouseButtonEvent(i, down: false);
   });
 
-  private void Mouse_Scroll(IMouse mouse, ScrollWheel wheel) => Invoke(() => ImGui.GetIO().AddMouseWheelEvent(wheel.X, wheel.Y));
+  private void Mouse_Scroll(IMouse mouse, ScrollWheel wheel) => Invoke(() => {
+    if (context is { } ctx) ImGui.SetCurrentContext(ctx);
+    ImGui.GetIO().AddMouseWheelEvent(wheel.X, wheel.Y);
+  });
 
   private static int? ToImGuiButton(MouseButton button) => button switch {
     MouseButton.Left => 0,
