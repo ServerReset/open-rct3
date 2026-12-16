@@ -50,8 +50,9 @@ public class ParkMechanics(Park park, ParkClock clock, ParkEconomy economy,
   /// <summary>Where the mechanics are standing.</summary>
   public IReadOnlyList<(int X, int Y)> Positions => mechanics.Select(man => (man.X, man.Y)).ToList();
   /// <summary>Every mechanic on the payroll, with position and wage (mechanics have no patrol).</summary>
-  public IReadOnlyList<StaffMember> Staff => mechanics.Select(man =>
-    new StaffMember("Mechanic", man.X, man.Y, WagePerMonth: WagePerMonth)).ToList();
+  public IReadOnlyList<StaffMember> Staff => mechanics.Select((man, index) =>
+    new StaffMember("Mechanic", man.X, man.Y, WagePerMonth: WagePerMonth,
+      Service: "Mechanics", Index: index)).ToList();
   /// <summary>Rides repaired by mechanics since the park loaded.</summary>
   public int Repaired { get; private set; }
   /// <summary>Rides inspected by mechanics since the park loaded.</summary>

@@ -15,7 +15,8 @@ namespace OpenRCT3.Android;
 
 /// <summary>Per-staff inspector over the running staff simulation.</summary>
 public sealed class StaffWindow(Func<IReadOnlyList<StaffMember>> staff,
-  Func<string[]> summary) : IWindow {
+  Func<string[]> summary,
+  Action<string, int, int, int>? setPatrol = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
   /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
@@ -57,10 +58,20 @@ public sealed class StaffWindow(Func<IReadOnlyList<StaffMember>> staff,
       ImGui.Text($"Patrol: {(member.PatrolX >= 0 ? $"{member.PatrolX},{member.PatrolY}" : "none")}   " +
         $"Wage: {member.WagePerMonth:N0}/month");
       if (member.RideIndex >= 0) ImGui.Text($"Works stall {member.RideIndex}");
+      // Patrols belong to handymen, guards and entertainers; vendors and mechanics roam.
+      if (setPatrol != null && member.Index >= 0 && member.X >= 0 && member.Service != "Mechanics") {
+        if (ImGui.Button("Patrol here", new Vector2(160, 48)))
+          setPatrol(member.Service, member.Index, member.X, member.Y);
+        ButtonRect?.Invoke("PatrolHere", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ImGui.SameLine();
+        if (ImGui.Button("Clear patrol", new Vector2(160, 48)))
+          setPatrol(member.Service, member.Index, -1, -1);
+        ButtonRect?.Invoke("ClearPatrol", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+      }
     }
 
     ImGui.Separator();
-    foreach (var line in summary()) ImGui.Text(line);
+    foreach (var line in summary()) ImGui.TextWrapped(line);
 
     var pos = ImGui.GetWindowPos();
     var size = ImGui.GetWindowSize();

@@ -12,5 +12,7 @@ namespace OpenRCT3.Simulation;
 /// <param name="PatrolY">Patrol tile row, or -1.</param>
 /// <param name="WagePerMonth">Monthly wage of the role, in game units.</param>
 /// <param name="RideIndex">Attraction the member works, for vendors; else -1.</param>
+/// <param name="Service">The staff system the member belongs to, e.g. <c>Security</c>.</param>
+/// <param name="Index">Index of the member inside that system's list, or -1.</param>
 public sealed record StaffMember(string Role, int X = -1, int Y = -1, int PatrolX = -1,
-  int PatrolY = -1, int WagePerMonth = 0, int RideIndex = -1);
+  int PatrolY = -1, int WagePerMonth = 0, int RideIndex = -1, string Service = "", int Index = -1);

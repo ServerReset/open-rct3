@@ -120,11 +120,15 @@ public class PatrolTests {
     Assert.That(security.Staff[0].Role, Is.EqualTo("Guard"));
     Assert.That(security.Staff[0].PatrolX, Is.EqualTo(3));
     Assert.That(security.Staff[0].WagePerMonth, Is.EqualTo(ParkSecurity.WagePerMonth));
+    Assert.That(security.Staff[0].Service, Is.EqualTo("Security"));
+    Assert.That(security.Staff[0].Index, Is.Zero);
     Assert.That(entertainers.Staff[0].Role, Is.EqualTo("Entertainer"));
     Assert.That(entertainers.Staff[0].WagePerMonth, Is.EqualTo(ParkEntertainers.WagePerMonth));
+    Assert.That(entertainers.Staff[0].Service, Is.EqualTo("Entertainers"));
     Assert.That(mechanics.Staff[0].Role, Is.EqualTo("Mechanic"));
     Assert.That(mechanics.Staff[0].X, Is.GreaterThanOrEqualTo(0));
     Assert.That(mechanics.Staff[0].WagePerMonth, Is.EqualTo(ParkMechanics.WagePerMonth));
+    Assert.That(mechanics.Staff[0].Service, Is.EqualTo("Mechanics"));
   }
 
   [Test]

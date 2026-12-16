@@ -624,7 +624,16 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           $"Entertainers {parkEntertainers?.Entertainers ?? 0}",
         $"Mechanic wages {parkMechanics?.Wages ?? 0:N0}   Guard wages {parkSecurity?.Wages ?? 0:N0}   " +
           $"Entertainer wages {parkEntertainers?.Wages ?? 0:N0}"
-      ]));
+      ],
+      (service, index, x, y) => {
+        var set = service switch {
+          "Security" => parkSecurity?.SetPatrol(index, x, y) ?? false,
+          "Entertainers" => parkEntertainers?.SetPatrol(index, x, y) ?? false,
+          _ => parkStaff?.SetPatrol(index, x, y) ?? false
+        };
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"patrol {service}#{index}: {(set ? $"set {x},{y}" : "refused")}");
+      }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +

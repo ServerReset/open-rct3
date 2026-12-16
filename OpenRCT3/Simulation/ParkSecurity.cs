@@ -51,8 +51,9 @@ public class ParkSecurity(Park park, ParkClock clock, ParkEconomy economy) : Ope
   public int Patrols => guards.Count(guard => guard.PatrolX >= 0);
 
   /// <summary>Every guard on the payroll, with position, patrol area and wage.</summary>
-  public IReadOnlyList<StaffMember> Staff => guards.Select(guard =>
-    new StaffMember("Guard", guard.X, guard.Y, guard.PatrolX, guard.PatrolY, WagePerMonth)).ToList();
+  public IReadOnlyList<StaffMember> Staff => guards.Select((guard, index) =>
+    new StaffMember("Guard", guard.X, guard.Y, guard.PatrolX, guard.PatrolY, WagePerMonth,
+      Service: "Security", Index: index)).ToList();
 
   /// <summary>
   /// Moves a guard's patrol area to the tile, keeping it within

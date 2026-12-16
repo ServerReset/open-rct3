@@ -65,8 +65,9 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
   /// <summary>Everyone on the payroll right now: handymen first, then vendors.</summary>
   public IReadOnlyList<StaffMember> Staff {
     get {
-      var list = handymen.Select(man =>
-        new StaffMember("Handyman", man.X, man.Y, man.PatrolX, man.PatrolY, WagePerMonth)).ToList();
+      var list = handymen.Select((man, index) =>
+        new StaffMember("Handyman", man.X, man.Y, man.PatrolX, man.PatrolY, WagePerMonth,
+          Service: "Park", Index: index)).ToList();
       foreach (var ride in park.VendorStalls) {
         var valid = ride >= 0 && ride < park.Rides.Count;
         list.Add(new StaffMember("Vendor", valid ? park.Rides[ride].Column : -1,

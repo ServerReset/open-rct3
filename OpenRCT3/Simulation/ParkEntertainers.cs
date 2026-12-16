@@ -53,8 +53,9 @@ public class ParkEntertainers(Park park, ParkClock clock, ParkEconomy economy) :
   public int Patrols => entertainers.Count(e => e.PatrolX >= 0);
 
   /// <summary>Every entertainer on the payroll, with position, patrol area and wage.</summary>
-  public IReadOnlyList<StaffMember> Staff => entertainers.Select(e =>
-    new StaffMember("Entertainer", e.X, e.Y, e.PatrolX, e.PatrolY, WagePerMonth)).ToList();
+  public IReadOnlyList<StaffMember> Staff => entertainers.Select((e, index) =>
+    new StaffMember("Entertainer", e.X, e.Y, e.PatrolX, e.PatrolY, WagePerMonth,
+      Service: "Entertainers", Index: index)).ToList();
 
   /// <summary>
   /// Moves an entertainer's patrol area to the tile, keeping it within
