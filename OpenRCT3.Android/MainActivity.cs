@@ -523,6 +523,16 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         foreach (var message in saved.TakeLast(12)) lines.Add($"file {message.Time:F0}  {message.Text}");
         foreach (var message in live.TakeLast(12)) lines.Add($"live {message.Time:F0}  {message.Text}");
         return [.. lines];
+      },
+      channel => {
+        var launched = parkMarketing?.Launch(
+          (OpenRCT3.Simulation.ParkMarketing.Channel)channel) ?? false;
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"launch ad {channel}: {(launched ? "ok" : "refused")} active {parkMarketing?.Active ?? 0}");
+      },
+      () => {
+        var stopped = parkMarketing?.CancelAll() ?? 0;
+        global::Android.Util.Log.Info("OpenRCT3", $"stop ads: {stopped} stopped");
       }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +

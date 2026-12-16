@@ -19,7 +19,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<string[]>? research = null, Action<int, int>? adjustPrice = null,
   Action? borrow = null, Action? repay = null, Action<int>? adjustFee = null,
   Func<string[]>? shops = null, Func<string[]>? marketing = null,
-  Func<string[]>? awards = null, Func<string[]>? messages = null) : IWindow {
+  Func<string[]>? awards = null, Func<string[]>? messages = null,
+  Action<int>? launchAd = null, Action? stopAds = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -112,6 +113,18 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
       }
       ImGui.EndChild();
     } else {
+      // The marketing page runs its campaigns from here.
+      if (selected == 7) {
+        var channels = new[] { "Ad radio", "Ad boards", "Ad TV", "Ad paper" };
+        for (var i = 0; i < channels.Length; i++) {
+          if (i > 0) ImGui.SameLine();
+          if (launchAd != null && ImGui.Button(channels[i], new Vector2(120, 48))) launchAd(i);
+          if (launchAd != null) ButtonRect?.Invoke($"Ad{i}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        }
+        if (stopAds != null && ImGui.Button("Stop ads", new Vector2(120, 48))) stopAds();
+        if (stopAds != null) ButtonRect?.Invoke("StopAds", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ImGui.Separator();
+      }
       var lines = selected switch {
         0 => park(),
         1 => finances(),
