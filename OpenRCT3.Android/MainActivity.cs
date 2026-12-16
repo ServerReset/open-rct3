@@ -450,18 +450,23 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       ],
       () => {
         var target = gameHost?.Game.World.Park;
-        if (target == null || target.ResearchCategories.Count == 0) return ["No research loaded."];
-        var lines = new List<string> {
-          $"Monthly budget: ${target.ResearchMonthlyBudget:N0}   " +
-            $"Priorities: {string.Join(",", target.ResearchPriorities)}",
-          $"Spent: {parkResearch?.Spent ?? 0:N0}   Levels gained: {parkResearch?.LevelsGained ?? 0}   " +
-            $"Items invented: {parkResearch?.Invented ?? 0}"
+        if (target == null || target.ResearchCategories.Count == 0)
+          return [new ResearchRow("No research loaded.", -1)];
+        var rows = new List<ResearchRow> {
+          new($"Monthly budget: ${target.ResearchMonthlyBudget:N0}   " +
+            $"Priorities: {string.Join(",", target.ResearchPriorities)}", -1),
+          new($"Spent: {parkResearch?.Spent ?? 0:N0}   Levels gained: {parkResearch?.LevelsGained ?? 0}   " +
+            $"Items invented: {parkResearch?.Invented ?? 0}", -1)
         };
-        foreach (var category in target.ResearchCategories.OrderByDescending(c => c.Level))
-          lines.Add($"{category.Name}  Lv {category.Level}  " +
-            $"${category.Budget:N0}/${category.DevelopCost:N0}" +
-            (category.Available ? "" : "  unavailable") + (category.Invented ? "  invented" : ""));
-        return [.. lines];
+        var indexed = target.ResearchCategories.Select((category, index) => (category, index))
+          .OrderByDescending(pair => pair.category.Level);
+        foreach (var (category, index) in indexed)
+          rows.Add(new ResearchRow(
+            $"{category.Name}  Lv {category.Level}  ${category.Budget:N0}/${category.DevelopCost:N0}  " +
+              $"prio {parkResearch?.PriorityOf(index) ?? 0}" +
+              (category.Available ? "" : "  unavailable") + (category.Invented ? "  invented" : ""),
+            index));
+        return rows;
       },
       (index, delta) => {
         var target = gameHost?.Game.World.Park;
@@ -574,6 +579,16 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           (OpenRCT3.Simulation.ParkMarketing.Channel)channel) ?? false;
         global::Android.Util.Log.Info("OpenRCT3",
           $"cancel ad {channel}: {(cancelled ? "ok" : "idle")} active {parkMarketing?.Active ?? 0}");
+      },
+      (index, delta) => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null || index < 0 || index >= target.ResearchCategories.Count) return;
+        // Categories past the saved priority list default to priority 1.
+        while (target.ResearchPriorities.Count <= index) target.ResearchPriorities.Add(1);
+        target.ResearchPriorities[index] =
+          Math.Clamp(target.ResearchPriorities[index] + delta, 0, 10);
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"research priority {index}: {target.ResearchPriorities[index]}");
       }));
     // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
     GuestWindow.LayoutChanged = (pos, size) =>

@@ -16,7 +16,7 @@ namespace OpenRCT3.Android;
 /// <summary>Tabbed park information panel over the running simulation.</summary>
 public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<IReadOnlyList<ParkWindows.RideRow>> rides, Func<string[]> guests, Func<string[]> staff,
-  Func<string[]>? research = null, Action<int, int>? adjustPrice = null,
+  Func<IReadOnlyList<ResearchRow>>? research = null, Action<int, int>? adjustPrice = null,
   Action? borrow = null, Action? repay = null, Action<int>? adjustFee = null,
   Func<string[]>? shops = null, Func<string[]>? marketing = null,
   Func<string[]>? awards = null, Func<string[]>? messages = null,
@@ -24,7 +24,7 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<int, bool>? rideClosed = null, Action<int>? toggleRide = null,
   Func<int, bool>? rideBroken = null, Action<int>? serviceRide = null,
   Func<string[]>? weather = null, Func<int, double>? adMinutes = null,
-  Action<int>? cancelAd = null) : IWindow {
+  Action<int>? cancelAd = null, Action<int, int>? adjustPriority = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -134,6 +134,21 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         }
       }
       ImGui.EndChild();
+    } else if (selected == 5 && research != null) {
+      // The research page adjusts each category's priority in place.
+      ImGui.BeginChild("page", new Vector2(0, 420));
+      foreach (var row in research()) {
+        if (adjustPriority != null && row.Index >= 0) {
+          if (ImGui.Button($"-##p{row.Index}", new Vector2(48, 40))) adjustPriority(row.Index, -1);
+          ButtonRect?.Invoke($"prioDown{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+          ImGui.SameLine();
+          if (ImGui.Button($"+##p{row.Index}", new Vector2(48, 40))) adjustPriority(row.Index, 1);
+          ButtonRect?.Invoke($"prioUp{row.Index}", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+          ImGui.SameLine();
+        }
+        ImGui.Text(row.Text);
+      }
+      ImGui.EndChild();
     } else {
       // The marketing page runs and stops its campaigns from here, one channel per row.
       if (selected == 7) {
@@ -163,7 +178,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
         1 => finances(),
         3 => guests(),
         4 => staff(),
-        5 => research?.Invoke() ?? [],
+        5 => research?.Invoke() is { } rows
+          ? rows.Select(row => row.Text).ToArray() : [],
         6 => shops?.Invoke() ?? [],
         7 => marketing?.Invoke() ?? [],
         8 => awards?.Invoke() ?? [],
@@ -188,3 +204,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
     if (open != Open) Open = open;
   }
 }
+
+/// <summary>One research line with the category it belongs to.</summary>
+/// <param name="Text">The line shown for the category.</param>
+/// <param name="Index">Index into the park's research category list, or -1 for a summary line.</param>
+public sealed record ResearchRow(string Text, int Index);
