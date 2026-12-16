@@ -79,25 +79,29 @@ public class Controller : ThreadAffine, IDisposable {
   public static Action? FrameStarting;
 
   private void Mouse_Move(IMouse mouse, Vector2 pos) => Invoke(() => {
-    if (context is { } ctx) ImGui.SetCurrentContext(ctx);
+    if (disposed || context is not { } ctx) return;
+    ImGui.SetCurrentContext(ctx);
     MouseMoved?.Invoke(pos);
     ImGui.GetIO().AddMousePosEvent(pos.X, pos.Y);
   });
 
   private void Mouse_Down(IMouse mouse, MouseButton button) => Invoke(() => {
-    if (context is { } ctx) ImGui.SetCurrentContext(ctx);
+    if (disposed || context is not { } ctx) return;
+    ImGui.SetCurrentContext(ctx);
     var index = ToImGuiButton(button);
     if (index is int i) ImGui.GetIO().AddMouseButtonEvent(i, down: true);
   });
 
   private void Mouse_Up(IMouse mouse, MouseButton button) => Invoke(() => {
-    if (context is { } ctx) ImGui.SetCurrentContext(ctx);
+    if (disposed || context is not { } ctx) return;
+    ImGui.SetCurrentContext(ctx);
     var index = ToImGuiButton(button);
     if (index is int i) ImGui.GetIO().AddMouseButtonEvent(i, down: false);
   });
 
   private void Mouse_Scroll(IMouse mouse, ScrollWheel wheel) => Invoke(() => {
-    if (context is { } ctx) ImGui.SetCurrentContext(ctx);
+    if (disposed || context is not { } ctx) return;
+    ImGui.SetCurrentContext(ctx);
     ImGui.GetIO().AddMouseWheelEvent(wheel.X, wheel.Y);
   });
 
@@ -109,8 +113,7 @@ public class Controller : ThreadAffine, IDisposable {
   };
 
   public void Update(double deltaSeconds) => Invoke(() => {
-    Debug.Assert(!disposed);
-    Debug.Assert(context is not null);
+    if (disposed || context is null) return;
 
     var io = ImGui.GetIO();
     io.DeltaTime = Convert.ToSingle(deltaSeconds);
@@ -121,8 +124,8 @@ public class Controller : ThreadAffine, IDisposable {
   });
 
   public void StartFrame() => Invoke(() => {
-    Debug.Assert(!disposed);
-    Debug.Assert(context is not null);
+    // A frame can still be queued when the host tears the GUI down; skip it.
+    if (disposed || context is null) return;
     // The hosted game may leave its own context current; process our queued input here.
     ImGui.SetCurrentContext(context.Value);
     // Advance host input (e.g. a latched touch) before this frame consumes it.
@@ -136,8 +139,7 @@ public class Controller : ThreadAffine, IDisposable {
   public static Action<int, int>? Rendered;
 
   public void Render() => Invoke(() => {
-    Debug.Assert(!disposed);
-    Debug.Assert(context is not null);
+    if (disposed || context is null) return;
 
     ImGui.Render();
     var drawData = ImGui.GetDrawData();

@@ -1876,8 +1876,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     System.IO.File.WriteAllText(
       System.IO.Path.Combine(rct3Install, "current_park.txt"), newest.FullName);
     global::Android.Util.Log.Info("OpenRCT3", $"loading saved park {newest.Name}");
-    // Restart after the frame so the surface and game host are rebuilt around the save.
-    new Handler(Looper.MainLooper!).Post(() => Recreate());
+    // Stop the game loop before the activity tears its surface down, then restart
+    // around the save so no queued render call lands on a destroyed GUI.
+    new Handler(Looper.MainLooper!).Post(() => {
+      gameHost?.Stop();
+      Recreate();
+    });
   }
 
   // Moves the nearest wandering staff member's patrol area to the tapped path tile.
