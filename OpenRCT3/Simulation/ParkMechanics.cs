@@ -86,6 +86,14 @@ public class ParkMechanics(Park park, ParkClock clock, ParkEconomy economy,
     return true;
   }
 
+  /// <summary>Lets the mechanic at the index go.</summary>
+  /// <returns>False when there is no such mechanic.</returns>
+  public bool FireAt(int index) {
+    if (index < 0 || index >= mechanics.Count) return false;
+    mechanics.RemoveAt(index);
+    return true;
+  }
+
   /// <summary>
   /// Services a ride on the spot: repairs it when broken, else inspects it. The
   /// walk from the mechanic is skipped, so this is the player's call-a-mechanic

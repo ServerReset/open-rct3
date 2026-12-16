@@ -132,6 +132,20 @@ public class PatrolTests {
   }
 
   [Test]
+  public void Staff_FiresTheChosenMember() {
+    var park = NewPark();
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var staff = new ParkStaff(park, clock, economy, new ParkLitter());
+    economy.Collect(ParkStaff.HireCost * 2);
+    Assert.That(staff.Hire(), Is.True);
+    Assert.That(staff.Hire(), Is.True);
+    Assert.That(staff.FireAt(1), Is.True, "the second handyman goes");
+    Assert.That(staff.Handymen, Is.EqualTo(1));
+    Assert.That(staff.FireAt(5), Is.False);
+  }
+
+  [Test]
   public void Guard_StaysInsideItsPatrolArea() {
     Assert.That(RunGuard(patrolX: -1), Is.GreaterThan(ParkSecurity.PatrolRadius),
       "wandering leaves the area");

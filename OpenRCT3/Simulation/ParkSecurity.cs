@@ -95,6 +95,14 @@ public class ParkSecurity(Park park, ParkClock clock, ParkEconomy economy) : Ope
     return true;
   }
 
+  /// <summary>Lets the guard at the index go.</summary>
+  /// <returns>False when there is no such guard.</returns>
+  public bool FireAt(int index) {
+    if (index < 0 || index >= guards.Count) return false;
+    guards.RemoveAt(index);
+    return true;
+  }
+
   /// <summary>Whether a guard watches the tile, preventing vandalism there.</summary>
   public bool IsGuarded(int x, int y) =>
     guards.Any(guard => Math.Abs(guard.X - x) + Math.Abs(guard.Y - y) <= GuardRadius);

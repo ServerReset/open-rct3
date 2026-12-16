@@ -16,7 +16,8 @@ namespace OpenRCT3.Android;
 /// <summary>Per-staff inspector over the running staff simulation.</summary>
 public sealed class StaffWindow(Func<IReadOnlyList<StaffMember>> staff,
   Func<string[]> summary,
-  Action<string, int, int, int>? setPatrol = null) : IWindow {
+  Action<string, int, int, int>? setPatrol = null,
+  Action<string, int>? fireStaff = null) : IWindow {
   /// <summary>Raised with the window position and size whenever the layout moves; hosts use it for diagnostics.</summary>
   public static Action<Vector2, Vector2>? LayoutChanged;
   /// <summary>Raised with each button's label and rect; hosts use it to aim taps.</summary>
@@ -67,6 +68,10 @@ public sealed class StaffWindow(Func<IReadOnlyList<StaffMember>> staff,
         if (ImGui.Button("Clear patrol", new Vector2(160, 48)))
           setPatrol(member.Service, member.Index, -1, -1);
         ButtonRect?.Invoke("ClearPatrol", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+      }
+      if (fireStaff != null && member.Index >= 0) {
+        if (ImGui.Button("Fire", new Vector2(120, 48))) fireStaff(member.Service, member.Index);
+        ButtonRect?.Invoke("FireStaff", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
       }
     }
 

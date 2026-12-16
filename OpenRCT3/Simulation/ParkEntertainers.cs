@@ -94,6 +94,14 @@ public class ParkEntertainers(Park park, ParkClock clock, ParkEconomy economy) :
     return true;
   }
 
+  /// <summary>Lets the entertainer at the index go.</summary>
+  /// <returns>False when there is no such entertainer.</returns>
+  public bool FireAt(int index) {
+    if (index < 0 || index >= entertainers.Count) return false;
+    entertainers.RemoveAt(index);
+    return true;
+  }
+
   /// <summary>Satisfaction per minute a guest at the tile gains from nearby entertainers; 0 when none is in reach.</summary>
   public double BonusAt(int x, int y) =>
     entertainers.Any(e => Math.Abs(e.X - x) + Math.Abs(e.Y - y) <= Radius) ? BonusPerMinute : 0;

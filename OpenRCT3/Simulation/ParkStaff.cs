@@ -117,6 +117,14 @@ public class ParkStaff(Park park, ParkClock clock, ParkEconomy economy, ParkLitt
     return true;
   }
 
+  /// <summary>Lets the handyman at the index go.</summary>
+  /// <returns>False when there is no such handyman.</returns>
+  public bool FireAt(int index) {
+    if (index < 0 || index >= handymen.Count) return false;
+    handymen.RemoveAt(index);
+    return true;
+  }
+
   /// <summary>
   /// Hires a vendor for an attraction that has none, charging the hiring cost.
   /// </summary>
