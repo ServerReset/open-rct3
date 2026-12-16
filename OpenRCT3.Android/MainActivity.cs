@@ -1947,7 +1947,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         gdkWindow?.Mouse.Touch(down: false, e.GetX(), e.GetY());
         global::Android.Util.Log.Info("OpenRCT3",
           $"tap up at {e.GetX():F0},{e.GetY():F0}: moved={moved} pathTool={pathTool} " +
-          $"capture={gui != null && ImGui.GetIO().WantCaptureMouse}");
+          $"capture={gui != null && ImGui.GetIO().WantCaptureMouse} " +
+          (gui != null
+            ? $"mouse={ImGui.GetIO().MousePos} display={ImGui.GetIO().DisplaySize}"
+            : "imgui=null"));
         // The palette is classified here rather than through ImGui input, which
         // intermittently drops taps: its top half selects the camera, the rest the
         // path tool.
