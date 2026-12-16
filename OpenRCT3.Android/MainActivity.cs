@@ -731,6 +731,19 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
           (y + 0.5f) * OpenRCT3.Simulation.Park.TileSize, 0), 60f);
         global::Android.Util.Log.Info("OpenRCT3", $"camera focused on staff at {x},{y}");
       }));
+    // Top-down park map: a tap moves the camera there.
+    MapWindow.LayoutChanged = (pos, size) =>
+      global::Android.Util.Log.Info("OpenRCT3", $"Map window at {pos.X},{pos.Y} size {size.X},{size.Y}");
+    gameHost.Game.Scene.Windows.Add(new MapWindow(
+      () => gameHost?.Game.World.Park,
+      (x, y) => {
+        var camera = gameHost?.Game.Scene.Camera;
+        if (camera == null) return;
+        camera.Frame(new Vector3(
+          (x + 0.5f) * OpenRCT3.Simulation.Park.TileSize,
+          (y + 0.5f) * OpenRCT3.Simulation.Park.TileSize, 0), 60f);
+        global::Android.Util.Log.Info("OpenRCT3", $"camera focused on map tile {x},{y}");
+      }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
       $"terrain={gameHost.Game.World.Terrain?.Width}x{gameHost.Game.World.Terrain?.Height} " +
