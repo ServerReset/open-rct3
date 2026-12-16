@@ -21,7 +21,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<string[]>? shops = null, Func<string[]>? marketing = null,
   Func<string[]>? awards = null, Func<string[]>? messages = null,
   Action<int>? launchAd = null, Action? stopAds = null,
-  Func<int, bool>? rideClosed = null, Action<int>? toggleRide = null) : IWindow {
+  Func<int, bool>? rideClosed = null, Action<int>? toggleRide = null,
+  Func<int, bool>? rideBroken = null, Action<int>? serviceRide = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -117,6 +118,15 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
           if (ImGui.Button(closed ? "Open ride" : "Close ride", new Vector2(160, 48)))
             toggleRide(row.Index);
           ButtonRect?.Invoke(closed ? $"openRide{row.Index}" : $"closeRide{row.Index}",
+            ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        }
+        // Calls a mechanic to the ride: repairs it when broken, else inspects it.
+        if (serviceRide != null) {
+          if (toggleRide != null) ImGui.SameLine();
+          var broken = rideBroken?.Invoke(row.Index) ?? false;
+          if (ImGui.Button(broken ? "Repair now" : "Inspect now", new Vector2(160, 48)))
+            serviceRide(row.Index);
+          ButtonRect?.Invoke(broken ? $"repairRide{row.Index}" : $"inspectRide{row.Index}",
             ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         }
       }

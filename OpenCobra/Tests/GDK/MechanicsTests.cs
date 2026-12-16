@@ -106,6 +106,32 @@ public class MechanicsTests {
   }
 
   [Test]
+  public void Mechanic_ServicesARideOnRequest() {
+    var park = NewPark();
+    var clock = new ParkClock();
+    var economy = new ParkEconomy(park, clock);
+    var guests = new ParkGuests(park, clock, economy);
+    var rides = new ParkRides(park, clock, guests, economy);
+    var mechanics = new ParkMechanics(park, clock, economy, rides);
+
+    // No mechanic on the payroll, no service.
+    Assert.That(mechanics.ServiceNow(0), Is.False);
+    Assert.That(rides.IsBroken(0), Is.True);
+
+    economy.Collect(ParkMechanics.HireCost);
+    Assert.That(mechanics.Hire(), Is.True);
+    Assert.That(mechanics.ServiceNow(0), Is.True);
+    Assert.That(rides.IsBroken(0), Is.False, "the broken ride is repaired");
+    Assert.That(mechanics.Repaired, Is.EqualTo(1));
+    Assert.That(mechanics.Inspections, Is.Zero, "a repair is not an inspection");
+
+    // A healthy ride is inspected instead.
+    Assert.That(mechanics.ServiceNow(0), Is.True);
+    Assert.That(mechanics.Inspections, Is.EqualTo(1));
+    Assert.That(rides.WasInspected(0, ParkRides.InspectionFreshMinutes), Is.True);
+  }
+
+  [Test]
   public void Mechanic_IsPaidMonthly() {
     var park = NewPark();
     var clock = new ParkClock();

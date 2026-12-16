@@ -82,6 +82,26 @@ public class ParkMechanics(Park park, ParkClock clock, ParkEconomy economy,
     return true;
   }
 
+  /// <summary>
+  /// Services a ride on the spot: repairs it when broken, else inspects it. The
+  /// walk from the mechanic is skipped, so this is the player's call-a-mechanic
+  /// action; it needs one on the payroll.
+  /// </summary>
+  /// <returns>False when no mechanic is employed or the index is not a ride.</returns>
+  public bool ServiceNow(int rideIndex) {
+    if (mechanics.Count == 0 || rideIndex < 0 || rideIndex >= park.Rides.Count) return false;
+    if (rides.IsBroken(rideIndex)) {
+      if (!rides.Repair(rideIndex)) return false;
+      Repaired++;
+      return true;
+    }
+    rides.MarkInspected(rideIndex);
+    if (rideIndex < nextInspection.Length)
+      nextInspection[rideIndex] = gameMinutes + InspectionInterval;
+    Inspections++;
+    return true;
+  }
+
   // Multi-source breadth-first from the tiles of the given rides, so a
   // mechanic can walk downhill to the nearest one. Returns the distance field
   // and the path tile closest to each ride, with the ride it serves.

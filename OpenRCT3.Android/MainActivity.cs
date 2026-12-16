@@ -540,6 +540,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         var closed = !rideQueue.IsClosed(i);
         rideQueue.SetClosed(i, closed);
         global::Android.Util.Log.Info("OpenRCT3", $"ride {i} {(closed ? "closed" : "opened")}");
+      },
+      i => parkRides?.IsBroken(i) ?? false,
+      i => {
+        var serviced = parkMechanics?.ServiceNow(i) ?? false;
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"service ride {i}: {(serviced ? "ok" : "no mechanic")} " +
+          $"repaired {parkMechanics?.Repaired ?? 0} inspected {parkMechanics?.Inspections ?? 0}");
       }));
     global::Android.Util.Log.Info("OpenRCT3",
       $"hosted world: park={gameHost.Game.World.Park != null} " +
