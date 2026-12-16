@@ -28,7 +28,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<(int Opening, int Closing)>? parkHours = null,
   Action<int>? adjustOpening = null, Action<int>? adjustClosing = null,
   Action<int, bool>? setVendor = null,
-  Func<bool>? parkClosed = null, Action? togglePark = null) : IWindow {
+  Func<bool>? parkClosed = null, Action? togglePark = null,
+  Func<int>? researchBudget = null, Action<int>? adjustResearchBudget = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -139,7 +140,17 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
       }
       ImGui.EndChild();
     } else if (selected == 5 && research != null) {
-      // The research page adjusts each category's priority in place.
+      // Research management: the monthly budget, then each category's priority.
+      if (adjustResearchBudget != null) {
+        ImGui.Text($"Monthly budget {researchBudget?.Invoke() ?? 0:N0}");
+        ImGui.SameLine(260);
+        if (ImGui.Button("-1k##rb", new Vector2(80, 40))) adjustResearchBudget(-1000);
+        ButtonRect?.Invoke("BudgetDown", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ImGui.SameLine();
+        if (ImGui.Button("+1k##rb", new Vector2(80, 40))) adjustResearchBudget(1000);
+        ButtonRect?.Invoke("BudgetUp", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ImGui.Separator();
+      }
       ImGui.BeginChild("page", new Vector2(0, 420));
       foreach (var row in research()) {
         if (adjustPriority != null && row.Index >= 0) {

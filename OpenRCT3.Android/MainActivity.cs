@@ -624,6 +624,14 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         if (parkGuests == null) return;
         parkGuests.Closed = !parkGuests.Closed;
         global::Android.Util.Log.Info("OpenRCT3", parkGuests.Closed ? "park closed" : "park opened");
+      },
+      () => gameHost?.Game.World.Park?.ResearchMonthlyBudget ?? 0,
+      delta => {
+        var target = gameHost?.Game.World.Park;
+        if (target == null) return;
+        target.ResearchMonthlyBudget = Math.Max(0, target.ResearchMonthlyBudget + delta);
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"research budget {target.ResearchMonthlyBudget}");
       }));
     // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
     GuestWindow.LayoutChanged = (pos, size) => {
