@@ -2323,6 +2323,33 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     folderPicker?.OnActivityResult(requestCode, resultCode, data);
   }
 
+  // Hardware and adb keyboards type into the ImGui text fields.
+  public override bool OnKeyDown(Keycode keyCode, KeyEvent? e) {
+    if (gui != null && KeyCodeToImGui(keyCode) is { } key) gui.KeyDown(key);
+    var unicode = e != null ? e.GetUnicodeChar(e.MetaState) : 0;
+    if (gui != null && unicode > 0) gui.InputCharacters(char.ConvertFromUtf32(unicode));
+    return base.OnKeyDown(keyCode, e) || gui != null;
+  }
+
+  public override bool OnKeyUp(Keycode keyCode, KeyEvent? e) {
+    if (gui != null && KeyCodeToImGui(keyCode) is { } key) gui.KeyUp(key);
+    return base.OnKeyUp(keyCode, e) || gui != null;
+  }
+
+  private static Hexa.NET.ImGui.ImGuiKey? KeyCodeToImGui(Keycode keyCode) => keyCode switch {
+    Keycode.Del => Hexa.NET.ImGui.ImGuiKey.Backspace,
+    Keycode.ForwardDel => Hexa.NET.ImGui.ImGuiKey.Delete,
+    Keycode.Enter or Keycode.NumpadEnter => Hexa.NET.ImGui.ImGuiKey.Enter,
+    Keycode.Tab => Hexa.NET.ImGui.ImGuiKey.Tab,
+    Keycode.DpadLeft => Hexa.NET.ImGui.ImGuiKey.LeftArrow,
+    Keycode.DpadRight => Hexa.NET.ImGui.ImGuiKey.RightArrow,
+    Keycode.DpadUp => Hexa.NET.ImGui.ImGuiKey.UpArrow,
+    Keycode.DpadDown => Hexa.NET.ImGui.ImGuiKey.DownArrow,
+    Keycode.MoveHome => Hexa.NET.ImGui.ImGuiKey.Home,
+    Keycode.MoveEnd => Hexa.NET.ImGui.ImGuiKey.End,
+    _ => null
+  };
+
   public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height) {
     gl?.UpdateSize();
     gdkWindow?.NotifyResize(width, height);

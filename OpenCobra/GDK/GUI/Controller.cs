@@ -105,6 +105,24 @@ public class Controller : ThreadAffine, IDisposable {
     ImGui.GetIO().AddMouseWheelEvent(wheel.X, wheel.Y);
   });
 
+  /// <summary>Queues a key press from the host's keyboard.</summary>
+  public void KeyDown(ImGuiKey key) => Key(key, down: true);
+  /// <summary>Queues a key release from the host's keyboard.</summary>
+  public void KeyUp(ImGuiKey key) => Key(key, down: false);
+
+  private void Key(ImGuiKey key, bool down) => Invoke(() => {
+    if (disposed || context is not { } ctx) return;
+    ImGui.SetCurrentContext(ctx);
+    ImGui.GetIO().AddKeyEvent(key, down);
+  });
+
+  /// <summary>Queues characters typed on the host's keyboard.</summary>
+  public void InputCharacters(string text) => Invoke(() => {
+    if (disposed || context is not { } ctx) return;
+    ImGui.SetCurrentContext(ctx);
+    ImGui.GetIO().AddInputCharactersUTF8(text);
+  });
+
   private static int? ToImGuiButton(MouseButton button) => button switch {
     MouseButton.Left => 0,
     MouseButton.Right => 1,
