@@ -531,6 +531,12 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         };
         if (parkAwards is { Held.Count: > 0 }) lines.AddRange(parkAwards.Held.Select(award => $"* {award}"));
         else lines.Add("No awards held.");
+        lines.Add("");
+        lines.Add("Conditions:");
+        lines.Add($"  Thrilling Park: average excitement >= {OpenRCT3.Simulation.ParkAwards.ThrillExcitement:F0}");
+        lines.Add($"  Cleanest Park: litter <= guests x {OpenRCT3.Simulation.ParkAwards.LitterPerGuest:F0}");
+        lines.Add($"  Popular Park: {OpenRCT3.Simulation.ParkAwards.PopularGuests} guests or more");
+        lines.Add($"  Park of the Month: rating >= {OpenRCT3.Simulation.ParkAwards.MonthlyRating:F0}");
         return [.. lines];
       },
       () => {
