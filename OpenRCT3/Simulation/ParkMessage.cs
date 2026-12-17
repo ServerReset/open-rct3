@@ -37,4 +37,12 @@ public sealed class ParkMessages(ParkClock clock) {
     recent.Add(new ParkMessage(clock.Now.TimeOfDay.TotalMinutes, text));
     if (recent.Count > MaxKept) recent.RemoveAt(0);
   }
+
+  /// <summary>Drops the kept messages; the posted total stays for the record.</summary>
+  /// <returns>How many messages were dropped.</returns>
+  public int Clear() {
+    var count = recent.Count;
+    recent.Clear();
+    return count;
+  }
 }

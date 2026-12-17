@@ -648,6 +648,10 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         for (var i = 0; i < target.Rides.Count; i++) rideQueue.SetClosed(i, closed);
         global::Android.Util.Log.Info("OpenRCT3",
           $"all rides {(closed ? "closed" : "opened")} ({target.Rides.Count})");
+      },
+      () => {
+        var cleared = parkMessages?.Clear() ?? 0;
+        global::Android.Util.Log.Info("OpenRCT3", $"messages cleared ({cleared})");
       }));
     // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
     GuestWindow.LayoutChanged = (pos, size) => {

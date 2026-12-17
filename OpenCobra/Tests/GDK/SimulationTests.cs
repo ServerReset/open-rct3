@@ -1073,6 +1073,18 @@ public class SimulationTests {
   }
 
   [Test]
+  public void Messages_ClearDropsTheKeptLines() {
+    var messages = new ParkMessages(new OpenRCT3.Simulation.ParkClock());
+    messages.Post("one");
+    messages.Post("two");
+
+    Assert.That(messages.Clear(), Is.EqualTo(2));
+    Assert.That(messages.Recent, Is.Empty);
+    Assert.That(messages.Posted, Is.EqualTo(2), "the posted total stays for the record");
+    Assert.That(messages.Clear(), Is.Zero);
+  }
+
+  [Test]
   public void Guests_OnlyPickRidesTheyCanAfford() {
     var park = NewPark(rides: 2);
     park.Rides[1] = park.Rides[1] with { TicketPrice = 1_000_000 };

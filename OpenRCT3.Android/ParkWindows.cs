@@ -31,7 +31,8 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<bool>? parkClosed = null, Action? togglePark = null,
   Func<int>? researchBudget = null, Action<int>? adjustResearchBudget = null,
   Func<IReadOnlyList<GuestRow>>? guestList = null, Action<long>? selectGuest = null,
-  Func<long>? selectedGuest = null, Action<bool>? setAllRides = null) : IWindow {
+  Func<long>? selectedGuest = null, Action<bool>? setAllRides = null,
+  Action? clearMessages = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -236,6 +237,12 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
           ButtonRect?.Invoke(closed ? "OpenPark" : "ClosePark",
             ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         }
+        ImGui.Separator();
+      }
+      // The messages page can clear the live console.
+      if (selected == 9 && clearMessages != null) {
+        if (ImGui.Button("Clear messages", new Vector2(160, 44))) clearMessages();
+        ButtonRect?.Invoke("ClearMessages", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         ImGui.Separator();
       }
       var lines = selected switch {
