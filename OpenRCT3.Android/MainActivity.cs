@@ -106,7 +106,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     // A hidden field takes the soft keyboard's text and forwards it to ImGui,
     // which has no text input of its own on Android.
     textInput = new EditText(this) {
-      Visibility = ViewStates.Invisible,
+      Visibility = ViewStates.Visible,
+      Alpha = 0f,
       Focusable = true,
       FocusableInTouchMode = true,
       ImeOptions = ImeAction.Done
@@ -270,7 +271,8 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       var imm = GetSystemService("input_method") as InputMethodManager;
       if (wantText) {
         textInput?.RequestFocus();
-        if (imm != null && textInput != null) imm.ShowSoftInput(textInput, ShowFlags.Implicit);
+        if (imm != null && textInput != null)
+          textInput.Post(() => imm.ShowSoftInput(textInput, ShowFlags.Implicit));
       } else {
         if (imm != null && textInput != null)
           imm.HideSoftInputFromWindow(textInput.WindowToken, HideSoftInputFlags.None);
