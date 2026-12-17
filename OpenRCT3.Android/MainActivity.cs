@@ -9,6 +9,7 @@ using Android.Content.PM;
 using Android.Graphics;
 using Android.OS;
 using Android.Views;
+using Android.Views.InputMethods;
 using Android.Widget;
 using DryIoc;
 using OpenCobra.GDK;
@@ -84,6 +85,9 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
   private int frames;
   private Handler? loop;
   private float touchX, touchY;
+  private EditText? textInput;
+  private bool keyboardShown;
+  private bool imeClearing;
 
   protected override void OnCreate(Bundle? savedInstanceState) {
     base.OnCreate(savedInstanceState);
@@ -99,6 +103,38 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
       FrameLayout.LayoutParams.MatchParent, FrameLayout.LayoutParams.MatchParent));
     root.AddView(overlay, new FrameLayout.LayoutParams(
       FrameLayout.LayoutParams.WrapContent, FrameLayout.LayoutParams.WrapContent));
+    // A hidden field takes the soft keyboard's text and forwards it to ImGui,
+    // which has no text input of its own on Android.
+    textInput = new EditText(this) {
+      Visibility = ViewStates.Invisible,
+      Focusable = true,
+      FocusableInTouchMode = true,
+      ImeOptions = ImeAction.Done
+    };
+    var lastText = string.Empty;
+    textInput.TextChanged += (_, e) => {
+      if (imeClearing) return;
+      var after = e.Text?.ToString() ?? string.Empty;
+      // The field is kept empty, so anything longer than last time is new text
+      // and anything shorter is a deletion.
+      if (after.Length > lastText.Length) gui?.InputCharacters(after.Substring(lastText.Length));
+      else for (var i = after.Length; i < lastText.Length; i++) {
+        gui?.KeyDown(Hexa.NET.ImGui.ImGuiKey.Backspace);
+        gui?.KeyUp(Hexa.NET.ImGui.ImGuiKey.Backspace);
+      }
+      lastText = after;
+      imeClearing = true;
+      textInput.Text = string.Empty;
+      lastText = string.Empty;
+      imeClearing = false;
+    };
+    textInput.EditorAction += (_, e) => {
+      if (e.ActionId != ImeAction.Done) return;
+      gui?.KeyDown(Hexa.NET.ImGui.ImGuiKey.Enter);
+      gui?.KeyUp(Hexa.NET.ImGui.ImGuiKey.Enter);
+      e.Handled = true;
+    };
+    root.AddView(textInput, new FrameLayout.LayoutParams(1, 1));
     SetContentView(root);
 
     var summary = DescribeOvl();
@@ -227,6 +263,21 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
     OpenCobra.GDK.GUI.Controller.Rendered = (lists, vertices) => {
       if (uiFrames++ % 120 == 0)
         global::Android.Util.Log.Info("OpenRCT3", $"imgui {lists} lists, {vertices} vertices");
+      // Show the soft keyboard while an ImGui text field has focus.
+      var wantText = ImGui.GetIO().WantTextInput;
+      if (wantText == keyboardShown) return;
+      keyboardShown = wantText;
+      var imm = GetSystemService("input_method") as InputMethodManager;
+      if (wantText) {
+        textInput?.RequestFocus();
+        if (imm != null && textInput != null) imm.ShowSoftInput(textInput, ShowFlags.Implicit);
+      } else {
+        if (imm != null && textInput != null)
+          imm.HideSoftInputFromWindow(textInput.WindowToken, HideSoftInputFlags.None);
+        textInput?.ClearFocus();
+      }
+      global::Android.Util.Log.Info("OpenRCT3",
+        wantText ? "soft keyboard shown" : "soft keyboard hidden");
     };
     OpenCobra.GDK.GUI.Controller.MouseMoved = pos => {
       global::Android.Util.Log.Info("OpenRCT3",
