@@ -31,7 +31,7 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
   Func<bool>? parkClosed = null, Action? togglePark = null,
   Func<int>? researchBudget = null, Action<int>? adjustResearchBudget = null,
   Func<IReadOnlyList<GuestRow>>? guestList = null, Action<long>? selectGuest = null,
-  Func<long>? selectedGuest = null) : IWindow {
+  Func<long>? selectedGuest = null, Action<bool>? setAllRides = null) : IWindow {
   /// <summary>One ride line with the ride it belongs to.</summary>
   /// <param name="Text">The line shown for the ride.</param>
   /// <param name="Index">Index into the park's ride list, or -1 when there are none.</param>
@@ -102,6 +102,15 @@ public sealed class ParkWindows(Func<string[]> park, Func<string[]> finances,
     // The rides page has per-ride price buttons; the other pages are plain lines.
     if (selected == 2) {
       ImGui.BeginChild("page", new Vector2(0, 420));
+      // Bulk management: close the park's rides in one go, or open them again.
+      if (setAllRides != null) {
+        if (ImGui.Button("Open all", new Vector2(120, 44))) setAllRides(false);
+        ButtonRect?.Invoke("OpenAllRides", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ImGui.SameLine();
+        if (ImGui.Button("Close all", new Vector2(120, 44))) setAllRides(true);
+        ButtonRect?.Invoke("CloseAllRides", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ImGui.Separator();
+      }
       foreach (var row in rides()) {
         // Buttons lead the row so their screen positions never shift with the text.
         if (adjustPrice != null) {

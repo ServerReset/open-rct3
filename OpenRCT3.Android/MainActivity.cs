@@ -642,7 +642,13 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
         selectedGuestId = id;
         global::Android.Util.Log.Info("OpenRCT3", $"guest selected {id}");
       },
-      () => selectedGuestId));
+      () => selectedGuestId,
+      closed => {
+        if (rideQueue == null || gameHost?.Game.World.Park is not { } target) return;
+        for (var i = 0; i < target.Rides.Count; i++) rideQueue.SetClosed(i, closed);
+        global::Android.Util.Log.Info("OpenRCT3",
+          $"all rides {(closed ? "closed" : "opened")} ({target.Rides.Count})");
+      }));
     // Per-guest inspector: a map tap or its Prev/Next buttons pick the guest.
     GuestWindow.LayoutChanged = (pos, size) => {
       guestWindowRect = new Vector4(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y);
